@@ -1,0 +1,21 @@
+# HarmonyOS
+build/
+.preview/
+node_modules/
+oh_modules/
+.cxx/
+*.har
+*.hap
+*.hsp
+
+# IDE
+.idea/
+.deveco/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp
+*.log
+*.tmp

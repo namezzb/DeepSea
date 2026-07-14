@@ -1,0 +1,19 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "深境 - 3D深海沉浸式探索应用",
+    "mainElement": "EntryAbility",
+    "deviceTypes": ["phone", "tablet"],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "需要录制语音以进行AI问答交互"
+      },
+      {
+        "name": "ohos.permission.DISTRIBUTED_DATASYNC",
+        "reason": "需要在手机和平板之间同步探索数据"
+      }
+    ]
+  }
+}
