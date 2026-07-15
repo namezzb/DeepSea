@@ -1,0 +1,25 @@
+topic: "DeepSea HarmonyOS bootstrap"
+question: "如何在本机为深境创建可构建、可运行的最小 HarmonyOS ArkTS 工程，并建立真实开发运行器？"
+goal: "安装受支持的 DevEco Studio 工具链，使用 Empty Ability 模板创建最小工程，构建并在模拟器或真机显示深境占位页。"
+scope:
+  technologies:
+    - "DevEco Studio for macOS ARM"
+    - "HarmonyOS SDK"
+    - "ArkTS and ArkUI"
+    - "Hvigor build"
+  versions:
+    - "DevEco Studio latest stable selected by official download center"
+    - "HarmonyOS SDK version selected from installed DevEco Studio"
+  platform: "macOS 26.5.2 on Apple Silicon; target device not yet selected"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "Do not guess the DevEco template or SDK version before installation."
+    - "Do not claim a simulator or device run without an observed target."
+    - "Keep the first page a non-game, experience-oriented DeepSea placeholder."
+time_range: "current"
+mode: "deep"
+output:
+  include:
+    - "recommendation"
+    - "verification"
+    - "sources"

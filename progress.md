@@ -6,10 +6,11 @@
 ## 当前焦点
 
 - 当前功能：`F-001` — HarmonyOS 工程初始化与目标设备基线。
-- 状态：可以开始；当前尚未创建 HarmonyOS 应用工程，也没有已验证的开发运行器。
-- 最近验证：2026-07-15 — `./run.sh check` 已通过；注册表含 14 个有效功能条目，所有恢复标记均存在。`./run.sh resume` 会在缺少 `scripts/dev.sh` 时明确退出，直到 F-001 建立真实 HarmonyOS 运行器。
+- 状态：进行中；已完成本地工具链审计与官方安装路径调研，等待安装 DevEco Studio 后创建工程。
+- 最近验证：2026-07-15 — `./run.sh check` 已通过；本机为 macOS 26.5.2（Apple Silicon），但未安装 DevEco Studio、HarmonyOS SDK、`hdc`、`ohpm` 或模拟器，且未发现连接真机。`./run.sh resume` 与 `./run.sh dev` 均在缺少 `scripts/dev.sh` 时明确以退出码 2 失败。
 - Hook 实测：2026-07-15 — 已在 Codex 的 `/hooks` 审核并信任；手动 `/compact` 已生成 `PreCompact` 快照，并触发 `SessionStart(compact)` 恢复注入。固定输入行为测试与真实生命周期验证均通过。
-- 下一步：先确定答辩目标设备，再创建最小可构建的 HarmonyOS 工程；在此之前不要尝试视觉功能。
+- 阻塞：需人工下载并安装官方最新版 DevEco Studio 的 Mac（ARM）版，完成首次启动的许可确认；尚未确定答辩目标设备和 HarmonyOS API 版本。
+- 下一步：安装完成后，由 agent 在 DevEco 创建与已装 SDK 匹配的 Empty Ability（ArkTS）工程，替换为深境占位页，执行构建并在模拟器或真机运行。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -32,3 +33,4 @@
 - 2026-07-15 — 增加当前焦点与功能注册表一致性守卫：`progress.md` 必须以 `当前功能：F-xxx` 声明已登记功能，恢复状态同时显示其 `features.json` 真实状态。正例与临时 `F-999` 负例均由 `scripts/test-harness-status.sh` 验证。
 - 2026-07-15 — 更新 AGENTS.md 启动约定：已信任 Hook 的自动恢复输出为默认入口，`./run.sh status` 仅在输出缺失或异常时执行；当前功能状态以 `features.json` 的机器状态为准。
 - 2026-07-15 — 完成 harness 同步审计：Hook 调研文档改为已实施／已实测状态，AGENTS.md 补充 Hook 修改后的行为测试要求；未将 `scripts/test-codex-hooks.sh` 放入 `./run.sh check`，以避免其 `PreCompact → run.sh check` 的递归。
+- 2026-07-15 — 创建本地基线 commit `8b2f31d`（未 push），包含产品定稿、原型、调研与 harness；用户的 `docs/鸿蒙快速入门-Android&iOS开发者版.md` 保持未跟踪。启动 F-001：确认本机尚无鸿蒙工具链，等待安装 DevEco Studio Mac（ARM）版后创建并运行最小 ArkTS Demo。

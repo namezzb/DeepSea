@@ -16,7 +16,7 @@
       "title": "HarmonyOS 工程初始化与目标设备基线",
       "release": "v1",
       "priority": "P0",
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": [],
       "acceptance": [
         "存在可复现的本地构建与开发命令。",
