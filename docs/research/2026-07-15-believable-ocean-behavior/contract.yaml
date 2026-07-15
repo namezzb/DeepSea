@@ -1,0 +1,26 @@
+topic: believable-ocean-behavior
+question: "在 HarmonyOS 原生 3D 应用中，如何实现可信、丰富且可控的海洋生物动态行为，并能从现有产品和开源项目中复用哪些原则？"
+goal: "为深境个人端 MVP 选定行为系统边界、可验证的 Spike 和不应承诺的能力。"
+scope:
+  technologies:
+    - "HarmonyOS ArkGraphics 3D"
+    - "可移植的 flocking/boids 行为模式"
+    - "3D 场景调度与主角生物动画"
+  versions:
+    - "HarmonyOS 开发者官网，2026-07-15 查阅"
+  platform: "HarmonyOS 原生手机端；当前仓库尚无实现代码"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "个人探索闭环优先"
+    - "引导式下潜与生态观察域"
+    - "电影级写实幻想"
+    - "不做完整生态模拟"
+time_range: "current as of 2026-07-15"
+mode: deep
+output:
+  include:
+    - recommendation
+    - comparable products
+    - reusable open-source patterns
+    - risks
+    - verification plan

@@ -1,0 +1,25 @@
+topic: "DeepSea long-running agent harness"
+question: "How should a repository-local harness preserve reliable coding-agent context across compaction and long-running development?"
+goal: "Adopt a small, verifiable set of project artifacts that lets a new agent recover state, choose one bounded feature, start the verified runtime, and avoid repeating known mistakes."
+scope:
+  technologies:
+    - "Codex-compatible AGENTS.md instructions"
+    - "JSON feature registry"
+    - "repository-local progress and error-prevention notes"
+    - "shell recovery and development entry point"
+  versions:
+    - "sources checked 2026-07-15"
+  platform: "HarmonyOS application repository before application bootstrap"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "Keep the entry instruction file short."
+    - "Do not invent a HarmonyOS runtime command before it is verified."
+    - "Preserve product decisions in existing PRD, CONTEXT, and ADR documents."
+time_range: "current"
+mode: "deep"
+output:
+  include:
+    - "recommendation"
+    - "examples"
+    - "pitfalls"
+    - "sources"

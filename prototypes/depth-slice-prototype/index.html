@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROTOTYPE · 深境 / 深度切片</title>
+  <style>
+    :root { --ink:#eaf6ff; --muted:#9eb8c9; --line:rgba(195,237,255,.18); --depth-y:92%; --accent:#77e8ff; --zone:#356dff; --glow:rgba(52,200,255,.36); }
+    * { box-sizing:border-box; }
+    body { min-width:320px; margin:0; min-height:100vh; color:var(--ink); background:#020816; font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; overflow-x:hidden; }
+    button,input { font:inherit; }
+    button { border:0; color:inherit; cursor:pointer; }
+    .grain { pointer-events:none; position:fixed; inset:0; z-index:10; opacity:.2; background-image:radial-gradient(rgba(255,255,255,.18) .6px,transparent .7px); background-size:5px 5px; mix-blend-mode:soft-light; }
+    .app { min-height:100vh; padding:clamp(18px,3vw,44px) clamp(16px,4vw,72px) 128px; }
+    .eyebrow { letter-spacing:.16em; font-size:11px; color:#89dff9; text-transform:uppercase; }
+    header { display:flex; gap:20px; align-items:end; justify-content:space-between; max-width:1260px; margin:0 auto 24px; }
+    h1 { margin:5px 0 0; font-size:clamp(28px,4.5vw,57px); letter-spacing:-.06em; font-weight:650; }
+    .header-copy { max-width:420px; margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
+    .prototype-tag { border:1px solid rgba(119,232,255,.35); color:#baf5ff; background:rgba(23,112,151,.15); padding:7px 10px; border-radius:999px; font:600 10px/1 ui-monospace,monospace; letter-spacing:.08em; white-space:nowrap; }
+    .prototype-note { max-width:1260px; margin:0 auto 18px; color:#9bb1c0; font-size:12px; }
+    .variant { display:none; max-width:1260px; min-height:650px; margin:0 auto; border:1px solid var(--line); border-radius:28px; overflow:hidden; position:relative; box-shadow:0 28px 100px rgba(0,0,0,.34); }
+    .variant.active { display:block; }
+    .state-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); background:rgba(3,17,37,.62); backdrop-filter:blur(16px); border-radius:999px; padding:8px 11px; color:#d2ecfb; font:12px/1 ui-monospace,SFMono-Regular,monospace; }
+    .dot { width:6px; height:6px; background:var(--accent); border-radius:50%; box-shadow:0 0 12px var(--accent); }
+    .depth-control { display:flex; gap:11px; align-items:center; min-width:min(100%,440px); color:var(--muted); font-size:12px; }
+    input[type=range] { accent-color:#7eeaff; width:100%; cursor:pointer; }
+    .depth-value { min-width:63px; color:#fff; font:600 16px/1 ui-monospace,SFMono-Regular,monospace; text-align:right; }
+    .action { background:rgba(107,228,255,.14); border:1px solid rgba(137,239,255,.35); padding:10px 13px; border-radius:10px; font-size:13px; transition:.2s; }
+    .action:hover { background:rgba(107,228,255,.27); transform:translateY(-1px); }
+    .outline { background:rgba(3,15,33,.5); border:1px solid var(--line); }
+    .zone-label { color:#fff; font-size:15px; font-weight:650; }
+    .dim { color:var(--muted); }
+
+    /* A — a full-height ocean column. */
+    .a-shell { min-height:650px; position:relative; overflow:hidden; background:linear-gradient(180deg,#4cd4f8 0%,#0e72d3 8%,#1e2b88 22%,#120d48 46%,#050819 73%,#120817 100%); }
+    .a-shell::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 52% 18%,rgba(173,255,255,.38),transparent 20%),radial-gradient(ellipse at 73% 60%,rgba(80,37,247,.2),transparent 29%),linear-gradient(90deg,rgba(0,0,0,.2),transparent 28%,transparent 72%,rgba(0,0,0,.27)); }
+    .a-top { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:22px; }
+    .a-entry { position:absolute; z-index:6; left:50%; bottom:52px; width:min(480px,calc(100% - 44px)); transform:translateX(-50%); display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 17px; border:1px solid rgba(183,242,255,.28); border-radius:17px; background:rgba(2,17,39,.54); backdrop-filter:blur(14px); transition:.42s ease; }
+    .a-entry-copy b { display:block; font-size:15px; margin-bottom:4px; }.a-entry-copy span { display:block; color:#c1d9e5; font-size:12px; line-height:1.45; }
+    .a-gauge { position:absolute; z-index:6; right:18px; top:50%; transform:translateY(-50%); }
+    .a-gauge button { width:35px; height:172px; border:1px solid rgba(214,250,255,.35); border-radius:30px; background:linear-gradient(#6bcff1,#263fbe 38%,#130e43 68%,#090817); color:#efffff; box-shadow:0 0 22px rgba(91,225,255,.2); position:relative; }
+    .a-gauge i { display:block; position:absolute; left:7px; right:7px; top:44%; height:2px; background:#fff; box-shadow:0 0 10px 3px #b6ffff; }.a-gauge span { position:absolute; top:calc(44% - 22px); left:50%; transform:translateX(-50%); font:700 9px/1 ui-monospace,monospace; }.a-gauge small { position:absolute; bottom:15px; left:50%; transform:translateX(-50%) rotate(-90deg); white-space:nowrap; font-size:9px; letter-spacing:.1em; }
+    .a-column { position:relative; z-index:1; height:555px; width:min(540px,60vw); margin:-16px auto 0; border-inline:1px solid rgba(213,252,255,.37); background:linear-gradient(90deg,rgba(255,255,255,.08),transparent 13%,transparent 87%,rgba(255,255,255,.08)); box-shadow:0 0 80px rgba(68,208,255,.14) inset; }
+    .a-column::before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(0deg,transparent 0 55px,rgba(255,255,255,.08) 56px 57px); opacity:.65; }
+    .water-ray { position:absolute; top:0; width:2px; height:47%; background:linear-gradient(#f8ffff,rgba(104,245,255,.08)); transform-origin:top; filter:blur(.3px); }
+    .water-ray:nth-child(1){left:22%;transform:rotate(9deg)} .water-ray:nth-child(2){left:48%;height:34%;transform:rotate(-7deg)} .water-ray:nth-child(3){left:75%;height:42%;transform:rotate(5deg)}
+    .marine-snow { position:absolute; inset:0; opacity:.55; background-image:radial-gradient(#d0fbff 1px,transparent 1.3px),radial-gradient(#b4f1ff .8px,transparent 1px); background-size:47px 57px,71px 83px; background-position:0 20px,30px 5px; animation:drift 12s linear infinite; }
+    @keyframes drift { to { background-position:15px 85px,48px 92px; } }
+    .a-current { position:absolute; z-index:3; left:-12%; right:-12%; top:var(--depth-y); height:2px; background:linear-gradient(90deg,transparent,#dfffff 22%,#fff 50%,#dfffff 78%,transparent); box-shadow:0 0 25px 7px var(--glow); transition:top .35s ease; }
+    .a-current::after { content:"当前深度"; position:absolute; left:50%; bottom:10px; transform:translateX(-50%); color:#e9ffff; font-size:11px; letter-spacing:.12em; white-space:nowrap; text-shadow:0 1px 8px #000; }
+    .a-zone { position:absolute; z-index:3; left:calc(100% + 14px); white-space:nowrap; font-size:11px; color:rgba(231,249,255,.8); }
+    .a-zone b { display:block; color:#fff; font-size:13px; margin-bottom:3px; }
+    .a-zone.z1{top:5%}.a-zone.z2{top:18%}.a-zone.z3{top:47%}.a-zone.z4{top:74%}.a-zone.z5{top:95%}
+    .a-bottom { position:absolute; z-index:4; left:22px; right:22px; bottom:20px; display:flex; gap:14px; align-items:center; justify-content:space-between; padding:13px 15px; border:1px solid var(--line); border-radius:16px; background:rgba(2,12,29,.56); backdrop-filter:blur(16px); }
+    .a-summary { max-width:245px; font-size:13px; line-height:1.5; }
+    .a-summary strong { display:block; color:#fff; font-size:14px; }
+    body[data-open="false"] .a-column, body[data-open="false"] .a-bottom { opacity:0; pointer-events:none; }
+    body[data-open="false"] .a-column { transform:scale(.92); filter:blur(8px); transition:.42s ease; }
+    body[data-open="false"] .a-bottom { transform:translateY(25px); transition:.32s ease; }
+    body[data-open="true"] .a-entry, body[data-open="true"] .a-gauge { opacity:0; pointer-events:none; transform:translateX(-50%) translateY(12px); }
+    body[data-open="true"] .a-column, body[data-open="true"] .a-bottom { opacity:1; transform:none; filter:none; transition:.42s ease; }
+
+    /* B — a scientific slice as a horizontal cross-section. */
+    .b-shell { min-height:650px; padding:28px; background:radial-gradient(circle at 24% 10%,#163b6c 0,transparent 28%),linear-gradient(135deg,#050d20,#06152c 55%,#020a16); }
+    .b-head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+    .b-title { margin:0; font-size:23px; letter-spacing:-.04em; }
+    .b-grid { display:grid; grid-template-columns:1.15fr .85fr; gap:18px; margin-top:22px; }
+    .b-slice { min-height:438px; position:relative; overflow:hidden; border:1px solid var(--line); border-radius:21px; background:linear-gradient(180deg,#6ee8ff 0,#3170df 16%,#16235b 42%,#090d29 76%,#110716); }
+    .b-slice::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent 49.8%,rgba(255,255,255,.21) 50%,transparent 50.2%),repeating-linear-gradient(0deg,transparent 0 72px,rgba(255,255,255,.11) 73px 74px); }
+    .b-slice .sun { position:absolute; top:-20px; left:31%; width:34%; height:45%; background:linear-gradient(110deg,transparent 0 37%,rgba(255,255,204,.5) 38% 39%,transparent 40% 56%,rgba(255,255,204,.32) 57% 58%,transparent 59%); transform:skewX(-14deg); }
+    .cut-plane { position:absolute; z-index:2; left:0; right:0; top:var(--depth-y); height:46px; transform:translateY(-50%); transition:top .35s ease; background:linear-gradient(90deg,transparent,rgba(187,255,255,.9) 15%,#fff 50%,rgba(187,255,255,.9) 85%,transparent); box-shadow:0 0 0 1px rgba(255,255,255,.45),0 0 28px 10px var(--glow); }
+    .cut-plane span { position:absolute; left:20px; top:13px; color:#00122a; border-radius:4px; background:#dfffff; padding:4px 7px; font:700 10px/1 ui-monospace,monospace; }
+    .creature { position:absolute; z-index:1; font-size:25px; filter:drop-shadow(0 0 9px rgba(169,250,255,.3)); opacity:.75; transition:.35s; }
+    .creature.c1{left:18%;top:14%}.creature.c2{left:66%;top:33%}.creature.c3{left:26%;top:57%}.creature.c4{left:72%;top:79%}
+    .b-inspector { border:1px solid var(--line); border-radius:21px; padding:21px; background:rgba(9,24,48,.58); display:flex; flex-direction:column; min-width:0; }
+    .b-inspector h3 { margin:15px 0 5px; font-size:27px; letter-spacing:-.06em; }
+    .b-inspector p { color:var(--muted); font-size:13px; line-height:1.65; margin:0 0 19px; }
+    .meter { display:grid; gap:10px; margin-top:auto; }
+    .meter-row { display:grid; grid-template-columns:58px 1fr 38px; align-items:center; gap:10px; font-size:11px; color:var(--muted); }
+    .bar { height:6px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.09); }.bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#87f3ff,#876dff);width:var(--w)}
+    .b-footer { margin-top:17px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+
+    /* C — an archive lens; depth is chosen by orbiting rings instead of a column. */
+    .c-shell { min-height:650px; position:relative; overflow:hidden; padding:28px; background:radial-gradient(circle at 50% 44%,#1f507b 0,rgba(9,25,53,.65) 18%,#050e22 48%,#020714 100%); }
+    .c-shell::before { content:""; position:absolute; inset:-20%; opacity:.35; background:repeating-radial-gradient(circle at 50% 46%,transparent 0 62px,rgba(120,226,255,.13) 63px 64px); }
+    .c-head { position:relative; z-index:2; display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }.c-head h2{margin:4px 0 0;font-size:25px;letter-spacing:-.05em}.c-head p{margin:5px 0 0;color:var(--muted);font-size:13px;max-width:350px;line-height:1.55}
+    .c-lens { position:relative; z-index:2; width:min(488px,83vw); aspect-ratio:1; margin:24px auto -8px; border-radius:50%; border:1px solid rgba(189,244,255,.44); background:radial-gradient(circle at 43% 36%,rgba(131,246,255,.61),rgba(20,84,151,.56) 23%,rgba(16,17,69,.75) 55%,rgba(3,7,22,.92) 74%); box-shadow:inset 0 0 70px rgba(46,202,255,.27),0 0 75px rgba(0,122,255,.22); overflow:hidden; }
+    .c-lens::before,.c-lens::after{content:"";position:absolute;inset:10%;border:1px solid rgba(230,255,255,.18);border-radius:50%;}.c-lens::after{inset:27%;border-color:rgba(165,100,255,.2)}
+    .orbit { position:absolute; left:50%; top:50%; width:var(--size); height:var(--size); margin:calc(var(--size)/-2); border:1px solid rgba(197,246,255,.22); border-radius:50%; transform:rotate(var(--turn)); transition:.45s ease; }
+    .orbit i { display:block; position:absolute; top:50%; left:0; width:8px; height:8px; transform:translate(-50%,-50%); border-radius:50%; background:var(--accent); box-shadow:0 0 15px 4px var(--accent); }.orbit.one{--size:72%;--turn:20deg}.orbit.two{--size:52%;--turn:132deg}.orbit.three{--size:33%;--turn:250deg}
+    .c-marker { position:absolute; z-index:3; left:50%; top:50%; width:105px; height:105px; transform:translate(-50%,-50%); border-radius:50%; display:grid; place-items:center; text-align:center; background:rgba(2,18,44,.68); border:1px solid rgba(216,255,255,.58); box-shadow:0 0 35px var(--glow); }.c-marker b{font:700 20px/1 ui-monospace,monospace}.c-marker span{font-size:10px;color:#bdeffc;display:block;margin-top:5px}
+    .c-insight { position:absolute; z-index:3; right:5%; top:37%; width:188px; padding:13px; border:1px solid var(--line); border-radius:14px; background:rgba(3,13,32,.7); backdrop-filter:blur(12px); font-size:12px; line-height:1.5; }.c-insight strong{display:block;color:#fff;margin-bottom:4px}.c-insight em{font-style:normal;color:#8ceeff}
+    .c-controls { position:relative; z-index:3; display:grid; grid-template-columns:1fr auto; gap:15px; align-items:center; max-width:780px; margin:0 auto; padding:13px 15px; border:1px solid var(--line); border-radius:16px; background:rgba(1,10,25,.62); }
+    .c-controls .action { white-space:nowrap; }
+
+    .switcher { position:fixed; z-index:30; left:50%; bottom:18px; transform:translateX(-50%); display:flex; gap:7px; align-items:center; padding:7px; border:1px solid rgba(178,238,255,.32); border-radius:999px; background:rgba(3,13,31,.88); backdrop-filter:blur(18px); box-shadow:0 13px 40px rgba(0,0,0,.44); }
+    .switcher button { width:34px; height:34px; border-radius:50%; background:rgba(143,238,255,.13); font-size:19px; }.switcher button:hover{background:rgba(143,238,255,.28)}
+    .switcher-label { min-width:150px; text-align:center; font-size:12px; color:#b9d4e1; }.switcher-label b{display:block;color:#fff;font-size:13px;margin-bottom:2px}
+    .return-toast { position:fixed; z-index:40; right:20px; top:20px; transform:translateY(-130px); transition:.3s; border:1px solid rgba(153,240,255,.38); background:#09213d; color:#dfffff; border-radius:12px; padding:12px 15px; font-size:13px; box-shadow:0 15px 35px rgba(0,0,0,.3); }.return-toast.show{transform:translateY(0)}
+    @media (max-width:760px){ header{align-items:flex-start;flex-direction:column}.header-copy{max-width:none}.variant{border-radius:20px;min-height:620px}.a-column{width:65vw;height:520px}.a-zone{display:none}.a-bottom{align-items:stretch;flex-direction:column}.a-summary{max-width:none}.b-shell{padding:18px}.b-grid{grid-template-columns:1fr}.b-slice{min-height:275px}.b-inspector{min-height:215px}.c-shell{padding:18px}.c-lens{margin-top:48px}.c-insight{display:none}.c-controls{grid-template-columns:1fr}.prototype-tag{display:none} }
+  </style>
+</head>
+<body>
+  <!-- PROTOTYPE ONLY. Question: how can a user inspect ocean depth data without leaving the immersive world? -->
+  <div class="grain"></div>
+  <main class="app">
+    <header>
+      <div><div class="eyebrow">深境 / 海洋档案</div><h1>把海水轻轻切开。</h1></div>
+      <p class="header-copy">这是“深度切片”的三种结构草案。拖动深度，尝试“切开/收回”，再用底部切换器判断哪一种最接近你想要的观赏感。</p>
+      <span class="prototype-tag">THROWAWAY UI PROTOTYPE</span>
+    </header>
+    <p class="prototype-note">当前状态会被实时显示；A/B/C 仅探索信息结构，不代表最终美术或数据内容。</p>
+
+    <section class="variant a-shell" data-variant="A" aria-label="方案 A：海水立柱">
+      <div class="a-top"><span class="state-pill"><i class="dot"></i><span class="state-text"></span></span><span class="prototype-tag">纯海洋状态</span></div>
+      <div class="a-gauge"><button class="inspect" aria-label="展开深度档案"><span class="gauge-depth">800m</span><i></i><small>深度档案</small></button></div>
+      <div class="a-entry"><div class="a-entry-copy"><b>这里是暮光漂流，800m</b><span>轻触右侧深度仪，展开“深度剖面”而非普通科普面板。</span></div><button class="action inspect">展开深度剖面</button></div>
+      <div class="a-column"><div class="water-ray"></div><div class="water-ray"></div><div class="water-ray"></div><div class="marine-snow"></div><div class="a-current"></div><div class="a-zone z1"><b>光之浅海</b>0–200m</div><div class="a-zone z2"><b>暮光漂流</b>200–1000m</div><div class="a-zone z3"><b>午夜流域</b>1000–4000m</div><div class="a-zone z4"><b>深渊静域</b>4000–6000m</div><div class="a-zone z5"><b>海沟之门</b>6000m+</div></div>
+      <div class="a-bottom"><div class="a-summary"><strong class="zone-name"></strong><span class="zone-copy"></span></div><div class="depth-control"><span>深度</span><input class="depth-range" type="range" min="0" max="11000" value="800" step="50"><output class="depth-value"></output></div><button class="action outline return">收回海水</button></div>
+    </section>
+
+    <section class="variant b-shell" data-variant="B" aria-label="方案 B：科学横切">
+      <div class="b-head"><div><div class="eyebrow">方案 B · 科学横切</div><h2 class="b-title">此刻的海，横向展开。</h2></div><span class="state-pill"><i class="dot"></i><span class="state-text"></span></span></div>
+      <div class="b-grid"><div class="b-slice"><div class="sun"></div><div class="cut-plane"><span class="cut-value"></span></div><span class="creature c1">✦</span><span class="creature c2">◌</span><span class="creature c3">⌁</span><span class="creature c4">✧</span></div><aside class="b-inspector"><div class="eyebrow">当前切片</div><h3 class="zone-name"></h3><p class="zone-copy"></p><div class="meter"><div class="meter-row"><span>光照</span><div class="bar"><i class="light-bar"></i></div><b class="light-label"></b></div><div class="meter-row"><span>压力</span><div class="bar"><i class="pressure-bar"></i></div><b class="pressure-label"></b></div><div class="meter-row"><span>生命</span><div class="bar"><i class="life-bar"></i></div><b class="life-label"></b></div></div></aside></div>
+      <div class="b-footer"><div class="depth-control"><span>移动切面</span><input class="depth-range" type="range" min="0" max="11000" value="800" step="50"><output class="depth-value"></output></div><button class="action inspect">展开科学依据</button><button class="action outline return">回到海中</button></div>
+    </section>
+
+    <section class="variant c-shell" data-variant="C" aria-label="方案 C：档案透镜">
+      <div class="c-head"><div><div class="eyebrow">方案 C · 档案透镜</div><h2>用一枚透镜，听见海的层次。</h2><p>深度不再是一根标尺，而是一圈圈向内收拢的压力与光。</p></div><span class="state-pill"><i class="dot"></i><span class="state-text"></span></span></div>
+      <div class="c-lens"><div class="orbit one"><i></i></div><div class="orbit two"><i></i></div><div class="orbit three"><i></i></div><div class="c-marker"><div><b class="depth-value"></b><span class="zone-name"></span></div></div><div class="c-insight"><strong>正在查看</strong><em class="zone-name"></em><br><span class="zone-copy"></span></div></div>
+      <div class="c-controls"><div class="depth-control"><span>旋转透镜</span><input class="depth-range" type="range" min="0" max="11000" value="800" step="50"><output class="depth-value"></output></div><button class="action inspect">听见这一层</button></div>
+    </section>
+  </main>
+  <div class="switcher" aria-label="原型方案切换"><button id="previous" aria-label="上一个方案">←</button><div class="switcher-label"><b id="variant-name"></b><span id="variant-summary"></span></div><button id="next" aria-label="下一个方案">→</button></div>
+  <div class="return-toast" id="toast"></div>
+  <script>
+    const options={A:{name:'A — 海水立柱',summary:'沉浸式纵向剖面'},B:{name:'B — 科学横切',summary:'信息最清晰'},C:{name:'C — 档案透镜',summary:'最像独立仪式'}};
+    const zones=[
+      {max:200,name:'光之浅海',science:'光照带 · Euphotic',copy:'光还足以让珊瑚与鱼群，把海面下变成一座生命花园。',accent:'#9af7ff',light:100,pressure:6,life:94},
+      {max:1000,name:'暮光漂流',science:'暮光带 · Dysphotic',copy:'光线在这里慢慢断开；生物把迁徙、透明与微光变成生存语言。',accent:'#8ba6ff',light:32,pressure:18,life:76},
+      {max:4000,name:'午夜流域',science:'午夜带 · Bathypelagic',copy:'阳光已无法抵达，发光、海雪与巨大的剪影成为观看的线索。',accent:'#c084fc',light:4,pressure:53,life:43},
+      {max:6000,name:'深渊静域',science:'深渊带 · Abyssopelagic',copy:'极低温与高压之下，生命的节奏更慢，却从未停止。',accent:'#8d78ff',light:0,pressure:75,life:26},
+      {max:11000,name:'海沟之门',science:'海沟带 · Hadal',copy:'海水收拢成沟壑；这里是旅程最深的特别节点，而非普通一层。',accent:'#ff8ea1',light:0,pressure:100,life:18}
+    ];
+    const state={variant:new URLSearchParams(location.search).get('variant')||'A',depth:800,open:false};
+    if(!options[state.variant]) state.variant='A';
+    const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+    const getZone=()=>zones.find(z=>state.depth<=z.max)||zones.at(-1);
+    const fmt=n=>`${new Intl.NumberFormat('zh-CN').format(n)}m`;
+    function depthY(){ return `${clamp(4+(state.depth/11000)*92,4,96)}%`; }
+    function update(){
+      const zone=getZone(); document.body.dataset.open=String(state.open); document.documentElement.style.setProperty('--depth-y',depthY()); document.documentElement.style.setProperty('--accent',zone.accent); document.documentElement.style.setProperty('--glow',`${zone.accent}55`);
+      document.querySelectorAll('.variant').forEach(v=>v.classList.toggle('active',v.dataset.variant===state.variant));
+      document.querySelectorAll('.depth-range').forEach(input=>input.value=state.depth);
+      document.querySelectorAll('.depth-value').forEach(el=>el.textContent=fmt(state.depth));
+      document.querySelectorAll('.gauge-depth').forEach(el=>el.textContent=fmt(state.depth));
+      document.querySelectorAll('.zone-name').forEach(el=>el.textContent=zone.name);
+      document.querySelectorAll('.zone-copy').forEach(el=>el.textContent=zone.copy);
+      document.querySelectorAll('.state-text').forEach(el=>el.textContent=`${state.variant} · ${fmt(state.depth)} · ${zone.science}`);
+      document.querySelectorAll('.cut-value').forEach(el=>el.textContent=`切面 ${fmt(state.depth)}`);
+      document.querySelectorAll('.light-bar').forEach(el=>el.style.setProperty('--w',`${zone.light}%`)); document.querySelectorAll('.pressure-bar').forEach(el=>el.style.setProperty('--w',`${zone.pressure}%`)); document.querySelectorAll('.life-bar').forEach(el=>el.style.setProperty('--w',`${zone.life}%`));
+      document.querySelectorAll('.light-label').forEach(el=>el.textContent=`${zone.light}%`);document.querySelectorAll('.pressure-label').forEach(el=>el.textContent=`${zone.pressure}%`);document.querySelectorAll('.life-label').forEach(el=>el.textContent=`${zone.life}%`);
+      document.getElementById('variant-name').textContent=options[state.variant].name; document.getElementById('variant-summary').textContent=options[state.variant].summary;
+    }
+    function changeVariant(step){ const keys=Object.keys(options),at=keys.indexOf(state.variant); state.variant=keys[(at+step+keys.length)%keys.length]; const url=new URL(location);url.searchParams.set('variant',state.variant);history.replaceState({},'',url);update(); }
+    function toast(text){ const el=document.getElementById('toast');el.textContent=text;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1900); }
+    document.addEventListener('input',e=>{if(e.target.matches('.depth-range')){state.depth=Number(e.target.value);update();}});
+    document.addEventListener('click',e=>{if(e.target.closest('.inspect')){state.open=true;update();toast(`已展开：${getZone().science} 的深度剖面`);}if(e.target.closest('.return')){state.open=false;update();toast('海水重新合拢，回到纯观赏画面。');}});
+    document.getElementById('previous').onclick=()=>changeVariant(-1);document.getElementById('next').onclick=()=>changeVariant(1);
+    document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement.isContentEditable)return;if(e.key==='ArrowLeft')changeVariant(-1);if(e.key==='ArrowRight')changeVariant(1);});
+    update();
+  </script>
+</body>
+</html>

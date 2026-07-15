@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-07-15",
+  "project": "深境（DeepSea）",
+  "statusDefinitions": {
+    "planned": "已确认范围，但尚未开始。",
+    "in_progress": "正在进行一项边界清晰的实现或调研。",
+    "blocked": "缺少已记录的外部决策、依赖或环境变更，暂时无法继续。",
+    "implemented": "代码或内容已存在，但尚未通过验收验证。",
+    "verified": "验收条件已检查，并已记录证据。",
+    "deferred": "明确不属于当前发布版本。"
+  },
+  "features": [
+    {
+      "id": "F-001",
+      "title": "HarmonyOS 工程初始化与目标设备基线",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": [],
+      "acceptance": [
+        "存在可复现的本地构建与开发命令。",
+        "已记录答辩目标设备型号与 HarmonyOS 版本。",
+        "scripts/dev.sh 启动真实开发流程，且 ./run.sh resume 能委托给它。",
+        "progress.md 中已记录一次基线构建或真机结果。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-002",
+      "title": "珊瑚花园生态行为 Spike",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-001"],
+      "acceptance": [
+        "一个受控鱼群拥有连贯路线，并会对观察聚焦作出反应。",
+        "一个高品质、可选择的主角生物支持聚焦、观察卡与分阶段登场。",
+        "场景包含背景生命层，以及进入和聚焦时的场景调度。",
+        "在确定行为规模前，已记录目标设备的帧时间、内存与发热观测。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-003",
+      "title": "沉浸式进入、首次引导与引导式下潜",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-001"],
+      "acceptance": [
+        "应用无需登录或启动权限，直接进入明亮的水下前奏。",
+        "克制的光线与粒子提示教会用户第一次向下手势，随后消失。",
+        "跨深度移动遵循分阶段航线，而不是无限制自由飞行。",
+        "用户可在之后重播引导，且不会重置深度、航迹或可访问内容。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-004",
+      "title": "四个代表性生态观察区域",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-002", "F-003"],
+      "acceptance": [
+        "光之浅海、暮光漂流、午夜流域、深渊静域各有一个可回访的代表性观察区域。",
+        "每个区域都有独立的视觉主题与边界清晰的局部观察控制。",
+        "深海区域通过现象、地形与独特生命呈现丰盛，而不是模仿浅海密度。",
+        "任何区域均不得使用强制镜头、游戏目标或跳吓。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-005",
+      "title": "深度仪、回访导航与深度切片",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-003", "F-004"],
+      "acceptance": [
+        "克制的深度仪支持连续深度的回访导航，不使用关卡列表或地图。",
+        "用户可从深度仪主动打开深度切片。",
+        "切片以当前深度为中心、高亮当前深度带，并支持浏览完整剖面。",
+        "切片解释光照、压力与生命现象，关闭后回到同一海洋位置。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-006",
+      "title": "观察聚焦、观察卡与科学扩展",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-002", "F-004"],
+      "acceptance": [
+        "直接点按可选择附近可辨识的主角生物，或一个群体／环境现象；不出现选择菜单。",
+        "短暂的聚焦反馈之后，显示一张纤薄、可关闭的底部观察卡。",
+        "观察卡显示名称、环境与一个吸引人的特征，但不遮挡体验。",
+        "用户可主动打开带来源名称、更新时间与链接的科学事实。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-007",
+      "title": "上下文直接问答 AI",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-006"],
+      "acceptance": [
+        "仅当用户打开观察卡后，才能进入 AI。",
+        "入口提供上下文问题建议、自由文本与可选的用户主动语音输入。",
+        "第一版直接回答，并允许围绕同一对象进行简短追问。",
+        "关闭回答后回到观察卡，不保留常驻的通用聊天界面。",
+        "仅当用户明确选择语音输入时，才请求麦克风权限。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-008",
+      "title": "本地航迹、留住此刻与继续下潜状态",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-004", "F-006"],
+      "acceptance": [
+        "航迹会自动保留生态过渡与关键相遇，但不转化为收集分数。",
+        "用户可将普通相遇标记为“留住此刻”。",
+        "第一版在本地保存深度、环境、对象与记忆锚点，而不导出媒体。",
+        "再次进入时，用户无需账号即可从已抵达最深的生态区域继续下潜。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-009",
+      "title": "观赏优先界面、声景与权限",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-003", "F-004"],
+      "acceptance": [
+        "默认界面淡出为最小化的边缘深度提示，绝不展示分数、任务或战斗 UI。",
+        "声音由环境底色、仅在转场出现的情绪音乐与轻量交互反馈组成，并保留深海的静。",
+        "转场文案由人工撰写，简短且可关闭；不存在自动 AI 旁白。",
+        "用户未调用某项能力前，不得请求其所需权限。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-010",
+      "title": "离线核心资源与自动品质适配",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-001", "F-004", "F-007"],
+      "acceptance": [
+        "完整的首次下潜航线、已下载生态区域、观察卡与基础提问，无需实时网络即可使用。",
+        "更高保真资产与后续内容可独立更新，不阻塞核心进入。",
+        "目标旗舰设备是视觉基准；性能较低设备自动降低非核心密度与特效。",
+        "产品不提供面向普通用户的通用品质选择器。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-011",
+      "title": "第一版端到端体验验收",
+      "release": "v1",
+      "priority": "P0",
+      "status": "planned",
+      "dependsOn": ["F-003", "F-004", "F-005", "F-006", "F-007", "F-008", "F-009", "F-010"],
+      "acceptance": [
+        "新用户无需引导员，即可进入、穿越四个深度带、观察、提问、查看深度切片、留住此刻、退出并继续下潜。",
+        "整个旅程无需登录、预先授予权限或实时网络。",
+        "在目标设备验证条件下，旅程始终保持观赏优先与非游戏化。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-100",
+      "title": "鲸落绿洲、热液花园与海沟之门",
+      "release": "post-v1",
+      "priority": "P1",
+      "status": "deferred",
+      "dependsOn": ["F-011"],
+      "acceptance": [
+        "每个奇观都是可直接回访的深度节点，并留下独特的情绪记忆。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-101",
+      "title": "策展式海洋知识库与海洋档案",
+      "release": "post-v1",
+      "priority": "P1",
+      "status": "deferred",
+      "dependsOn": ["F-007"],
+      "acceptance": [
+        "回答可受策展且可追溯的来源约束，用户可自主探索宏观主题。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-102",
+      "title": "手机到平板的共享观赏",
+      "release": "post-v1",
+      "priority": "P1",
+      "status": "deferred",
+      "dependsOn": ["F-011"],
+      "acceptance": [
+        "手机可控制深度与提问，平板呈现共享海洋画面，且不削弱个人旅程。"
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    }
+  ]
+}

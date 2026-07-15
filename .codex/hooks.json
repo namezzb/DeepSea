@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PreCompact": [
+      {
+        "matcher": "manual|auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/deepsea-precompact.sh\"",
+            "timeout": 10,
+            "statusMessage": "保存 DeepSea 压缩前快照"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/deepsea-recover.sh\"",
+            "timeout": 15,
+            "statusMessage": "恢复 DeepSea 工作状态"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REQUIRED_FILES=(
+  "AGENTS.md"
+  "features.json"
+  "progress.md"
+  "memory.md"
+  "run.sh"
+  "scripts/harness-status.mjs"
+  "scripts/test-harness-status.sh"
+  "scripts/check-codex-hooks.mjs"
+  ".codex/hooks.json"
+  ".codex/hooks/deepsea-precompact.sh"
+  ".codex/hooks/deepsea-recover.sh"
+)
+
+for relative_path in "${REQUIRED_FILES[@]}"; do
+  if [[ ! -f "$ROOT/$relative_path" ]]; then
+    echo "Harness 校验失败：缺少 $relative_path" >&2
+    exit 1
+  fi
+done
+
+node "$ROOT/scripts/harness-status.mjs" --check-only
+"$ROOT/scripts/test-harness-status.sh"
+node "$ROOT/scripts/check-codex-hooks.mjs"
+echo "Harness 校验通过。"
