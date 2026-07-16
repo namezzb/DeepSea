@@ -23,11 +23,13 @@ struct Index {
 
       Column({ space: 8 }) {
         Text('深境')
+          .id('app-title')
           .fontSize(18)
           .fontWeight(FontWeight.Medium)
           .fontColor('#E5FBFF')
           .letterSpacing(3)
         Text('海面之下，世界正在苏醒')
+          .id('app-subtitle')
           .fontSize(13)
           .fontColor('#D5F4F6')
           .opacity(0.86)
@@ -76,6 +78,7 @@ struct Index {
       .align(Alignment.BottomStart)
       .margin({ left: 26, right: 42, bottom: 54 })
     }
+    .id('deepsea-app-root')
     .height('100%')
     .width('100%')
   }

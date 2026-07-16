@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT_ROOT="$ROOT/app"
+MANIFEST="$ROOT/tests/manifest.json"
+DEVECO_APP="${DEVECO_APP:-/Applications/DevEco-Studio.app}"
+DEVECO_SDK_HOME="${DEVECO_SDK_HOME:-$DEVECO_APP/Contents/sdk}"
+NODE_HOME="${NODE_HOME:-$DEVECO_APP/Contents/tools/node}"
+HVIGORW="$DEVECO_APP/Contents/tools/hvigor/bin/hvigorw"
+HDC="$DEVECO_APP/Contents/sdk/default/openharmony/toolchains/hdc"
+HDC_TARGET="${DEEPSEA_HDC_TARGET:-127.0.0.1:5555}"
+BUNDLE_NAME="${DEEPSEA_BUNDLE_NAME:-com.zzb.deepsea}"
+UNIT_RESULT="$PROJECT_ROOT/entry/.test/default/intermediates/test/coverage_data/test_result.txt"
+MODE="${1:-quick}"
+FEATURE_ID=""
+
+DEFAULT_FEATURE="$(node -e "const m=require(process.argv[1]); process.stdout.write(m.defaultFeature)" "$MANIFEST")"
+case "$MODE" in
+  feature)
+    FEATURE_ID="${2:-}"
+    if [[ -z "$FEATURE_ID" ]]; then
+      echo "用法：./run.sh test feature <功能 ID>" >&2
+      exit 2
+    fi
+    ;;
+  quick) FEATURE_ID="$DEFAULT_FEATURE" ;;
+  ui) FEATURE_ID="$DEFAULT_FEATURE" ;;
+  all) FEATURE_ID="$DEFAULT_FEATURE" ;;
+  *)
+    echo "未知测试模式：$MODE" >&2
+    echo "用法：./run.sh test [quick|ui|all|feature <功能 ID>]" >&2
+    exit 2
+    ;;
+esac
+
+node -e 'const m=require(process.argv[1]); if (!m.features[process.argv[2]]) process.exit(1)' \
+  "$MANIFEST" "$FEATURE_ID" || {
+    echo "测试清单中没有功能：$FEATURE_ID" >&2
+    exit 2
+  }
+
+RUN_LABEL="$MODE-$FEATURE_ID"
+RUN_ID="$(date '+%Y%m%d-%H%M%S')-$RUN_LABEL"
+RUN_DIR="${DEEPSEA_TEST_ARTIFACT_ROOT:-$ROOT/artifacts/test-runs}/$RUN_ID"
+mkdir -p "$RUN_DIR"
+
+STAGE="初始化"
+RESULT="failed"
+DEVICE_APP_DEPLOYED=false
+
+write_result() {
+  local exit_code="$1"
+  RUN_ID_VALUE="$RUN_ID" RUN_LABEL_VALUE="$RUN_LABEL" RESULT_VALUE="$RESULT" \
+    STAGE_VALUE="$STAGE" EXIT_CODE_VALUE="$exit_code" RUN_DIR_VALUE="$RUN_DIR" \
+    node -e 'const fs=require("fs"); const e=process.env; fs.writeFileSync(process.argv[1], JSON.stringify({schemaVersion:1,runId:e.RUN_ID_VALUE,scope:e.RUN_LABEL_VALUE,result:e.RESULT_VALUE,stage:e.STAGE_VALUE,exitCode:Number(e.EXIT_CODE_VALUE),artifactDirectory:e.RUN_DIR_VALUE}, null, 2)+"\n")' \
+    "$RUN_DIR/result.json"
+}
+
+finish() {
+  local exit_code="$?"
+  trap - EXIT
+  if [[ "$exit_code" -ne 0 && "$DEVICE_APP_DEPLOYED" == true ]]; then
+    collect_device_evidence || true
+  fi
+  write_result "$exit_code"
+  echo
+  echo "测试结果：${RESULT}（阶段：${STAGE}）"
+  echo "证据目录：$RUN_DIR"
+  exit "$exit_code"
+}
+trap finish EXIT
+
+for required_path in "$PROJECT_ROOT" "$MANIFEST" "$DEVECO_SDK_HOME" "$NODE_HOME" "$HVIGORW"; do
+  if [[ ! -e "$required_path" ]]; then
+    STAGE="环境检查"
+    echo "缺少测试环境路径：$required_path" >&2
+    exit 2
+  fi
+done
+
+printf 'run_id=%s\nscope=%s\npwd=%s\ndev_eco=%s\nhdc_target=%s\n' \
+  "$RUN_ID" "$RUN_LABEL" "$ROOT" "$DEVECO_APP" "$HDC_TARGET" > "$RUN_DIR/environment.txt"
+git -C "$ROOT" -c core.quotepath=false status --short > "$RUN_DIR/git-status.txt"
+
+run_hvigor() {
+  local target="$1"
+  local task="$2"
+  DEVECO_SDK_HOME="$DEVECO_SDK_HOME" NODE_HOME="$NODE_HOME" \
+    "$HVIGORW" --mode module -p "module=entry@$target" -p product=default "$task" --no-daemon
+}
+
+run_unit() {
+  STAGE="宿主单元测试"
+  echo "[$STAGE] ArkTS/Hypium"
+  rm -f "$UNIT_RESULT"
+  (cd "$PROJECT_ROOT" && run_hvigor default test) 2>&1 | tee "$RUN_DIR/unit.log"
+  [[ -f "$UNIT_RESULT" ]] && cp "$UNIT_RESULT" "$RUN_DIR/unit-result.txt"
+  if [[ ! -s "$RUN_DIR/unit-result.txt" ]] || \
+     ! grep -Eq 'Tests run: [1-9][0-9]*, Failure: 0, Error: 0, Pass: [1-9][0-9]*' "$RUN_DIR/unit-result.txt"; then
+    echo "宿主单测报告未满足通过条件；不能只依据 Hvigor 退出码。" >&2
+    return 1
+  fi
+}
+
+device_connected() {
+  "$HDC" list targets 2>/dev/null | tr -d '\r' | awk -v target="$HDC_TARGET" '$0 == target { found = 1 } END { exit !found }'
+}
+
+capture_ui() {
+  local label="$1"
+  local remote="/data/local/tmp/deepsea-${RUN_ID}-${label}.json"
+  "$HDC" -t "$HDC_TARGET" shell "uitest dumpLayout -p $remote -b $BUNDLE_NAME" \
+    > "$RUN_DIR/ui-${label}-command.log" 2>&1
+  "$HDC" -t "$HDC_TARGET" file recv "$remote" "$RUN_DIR/ui-${label}.json" \
+    >> "$RUN_DIR/ui-${label}-command.log" 2>&1
+  "$HDC" -t "$HDC_TARGET" shell "rm -f $remote" >/dev/null 2>&1 || true
+}
+
+capture_screenshot() {
+  local remote="/data/local/tmp/deepsea-${RUN_ID}.jpeg"
+  "$HDC" -t "$HDC_TARGET" shell "snapshot_display -f $remote" \
+    > "$RUN_DIR/screenshot-command.log" 2>&1
+  "$HDC" -t "$HDC_TARGET" file recv "$remote" "$RUN_DIR/screenshot.jpeg" \
+    >> "$RUN_DIR/screenshot-command.log" 2>&1
+  "$HDC" -t "$HDC_TARGET" shell "rm -f $remote" >/dev/null 2>&1 || true
+}
+
+collect_device_evidence() {
+  device_connected || return 0
+  "$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" > "$RUN_DIR/app-process.txt" 2>&1 || true
+  capture_ui before || true
+  sleep 2
+  capture_ui after || true
+  capture_screenshot || true
+  "$HDC" -t "$HDC_TARGET" shell "hilog -x" 2>/dev/null | \
+    grep -E 'com\.zzb\.deepsea|DeepSea|DEEPSEA_|APP_CRASH|cppcrash|fatal signal|SIGSEGV' \
+    > "$RUN_DIR/hilog-filtered.log" || true
+}
+
+validate_screenshot() {
+  local min_width min_height min_bytes width height bytes
+  read -r min_width min_height min_bytes < <(node -e 'const m=require(process.argv[1]).features[process.argv[2]].runtime.screenshot; console.log(m.minWidth,m.minHeight,m.minBytes)' "$MANIFEST" "$FEATURE_ID")
+  bytes="$(stat -f '%z' "$RUN_DIR/screenshot.jpeg")"
+  width="$(sips -g pixelWidth "$RUN_DIR/screenshot.jpeg" | awk '/pixelWidth/ {print $2}')"
+  height="$(sips -g pixelHeight "$RUN_DIR/screenshot.jpeg" | awk '/pixelHeight/ {print $2}')"
+  printf 'width=%s\nheight=%s\nbytes=%s\n' "$width" "$height" "$bytes" > "$RUN_DIR/screenshot-metadata.txt"
+  [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$bytes" =~ ^[0-9]+$ ]] || return 1
+  (( width >= min_width && height >= min_height && bytes >= min_bytes ))
+}
+
+run_device_ui() {
+  for required_path in "$HDC"; do
+    [[ -x "$required_path" ]] || { echo "缺少设备测试工具：$required_path" >&2; return 2; }
+  done
+
+  STAGE="应用 HAP 构建"
+  echo "[$STAGE]"
+  (cd "$PROJECT_ROOT" && run_hvigor default assembleHap) 2>&1 | tee "$RUN_DIR/build-app.log"
+
+  STAGE="ohosTest HAP 构建"
+  echo "[$STAGE]"
+  (cd "$PROJECT_ROOT" && run_hvigor ohosTest assembleHap) 2>&1 | tee "$RUN_DIR/build-ohos-test.log"
+  local app_hap test_hap
+  app_hap="$($ROOT/scripts/find-hap.sh app)"
+  test_hap="$($ROOT/scripts/find-hap.sh test)"
+  printf 'app_hap=%s\ntest_hap=%s\n' "$app_hap" "$test_hap" > "$RUN_DIR/hap-paths.txt"
+
+  STAGE="设备部署"
+  echo "[$STAGE] $HDC_TARGET"
+  "$ROOT/scripts/device.sh" "$app_hap" 2>&1 | tee "$RUN_DIR/deploy.log"
+  DEVICE_APP_DEPLOYED=true
+  "$HDC" -t "$HDC_TARGET" shell "hilog -r" >/dev/null 2>&1 || true
+  "$HDC" -t "$HDC_TARGET" install -r "$test_hap" 2>&1 | tee "$RUN_DIR/install-test-hap.log"
+
+  STAGE="设备 UI 测试"
+  echo "[$STAGE] ArkXTest/UiTest"
+  "$HDC" -t "$HDC_TARGET" shell \
+    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner" \
+    2>&1 | tee "$RUN_DIR/ui-test.log"
+  if ! grep -Eq 'OHOS_REPORT_RESULT: stream=Tests run: [1-9][0-9]*, Failure: 0, Error: 0, Pass: [1-9][0-9]*' "$RUN_DIR/ui-test.log" || \
+     ! grep -q 'TestFinished-ResultCode: 0' "$RUN_DIR/ui-test.log"; then
+    echo "设备报告未满足通过条件；不能只依据 aa test 退出码。" >&2
+    return 1
+  fi
+
+  STAGE="运行证据采集"
+  "$HDC" -t "$HDC_TARGET" shell "aa start -a EntryAbility -b $BUNDLE_NAME -m entry" \
+    > "$RUN_DIR/restart-for-evidence.log" 2>&1
+  sleep 2
+  collect_device_evidence
+  if [[ ! -s "$RUN_DIR/ui-before.json" || ! -s "$RUN_DIR/ui-after.json" || ! -s "$RUN_DIR/screenshot.jpeg" ]] || \
+     ! grep -Eq '^[0-9]+([[:space:]][0-9]+)*$' "$RUN_DIR/app-process.txt"; then
+    echo "设备测试通过，但运行证据不完整。" >&2
+    return 1
+  fi
+  node "$ROOT/scripts/verify-runtime-evidence.mjs" "$MANIFEST" "$FEATURE_ID" \
+    "$RUN_DIR/ui-before.json" "$RUN_DIR/ui-after.json" "$RUN_DIR/hilog-filtered.log" \
+    | tee "$RUN_DIR/runtime-verification.log"
+  if ! validate_screenshot; then
+    echo "截图尺寸或文件大小未满足测试清单。" >&2
+    return 1
+  fi
+}
+
+case "$MODE" in
+  quick) run_unit ;;
+  ui) run_device_ui ;;
+  all|feature) run_unit; run_device_ui ;;
+esac
+
+STAGE="完成"
+RESULT="passed"

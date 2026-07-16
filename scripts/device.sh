@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEVECO_APP="${DEVECO_APP:-/Applications/DevEco-Studio.app}"
 EMULATOR="$DEVECO_APP/Contents/tools/emulator/Emulator"
 HDC="$DEVECO_APP/Contents/sdk/default/openharmony/toolchains/hdc"
-HAP_PATH="${1:-$ROOT/app/entry/build/default/outputs/default/entry-default-unsigned.hap}"
+HAP_PATH="${1:-$($ROOT/scripts/find-hap.sh app)}"
 EMULATOR_NAME="Pura 90"
 HDC_TARGET="${DEEPSEA_HDC_TARGET:-127.0.0.1:5555}"
 BUNDLE_NAME="${DEEPSEA_BUNDLE_NAME:-com.zzb.deepsea}"
@@ -53,7 +53,21 @@ done
 
 echo "HDC 目标已连接：$HDC_TARGET"
 "$HDC" -t "$HDC_TARGET" install -r "$HAP_PATH"
-"$HDC" -t "$HDC_TARGET" shell "aa start -a $ABILITY_NAME -b $BUNDLE_NAME -m $MODULE_NAME"
+
+DEVICE_LABEL="$("$HDC" -t "$HDC_TARGET" shell param get const.product.name 2>/dev/null | tr -d '\r\n' || true)"
+DEVICE_LABEL="${DEVICE_LABEL:-$EMULATOR_NAME}"
+start_deadline=$((SECONDS + APP_WAIT_SECONDS))
+start_output=""
+until [[ "$start_output" == *"start ability successfully"* ]]; do
+  start_output="$("$HDC" -t "$HDC_TARGET" shell "aa start -a $ABILITY_NAME -b $BUNDLE_NAME -m $MODULE_NAME" 2>&1 | tr -d '\r' || true)"
+  if (( SECONDS >= start_deadline )); then
+    echo "Ability 在 ${APP_WAIT_SECONDS} 秒内未进入可启动状态：" >&2
+    echo "$start_output" >&2
+    exit 1
+  fi
+  sleep 1
+done
+echo "$start_output"
 
 app_deadline=$((SECONDS + APP_WAIT_SECONDS))
 process_id=""
@@ -71,4 +85,4 @@ if [[ -z "$process_id" ]]; then
   exit 1
 fi
 
-echo "DeepSea 已在 $EMULATOR_NAME 启动：${BUNDLE_NAME}（PID: ${process_id}）"
+echo "DeepSea 已在 ${DEVICE_LABEL} 启动：${BUNDLE_NAME}（PID: ${process_id}）"

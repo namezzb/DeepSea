@@ -7,9 +7,9 @@
 
 - 当前功能：`F-002` — 珊瑚花园生态行为 Spike。
 - 状态：尚未开始；`F-001` 已通过工程基线验收。
-- 最近验证：2026-07-16 — 从停止的 `Pura 90` 执行 `./run.sh dev`，成功构建、启动模拟器、覆盖安装并启动应用；手动停止后观察 12 秒，HDC、实例与 LaunchAgent 均未恢复运行。
+- 最近验证：2026-07-16 — `./run.sh test quick` 通过宿主 Hypium；随后以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-001` 在 HUAWEI Mate 60 Pro 完成签名构建、安装、ArkXTest 1/1、应用进程、双 UI 快照、截图与异常日志门禁，证据目录为 `artifacts/test-runs/20260716-193354-feature-F-001/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。本地工程验证目标为 DevEco `Pura 90`（ARM）模拟器，使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它不是实体答辩性能目标。
-- 开发运行器：日常入口为 `./run.sh dev`；`resume` 仅兼容人工恢复。环境、手动操作与排障见 `docs/开发运行手册.md`，脚本局部约定见 `scripts/AGENTS.md`。
+- 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 下一步：为 F-002 先确定实体答辩旗舰机型号与图形性能采样方式，再做珊瑚花园的受控生态行为 Spike。
 <!-- harness:current-end -->
 
@@ -29,3 +29,4 @@
 - 2026-07-15 — 建立并验证长周期 harness：功能注册表、恢复 Hook、状态契约与本地 Git 工作流。详细实现历史以 Git 为准。
 - 2026-07-16 — F-001 完成 ArkTS 工程、HDC 部署和一次性模拟器生命周期验证；模拟器按用户要求保持关闭。
 - 2026-07-16 — 收敛运行文档职责：根 `AGENTS.md` 保留导航与约束，`scripts/AGENTS.md` 管理脚本局部规则，`docs/开发运行手册.md` 记录已验证环境与人工操作。
+- 2026-07-16 — 将隔离实验验证出的通用开发—测试—验证—修复 harness 同步到主仓：宿主 Hypium、真机 ArkXTest、报告解析、双 UI 快照、截图/进程/日志证据、可选运动探针和受控失败自测；未合入实验场景资产，也未改变 `features.json` 状态。

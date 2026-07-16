@@ -19,6 +19,7 @@ Thumbs.db
 # Temp
 *.log
 *.tmp
+/artifacts/
 
 # Codex lifecycle-hook runtime snapshots (local recovery state, never commit)
 .codex/runtime/

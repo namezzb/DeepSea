@@ -53,7 +53,9 @@
 
 - `./run.sh status`：校验 harness 并显示恢复上下文。
 - `./run.sh check`：校验 harness 文件与功能注册表。
+- `./run.sh build`：只构建 HAP，不访问模拟器或真机。
 - `./run.sh dev`：构建、部署并启动当前应用；日常开发使用此命令。
+- `./run.sh test [quick|ui|all|feature <功能 ID>]`：执行分层测试并归档结构化证据。
 - `./run.sh resume`：兼容人工恢复：先显示恢复上下文，再执行 `dev`。
 
 `run.sh --help` 是公共命令行行为的即时说明。修改 `run.sh` 或 `scripts/` 前，阅读 `scripts/AGENTS.md`；本机环境、手动操作与排障见 [开发运行手册](docs/开发运行手册.md)。

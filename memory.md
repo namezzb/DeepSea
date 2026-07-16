@@ -25,6 +25,9 @@
 - 症状：终端构建只生成 `entry-default-unsigned.hap`，并提示跳过签名。原因：模板的 `signingConfigs` 为空。规则：不要因文件名含 `unsigned` 就假设不能部署；2026-07-16 已在本机 `Pura 90` 模拟器通过 `hdc install -r` 成功覆盖安装，并用 `aa start` 启动。若改为真机或改动签名配置，必须重新验证后再复用该结论。证据：2026-07-16 实际 HDC 安装与启动输出。
 - 症状：部署脚本在应用已经启动后报 `BUNDLE_NAME…: unbound variable`。原因：Bash 在紧跟中文全角标点时会把 `$变量名` 继续解析为含非 ASCII 字节的变量名。规则：变量后紧跟中文文字或全角标点时，一律写作 `${变量名}`。证据：2026-07-16 `scripts/device.sh` 的启动完成日志。
 - 症状：以普通后台作业启动 DevEco `Emulator -start` 后，模拟器在数秒内因 `Client heartbeat lost, exit` 正常退出。原因：模拟器 CLI 宿主负责心跳，随终端会话清理会失联。规则：需要在脚本返回后持续运行的本机模拟器，使用显式 `KeepAlive=false` 的 macOS LaunchAgent 托管，并以 HDC、应用 PID、服务状态及手动关闭后不重启四项验证；不要用会隐式常驻的 `launchctl submit`。证据：2026-07-16 `Pura 90/Log/Emulator.log`、一次性 LaunchAgent 启动成功与停止后 12 秒未重启。
+- 症状：未签名 HAP 可在模拟器安装，但 HUAWEI Mate 60 Pro 返回 `9568320 no signature file`。原因：模拟器与真机的签名门槛不同。规则：真机验证必须使用 DevEco 本机自动签名，并由脚本优先选择 `*-signed.hap`；签名配置、证书和密码不得提交或写入测试证据。证据：2026-07-16 真机首次拒绝未签名包，随后 signed 应用与 ohosTest HAP 均安装成功。
+- 症状：ArkTS 单元断言失败时，Hvigor 外层仍可能显示任务完成或成功退出。原因：命令退出状态不足以表达 Hypium 断言结果。规则：宿主单测必须解析 `test_result.txt`，要求测试数与通过数大于零且 Failure/Error 都为零。证据：2026-07-16 隔离闭环的受控失败，以及主仓 `scripts/test.sh` 真实报告验证。
+- 症状：`aa test` 的 shell 命令可能返回成功，但测试 Ability 已异常退出。原因：HDC/命令层成功不等于测试运行器成功。规则：设备测试必须同时解析 `OHOS_REPORT_RESULT` 的计数和 `TestFinished-ResultCode: 0`，再继续检查运行证据。证据：2026-07-16 隔离闭环受控失败；主仓真机 ArkXTest 1/1 报告通过。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

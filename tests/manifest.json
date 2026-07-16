@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "defaultFeature": "F-001",
+  "features": {
+    "F-001": {
+      "title": "HarmonyOS 工程与静态入海基线",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": ["deepsea-app-root", "app-title", "app-subtitle"],
+      "runtime": {
+        "requiredTexts": ["深境", "海面之下，世界正在苏醒"],
+        "motionProbe": null,
+        "forbiddenLogPatterns": [
+          "DEEPSEA_[A-Z0-9_]*ERROR",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 50000
+        }
+      }
+    }
+  }
+}
