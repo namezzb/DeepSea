@@ -9,10 +9,10 @@ show_usage() {
   cat <<'EOF'
 用法：./run.sh [resume|status|check|dev]
 
-  resume  校验 harness、显示恢复上下文，再启动已配置的开发运行器。
+  resume  兼容人工恢复：校验 harness、显示恢复上下文，再启动开发运行器。
   status  校验 harness，仅显示恢复上下文。
   check   校验 harness 文件与功能注册表。
-  dev     不显示恢复上下文，直接启动已配置的开发运行器。
+  dev     日常开发入口：不显示恢复上下文，直接启动开发运行器。
 EOF
 }
 
@@ -27,7 +27,7 @@ show_status() {
 start_dev() {
   if [[ ! -x "$ROOT/scripts/dev.sh" ]]; then
     echo "尚未配置开发运行器。" >&2
-    echo "请先完成 F-001：用已验证的 HarmonyOS 开发命令创建 scripts/dev.sh。" >&2
+    echo "请检查 scripts/dev.sh，或参阅 docs/开发运行手册.md。" >&2
     return 2
   fi
 

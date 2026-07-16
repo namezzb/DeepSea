@@ -11,7 +11,7 @@
 5. 只阅读该功能相关的产品、决策与调研文档。
 6. 新增工作前，先运行该功能已有的基线检查。若基线已损坏，应先诊断它，不要开始无关功能。
 
-已信任的 Codex 项目 Hook 会在 `startup`、`resume` 与上下文 `compact` 自动注入恢复状态。`./run.sh status` 是该自动流程的人工兜底；`./run.sh resume` 仅用于需要同时启动已配置开发运行器的人工恢复，不是压缩后的默认检查。
+已信任的 Codex 项目 Hook 会在 `startup`、`resume` 与上下文 `compact` 自动注入恢复状态。`./run.sh status` 是该自动流程的人工兜底；`./run.sh resume` 仅为兼容既有工作流的人工恢复命令，不是压缩后的默认检查。
 
 ## 事实来源
 
@@ -53,14 +53,12 @@
 
 - `./run.sh status`：校验 harness 并显示恢复上下文。
 - `./run.sh check`：校验 harness 文件与功能注册表。
-- `./run.sh resume`：显示恢复上下文，再构建、部署并启动当前应用。
-- `./run.sh dev`：直接构建、部署并启动当前应用。
+- `./run.sh dev`：构建、部署并启动当前应用；日常开发使用此命令。
+- `./run.sh resume`：兼容人工恢复：先显示恢复上下文，再执行 `dev`。
 
-脚本的实现、参数与维护约定见 `scripts/README.md`。
+`run.sh --help` 是公共命令行行为的即时说明。修改 `run.sh` 或 `scripts/` 前，阅读 `scripts/AGENTS.md`；本机环境、手动操作与排障见 [开发运行手册](docs/开发运行手册.md)。
 
-## 已验证工程基线
+## 工程信息的归位
 
-- 应用工程位于 `app/`，为 ArkTS Stage 模型的 `Empty Ability`；首个页面是 `app/entry/src/main/ets/pages/Index.ets`。
-- 工程声明 `runtimeOS: "HarmonyOS"`、`targetSdkVersion: "6.1.1(24)"` 与 `compatibleSdkVersion: "6.1.0(23)"`。
-- 本机验证的模拟器是 `Pura 90`（ARM），使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它是工程链路验证目标，不等同于后续图形 Spike 的实体答辩旗舰机。
-- `./run.sh dev` 与 `./run.sh resume` 已验证可构建 HAP、启动或复用该模拟器、通过 HDC 覆盖安装并启动应用；启动为一次性任务，用户关闭模拟器后不会自动重启；具体环境路径与部署参数由 `scripts/README.md` 管理。
+- 已验证的工程与本机运行基线只写在 [开发运行手册](docs/开发运行手册.md)，避免在本指南中复制会变化的设备、SDK 与部署细节。
+- `scripts/README.md` 只提供脚本地图；脚本修改边界与验证矩阵只写在 `scripts/AGENTS.md`。

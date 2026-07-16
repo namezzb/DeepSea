@@ -9,7 +9,7 @@ DeepSea 已使用 DevEco Studio 6.1.1 Release（Mac ARM）创建 ArkTS `Empty Ab
 3. 已将入口页替换为“深境”海洋占位页，保留无登录、无权限、非游戏化的产品红线。
 4. 已用真实 Hvigor 构建 HAP；用户已通过 DevEco 本地模拟器运行生成工程。
 5. 已实测从停止状态经禁用 `KeepAlive` 的一次性 LaunchAgent 启动 `Pura 90`，等待 HDC `127.0.0.1:5555`，用 `hdc install -r` 覆盖安装 HAP，再用 `aa start` 启动 `EntryAbility` 并以 PID 确认运行；随后停止模拟器，12 秒后 HDC、实例与 LaunchAgent 均未恢复运行。
-6. 已将实际 SDK、设备、命令与构建结果写入 `scripts/`、`features.json`、`progress.md` 与 `AGENTS.md`。
+6. 已将实际 SDK、设备、命令与构建结果写入 [开发运行手册](../../开发运行手册.md)、`scripts/`、`features.json` 与 `progress.md`。
 
 ## Verified host facts
 

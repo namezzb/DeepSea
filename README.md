@@ -1,29 +1,25 @@
 # 深境 DeepSea
 
-基于真实海洋数据的3D深海沉浸式探索应用 | HarmonyOS
+面向大众的沉浸式海洋探索应用。用户沿连续深度仪进入不同生态带，在局部观察域自由欣赏、点选对象并按需获取科普；体验优先，科学信息可追溯。
 
-## 项目简介
-移动端首个将真实海洋科学数据（OBIS 206,104种/1.42亿观测）与3D光影美学融合的深海探索应用。
+## 当前状态
 
-## 技术栈
-- HarmonyOS 6.0 (API 22+)
-- ArkTS + C++ (NDK)
-- ArkGraphics 3D (Component3D)
-- Core Speech Kit (ASR + TTS)
-- 分布式数据对象
-- Live View Kit
+- 产品定义已确认，第一版是无需登录与实时网络的个人端探索闭环。
+- 工程已完成 ArkTS HarmonyOS 本机启动基线：目标 API 24、兼容 API 23，并已在 `Pura 90` 本地模拟器完成构建、安装和启动验证。
+- 珊瑚花园生态行为、三维图形方案、端侧 AI、权威知识库和跨端能力均仍需分别 Spike 或实现；它们不是已交付的技术栈。
 
-## 数据来源
-- OBIS (Ocean Biodiversity Information System)
-- WoRMS (World Register of Marine Species)
-- GEBCO (General Bathymetric Chart of the Oceans)
-- NOAA Sounds in the Ocean
+## 快速开始
 
-## 项目文档
-- [PRD](docs/深境-PRD.md)
-- [技术架构](docs/深境-技术架构详细方案.md)
-- [竞赛策略](docs/深境-竞赛策略.md)
+```bash
+./run.sh dev
+```
 
-## 赛事
-2026第九届中国高校计算机大赛·鸿蒙高校创新赛
-方向：用户体验创新/美学·情感·三维空间感
+更多命令与模拟器手动操作见 [开发运行手册](docs/开发运行手册.md)。
+
+## 文档
+
+- [产品需求文档](docs/深境-PRD.md)
+- [产品术语](CONTEXT.md)
+- [关键决策记录](docs/adr/)
+- [开发运行手册](docs/开发运行手册.md)
+- [竞赛策略草案（待事实校准）](docs/深境-竞赛策略.md)

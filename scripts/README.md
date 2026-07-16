@@ -1,29 +1,13 @@
-# DeepSea 脚本说明
+# DeepSea 脚本地图
 
-根目录 `run.sh` 是给人和 agent 使用的稳定入口；本目录保存其具体实现与维护说明。
+根目录 [`run.sh`](../run.sh) 是唯一公共入口；脚本维护规则见 [`AGENTS.md`](AGENTS.md)，本机环境、手动操作与排障见 [开发运行手册](../docs/开发运行手册.md)。
 
-## 开发链路
-
-- `dev.sh`：用 DevEco Studio 内置 Hvigor 构建 `entry-default-unsigned.hap`，随后调用 `device.sh`。
-- `device.sh`：复用或通过一次性 macOS LaunchAgent 启动已创建的 `Pura 90` 本地模拟器，等待 `127.0.0.1:5555` 出现在 HDC，覆盖安装 HAP、启动 `EntryAbility`，并轮询应用 PID 验证进程存在。DevEco 的模拟器宿主依赖其父进程存活，不能作为普通后台作业启动；LaunchAgent 明确禁用 `KeepAlive`，用户关闭模拟器后不会自动重启。启动日志保存在 `/tmp/deepsea-emulator-start.log`。
-- `launchd/com.zzb.deepsea.emulator.plist`：F-001 已验证设备 `Pura 90` 的一次性启动定义。若更换模拟器实例或 DevEco 安装位置，必须先更新此文件并重新完成设备、安装、启动与手动关闭验证。
-- 已验证的默认目标是 HarmonyOS 6.1.1 / API 24、ARM 的 `Pura 90` 模拟器实例；它使用 `phone_all_arm` 系统镜像。
-
-默认配置均可通过环境变量覆盖：
-
-| 变量 | 默认值 | 用途 |
-| --- | --- | --- |
-| `DEEPSEA_HDC_TARGET` | `127.0.0.1:5555` | HDC 目标标识 |
-| `DEEPSEA_DEVICE_WAIT_SECONDS` | `90` | 等待模拟器连接的最长秒数 |
-| `DEEPSEA_APP_WAIT_SECONDS` | `15` | 等待应用进程出现的最长秒数 |
-
-若改动包名、模块名或主 Ability，必须同步更新 `device.sh` 的默认值，或通过 `DEEPSEA_BUNDLE_NAME`、`DEEPSEA_MODULE_NAME`、`DEEPSEA_ABILITY_NAME` 覆盖后重新验证。
-
-## Harness 脚本
-
-- `check-harness.sh`：供 `./run.sh check` 调用，校验 harness 文件与状态契约。
-- `harness-status.mjs`：供 `./run.sh status` 与 `resume` 显示恢复状态。
-- `test-harness-status.sh`：修改恢复状态格式后运行。
-- `test-codex-hooks.sh`：修改 `.codex/hooks.json` 或 Hook 实现后运行；它验证压缩前快照与恢复输出。
-
-修改任一脚本后，至少执行 `bash -n <脚本>`、`./run.sh check`，以及受影响脚本对应的真实命令。不要把未验证的部署命令加入 `device.sh`。
+| 文件 | 职责 |
+| --- | --- |
+| `dev.sh` | 用 DevEco Studio 内置 Hvigor 构建 HAP，再委托部署。 |
+| `device.sh` | 等待本地 HDC 目标，按需启动模拟器，安装并启动应用。 |
+| `launchd/com.zzb.deepsea.emulator.plist` | 本地模拟器的一次性 macOS LaunchAgent 定义。 |
+| `check-harness.sh` | 供 `./run.sh check` 校验仓库 harness。 |
+| `harness-status.mjs` | 供 `status` 和 `resume` 输出恢复上下文。 |
+| `test-harness-status.sh` | 验证恢复状态格式与当前焦点契约。 |
+| `test-codex-hooks.sh` | 验证压缩前快照与自动恢复输出。 |

@@ -10,6 +10,7 @@ REQUIRED_FILES=(
   "memory.md"
   "run.sh"
   "scripts/README.md"
+  "scripts/AGENTS.md"
   "scripts/dev.sh"
   "scripts/device.sh"
   "scripts/launchd/com.zzb.deepsea.emulator.plist"
@@ -19,6 +20,7 @@ REQUIRED_FILES=(
   ".codex/hooks.json"
   ".codex/hooks/deepsea-precompact.sh"
   ".codex/hooks/deepsea-recover.sh"
+  "docs/开发运行手册.md"
 )
 
 for relative_path in "${REQUIRED_FILES[@]}"; do
