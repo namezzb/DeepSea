@@ -1,35 +1,35 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
+import { UIAbility, Want } from '@kit.AbilityKit';
+import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
+import { describe, it, expect } from '@ohos/hypium';
+
+const delegator: abilityDelegatorRegistry.AbilityDelegator = abilityDelegatorRegistry.getAbilityDelegator();
 
 export default function abilityTest() {
-  describe('ActsAbilityTest', () => {
-    // Defines a test suite. Two parameters are supported: test suite name and test suite function.
-    beforeAll(() => {
-      // Presets an action, which is performed only once before all test cases of the test suite start.
-      // This API supports only one parameter: preset action function.
-    })
-    beforeEach(() => {
-      // Presets an action, which is performed before each unit test case starts.
-      // The number of execution times is the same as the number of test cases defined by **it**.
-      // This API supports only one parameter: preset action function.
-    })
-    afterEach(() => {
-      // Presets a clear action, which is performed after each unit test case ends.
-      // The number of execution times is the same as the number of test cases defined by **it**.
-      // This API supports only one parameter: clear action function.
-    })
-    afterAll(() => {
-      // Presets a clear action, which is performed after all test cases of the test suite end.
-      // This API supports only one parameter: clear action function.
-    })
-    it('assertContain', 0, () => {
-      // Defines a test case. This API supports three parameters: test case name, filter parameter, and test case function.
-      hilog.info(0x0000, 'testTag', '%{public}s', 'it begin');
-      let a = 'abc';
-      let b = 'b';
-      // Defines a variety of assertion methods, which are used to declare expected boolean conditions.
-      expect(a).assertContain(b);
-      expect(a).assertEqual(a);
-    })
-  })
+  describe('CoralGardenUiTest', () => {
+    it('shows the ocean scene and its observation anchors', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const want: Want = {
+        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
+        moduleName: 'entry',
+        abilityName: 'EntryAbility'
+      };
+      await delegator.startAbility(want);
+      await driver.waitForIdle(1500, 5000);
+
+      const ability: UIAbility = await delegator.getCurrentTopAbility();
+      expect(ability.context.abilityInfo.name).assertEqual('EntryAbility');
+
+      const scene: Component = await driver.waitForComponent(ON.id('ocean-demo-root'), 5000);
+      const status: Component = await driver.waitForComponent(ON.id('scene-status'), 5000);
+      const coral: Component = await driver.waitForComponent(ON.id('coral-garden'), 5000);
+
+      expect(scene !== undefined).assertTrue();
+      expect(status !== undefined).assertTrue();
+      expect(coral !== undefined).assertTrue();
+      expect(await status.getText()).assertContain('18 m');
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_UI_ASSERTIONS_PASSED');
+      done();
+    });
+  });
 }

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "F-012": {
+      "title": "动态珊瑚花园演示与测试闭环基线",
+      "suites": ["unit", "build", "device-ui", "evidence"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/List.test.ets",
+      "anchors": ["ocean-demo-root", "scene-status", "coral-garden"]
+    }
+  }
+}
