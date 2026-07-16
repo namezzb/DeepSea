@@ -10,7 +10,7 @@ scope:
   versions:
     - "DevEco Studio latest stable selected by official download center"
     - "HarmonyOS SDK version selected from installed DevEco Studio"
-  platform: "macOS 26.5.2 on Apple Silicon; target device not yet selected"
+  platform: "macOS 26.5.2 on Apple Silicon; DevEco phone_all_arm ARM simulator with HarmonyOS 6.1.1 / API 24"
   repository: "/Users/zzb/DeepSea"
   constraints:
     - "Do not guess the DevEco template or SDK version before installation."

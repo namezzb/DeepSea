@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-07-15",
+  "updatedAt": "2026-07-16",
   "project": "深境（DeepSea）",
   "statusDefinitions": {
     "planned": "已确认范围，但尚未开始。",
@@ -16,7 +16,7 @@
       "title": "HarmonyOS 工程初始化与目标设备基线",
       "release": "v1",
       "priority": "P0",
-      "status": "in_progress",
+      "status": "verified",
       "dependsOn": [],
       "acceptance": [
         "存在可复现的本地构建与开发命令。",
@@ -25,9 +25,13 @@
         "progress.md 中已记录一次基线构建或真机结果。"
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-16",
+        "evidence": [
+          "2026-07-16 — `./run.sh dev` 与 `./run.sh resume` 均成功委托给 `scripts/dev.sh`；DevEco 内置 Hvigor 成功生成 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`。",
+          "2026-07-16 — 工程配置已核对：`runtimeOS=HarmonyOS`、`targetSdkVersion=6.1.1(24)`、`compatibleSdkVersion=6.1.0(23)`；HAP 的 `pack.info` 同样记录 compatible=23、target=24。",
+          "2026-07-16 — 本地验证目标为已安装的 DevEco `phone_all_arm` ARM 模拟器系统镜像，HarmonyOS 6.1.1 / API 24；用户已确认通过 DevEco Studio 运行生成工程。"
+        ]
       }
     },
     {
