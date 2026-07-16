@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEVECO_APP="${DEVECO_APP:-/Applications/DevEco-Studio.app}"
+EMULATOR="$DEVECO_APP/Contents/tools/emulator/Emulator"
+HDC="$DEVECO_APP/Contents/sdk/default/openharmony/toolchains/hdc"
+HAP_PATH="${1:-$ROOT/app/entry/build/default/outputs/default/entry-default-unsigned.hap}"
+EMULATOR_NAME="${DEEPSEA_EMULATOR_NAME:-Pura 90}"
+HDC_TARGET="${DEEPSEA_HDC_TARGET:-127.0.0.1:5555}"
+BUNDLE_NAME="${DEEPSEA_BUNDLE_NAME:-com.zzb.deepsea}"
+MODULE_NAME="${DEEPSEA_MODULE_NAME:-entry}"
+ABILITY_NAME="${DEEPSEA_ABILITY_NAME:-EntryAbility}"
+WAIT_SECONDS="${DEEPSEA_DEVICE_WAIT_SECONDS:-90}"
+APP_WAIT_SECONDS="${DEEPSEA_APP_WAIT_SECONDS:-15}"
+EMULATOR_START_LOG="${TMPDIR:-/tmp}/deepsea-emulator-start.log"
+EMULATOR_LAUNCH_LABEL="${DEEPSEA_EMULATOR_LAUNCH_LABEL:-com.zzb.deepsea.emulator}"
+
+for required_path in "$EMULATOR" "$HDC" "$HAP_PATH"; do
+  if [[ ! -e "$required_path" ]]; then
+    echo "缺少部署所需路径：$required_path" >&2
+    exit 2
+  fi
+done
+
+target_connected() {
+  "$HDC" list targets 2>/dev/null | tr -d '\r' | awk -v target="$HDC_TARGET" '$0 == target { found = 1 } END { exit !found }'
+}
+
+if ! target_connected; then
+  echo "正在启动 HarmonyOS 模拟器：$EMULATOR_NAME"
+  launchctl remove "$EMULATOR_LAUNCH_LABEL" >/dev/null 2>&1 || true
+  launchctl submit -l "$EMULATOR_LAUNCH_LABEL" -o "$EMULATOR_START_LOG" -e "$EMULATOR_START_LOG" -- \
+    "$EMULATOR" -start "$EMULATOR_NAME" -bootmode coldboot
+  echo "模拟器启动日志：$EMULATOR_START_LOG"
+fi
+
+deadline=$((SECONDS + WAIT_SECONDS))
+until target_connected; do
+  if (( SECONDS >= deadline )); then
+    echo "等待 HDC 目标超时：$HDC_TARGET" >&2
+    echo "当前可见目标：" >&2
+    "$HDC" list targets >&2 || true
+    echo "模拟器启动日志：$EMULATOR_START_LOG" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+echo "HDC 目标已连接：$HDC_TARGET"
+"$HDC" -t "$HDC_TARGET" install -r "$HAP_PATH"
+"$HDC" -t "$HDC_TARGET" shell "aa start -a $ABILITY_NAME -b $BUNDLE_NAME -m $MODULE_NAME"
+
+app_deadline=$((SECONDS + APP_WAIT_SECONDS))
+process_id=""
+while (( SECONDS < app_deadline )); do
+  candidate="$("$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" 2>/dev/null | tr -d '\r\n' || true)"
+  if [[ "$candidate" =~ ^[0-9]+([[:space:]][0-9]+)*$ ]]; then
+    process_id="$candidate"
+    break
+  fi
+  sleep 1
+done
+
+if [[ -z "$process_id" ]]; then
+  echo "应用启动命令已返回，但在 ${APP_WAIT_SECONDS} 秒内未找到进程：$BUNDLE_NAME" >&2
+  exit 1
+fi
+
+echo "DeepSea 已在 $EMULATOR_NAME 启动：${BUNDLE_NAME}（PID: ${process_id}）"

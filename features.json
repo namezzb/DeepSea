@@ -21,7 +21,7 @@
       "acceptance": [
         "存在可复现的本地构建与开发命令。",
         "已记录答辩目标设备型号与 HarmonyOS 版本。",
-        "scripts/dev.sh 启动真实开发流程，且 ./run.sh resume 能委托给它。",
+        "./run.sh dev 与 ./run.sh resume 能构建、部署并启动真实开发流程。",
         "progress.md 中已记录一次基线构建或真机结果。"
       ],
       "verification": {
@@ -30,7 +30,9 @@
         "evidence": [
           "2026-07-16 — `./run.sh dev` 与 `./run.sh resume` 均成功委托给 `scripts/dev.sh`；DevEco 内置 Hvigor 成功生成 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`。",
           "2026-07-16 — 工程配置已核对：`runtimeOS=HarmonyOS`、`targetSdkVersion=6.1.1(24)`、`compatibleSdkVersion=6.1.0(23)`；HAP 的 `pack.info` 同样记录 compatible=23、target=24。",
-          "2026-07-16 — 本地验证目标为已安装的 DevEco `phone_all_arm` ARM 模拟器系统镜像，HarmonyOS 6.1.1 / API 24；用户已确认通过 DevEco Studio 运行生成工程。"
+          "2026-07-16 — 本地验证目标为已安装的 DevEco `phone_all_arm` ARM 模拟器系统镜像，HarmonyOS 6.1.1 / API 24；用户已确认通过 DevEco Studio 运行生成工程。",
+          "2026-07-16 — 实测 `Pura 90` 模拟器从未运行状态进入 HDC `127.0.0.1:5555`；`hdc install -r` 成功覆盖安装 HAP，`aa start -a EntryAbility -b com.zzb.deepsea -m entry` 成功并由 `pidof` 确认进程存在。",
+          "2026-07-16 — 最终回归从停止的 `Pura 90` 执行 `./run.sh dev`；模拟器由 `launchd` 托管，15 秒后 HDC 目标、`com.zzb.deepsea` PID 与 `com.zzb.deepsea.emulator` 服务均持续存在。"
         ]
       }
     },

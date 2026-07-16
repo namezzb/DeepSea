@@ -53,15 +53,14 @@
 
 - `./run.sh status`：校验 harness 并显示恢复上下文。
 - `./run.sh check`：校验 harness 文件与功能注册表。
-- `./run.sh resume`：显示恢复上下文；若已配置，则启动 `scripts/dev.sh`。
-- `./run.sh dev`：只启动已配置的开发运行器；在工程初始化前会明确失败。
-- `scripts/test-codex-hooks.sh`：以固定输入验证压缩前快照和恢复输出；修改 Hook 或恢复状态内容后先运行它。
-- `.codex/hooks.json`：压缩前保存 `.codex/runtime/last-compaction.md`，并在会话启动、恢复或压缩后自动注入实时状态；修改后必须运行 Hook 行为测试，并在 Codex 的 `/hooks` 中重新审核并信任。
+- `./run.sh resume`：显示恢复上下文，再构建、部署并启动当前应用。
+- `./run.sh dev`：直接构建、部署并启动当前应用。
+
+脚本的实现、参数与维护约定见 `scripts/README.md`。
 
 ## 已验证工程基线
 
 - 应用工程位于 `app/`，为 ArkTS Stage 模型的 `Empty Ability`；首个页面是 `app/entry/src/main/ets/pages/Index.ets`。
 - 工程声明 `runtimeOS: "HarmonyOS"`、`targetSdkVersion: "6.1.1(24)"` 与 `compatibleSdkVersion: "6.1.0(23)"`。
-- 本机验证的模拟器镜像是 `phone_all_arm`（ARM）、HarmonyOS 6.1.1 / API 24；它是工程链路验证目标，不等同于后续图形 Spike 的实体答辩旗舰机。
-- `scripts/dev.sh` 是真实的可复现构建入口；它以 `DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk`、`NODE_HOME=/Applications/DevEco-Studio.app/Contents/tools/node` 调用 DevEco 内置 Hvigor，产出 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`。
-- `./run.sh dev` 与 `./run.sh resume` 会委托给该脚本。当前 HAP 未配置调试签名，安装与启动仍通过 DevEco Studio 的 Run 操作完成；不要在未验证签名和 `hdc` 目标前猜测安装命令。
+- 本机验证的模拟器是 `Pura 90`（ARM），使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它是工程链路验证目标，不等同于后续图形 Spike 的实体答辩旗舰机。
+- `./run.sh dev` 与 `./run.sh resume` 已验证可构建 HAP、启动或复用该模拟器、通过 HDC 覆盖安装并启动应用；具体环境路径与部署参数由 `scripts/README.md` 管理。

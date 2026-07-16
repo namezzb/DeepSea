@@ -7,9 +7,9 @@
 
 - 当前功能：`F-002` — 珊瑚花园生态行为 Spike。
 - 状态：尚未开始；`F-001` 已通过工程基线验收。
-- 最近验证：2026-07-16 — `./run.sh dev` 与 `./run.sh resume` 均成功调用 `scripts/dev.sh`，由 DevEco Studio 6.1.1 内置 Hvigor 生成 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`。该页面已从默认 Hello World 替换为竖屏、无游戏化的“入海序章”静态占位页。
-- 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。本地工程验证目标为 DevEco `phone_all_arm`（ARM）模拟器镜像，HarmonyOS 6.1.1 / API 24；用户已确认通过 DevEco Studio 运行生成工程。
-- 开发运行器：`scripts/dev.sh` 固化 SDK 根路径 `/Applications/DevEco-Studio.app/Contents/sdk` 与 Node 根路径 `/Applications/DevEco-Studio.app/Contents/tools/node`；`./run.sh dev` / `resume` 委托给它。终端产物尚未签名，部署仍由 DevEco Studio Run 完成。
+- 最近验证：2026-07-16 — 从停止的 `Pura 90` 执行 `./run.sh dev`：DevEco Studio 6.1.1 内置 Hvigor 构建 HAP，`launchd` 启动并托管模拟器，等待 HDC `127.0.0.1:5555`，再覆盖安装并启动 `com.zzb.deepsea`。15 秒稳定性观察中，HDC、应用 PID 与 `launchd` 服务均持续存在；该页面已从默认 Hello World 替换为竖屏、无游戏化的“入海序章”静态占位页。
+- 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。本地工程验证目标为 DevEco `Pura 90`（ARM）模拟器实例，使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像。
+- 开发运行器：`./run.sh dev` / `resume` 为稳定入口；具体 SDK 路径、构建与模拟器部署实现位于 `scripts/`。模板未配置 `signingConfigs`，但该 HAP 已在当前模拟器经 HDC 实测可安装并启动；`Pura 90` 由 `launchd` 托管，以避免 CLI 宿主退出导致模拟器关闭；真机部署仍需单独验证。
 - 下一步：为 F-002 先确定实体答辩旗舰机型号与图形性能采样方式，再做珊瑚花园的受控生态行为 Spike。
 <!-- harness:current-end -->
 
@@ -36,3 +36,5 @@
 - 2026-07-15 — 创建本地基线 commit `8b2f31d`（未 push），包含产品定稿、原型、调研与 harness；用户的 `docs/鸿蒙快速入门-Android&iOS开发者版.md` 保持未跟踪。启动 F-001：确认本机尚无鸿蒙工具链，等待安装 DevEco Studio Mac（ARM）版后创建并运行最小 ArkTS Demo。
 - 2026-07-16 — 用户安装 DevEco Studio 6.1.1（Mac ARM），并在 `app/` 创建 Empty Ability（ArkTS）工程。工程显式使用 HarmonyOS 6.1.0 / API 23 兼容基线与 6.1.1 / API 24 目标版本；本地模拟器镜像为 `phone_all_arm`（ARM）、HarmonyOS 6.1.1 / API 24。
 - 2026-07-16 — F-001 验收完成：用 `DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk`、`NODE_HOME=/Applications/DevEco-Studio.app/Contents/tools/node` 调用 DevEco 内置 Hvigor，`scripts/dev.sh`、`./run.sh dev` 与 `./run.sh resume` 均构建成功；HAP 的 `pack.info` 记录 compatible=23、target=24。默认页已替换为深境“入海序章”占位页。用户已通过 DevEco Studio 运行生成工程；终端 HAP 尚未配置调试签名，未添加未经验证的 `hdc` 部署命令。
+- 2026-07-16 — 补齐 F-001 终端部署链路：DevEco `Pura 90` 模拟器实例从未运行状态启动后以 `127.0.0.1:5555` 出现在 HDC；HAP 已真实执行 `hdc install -r`、`aa start`，并由 `pidof com.zzb.deepsea` 确认运行。`./run.sh dev` / `resume` 现会复现这条链路；脚本细节下沉至 `scripts/README.md`。
+- 2026-07-16 — 修复开发运行器的冷启动边界：DevEco 的模拟器 CLI 依赖宿主进程心跳，普通后台任务会使实例退出。`scripts/device.sh` 改由 macOS `launchd` 托管；从停机执行 `./run.sh dev` 后，HDC、应用 PID 与托管服务均在 15 秒观察窗口持续存在。根目录 AGENTS.md 的脚本细节已下沉至 `scripts/README.md`。

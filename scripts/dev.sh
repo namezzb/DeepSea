@@ -30,5 +30,4 @@ fi
 
 echo
 echo "DeepSea HAP 构建完成：$HAP_PATH"
-echo "本脚本只构建 HAP；首次安装与启动仍在 DevEco Studio 的已配置 HarmonyOS Phone 模拟器中执行。"
-echo "当前工程未配置签名，待调试签名与 hdc 安装流程验证后，才将部署命令纳入此脚本。"
+exec "$ROOT/scripts/device.sh" "$HAP_PATH"
