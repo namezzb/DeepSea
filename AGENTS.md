@@ -54,11 +54,9 @@
 - `./run.sh status`：校验 harness 并显示恢复上下文。
 - `./run.sh check`：校验 harness 文件与功能注册表。
 - `./run.sh dev`：构建、部署并启动当前应用；日常开发使用此命令。
-- `./run.sh test quick`：运行宿主 ArkTS/Hypium 单测，不启动设备。
-- `./run.sh test feature <功能 ID>`：按测试清单运行功能级构建、设备测试与证据采集。
 - `./run.sh resume`：兼容人工恢复：先显示恢复上下文，再执行 `dev`。
 
-`run.sh --help` 是公共命令行行为的即时说明。修改 `run.sh` 或 `scripts/` 前，阅读 `scripts/AGENTS.md`；新增或修改测试时阅读 `tests/AGENTS.md`。本机环境与人工排障见 [开发运行手册](docs/开发运行手册.md)，测试闭环见 [测试闭环](docs/测试闭环.md)。
+`run.sh --help` 是公共命令行行为的即时说明。修改 `run.sh` 或 `scripts/` 前，阅读 `scripts/AGENTS.md`；本机环境、手动操作与排障见 [开发运行手册](docs/开发运行手册.md)。
 
 ## 工程信息的归位
 

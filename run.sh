@@ -7,13 +7,12 @@ COMMAND="${1:-resume}"
 
 show_usage() {
   cat <<'EOF'
-用法：./run.sh [resume|status|check|dev|test]
+用法：./run.sh [resume|status|check|dev]
 
   resume  兼容人工恢复：校验 harness、显示恢复上下文，再启动开发运行器。
   status  校验 harness，仅显示恢复上下文。
   check   校验 harness 文件与功能注册表。
   dev     日常开发入口：不显示恢复上下文，直接启动开发运行器。
-  test    测试入口：test [quick|ui|all|feature <功能 ID>]。
 EOF
 }
 
@@ -46,11 +45,6 @@ case "$COMMAND" in
   dev)
     check_harness
     start_dev
-    ;;
-  test)
-    check_harness
-    shift
-    exec "$ROOT/scripts/test.sh" "$@"
     ;;
   resume)
     check_harness

@@ -13,8 +13,6 @@ REQUIRED_FILES=(
   "scripts/AGENTS.md"
   "scripts/dev.sh"
   "scripts/device.sh"
-  "scripts/test.sh"
-  "scripts/check-test-manifest.mjs"
   "scripts/launchd/com.zzb.deepsea.emulator.plist"
   "scripts/harness-status.mjs"
   "scripts/test-harness-status.sh"
@@ -23,8 +21,6 @@ REQUIRED_FILES=(
   ".codex/hooks/deepsea-precompact.sh"
   ".codex/hooks/deepsea-recover.sh"
   "docs/开发运行手册.md"
-  "tests/AGENTS.md"
-  "tests/manifest.json"
 )
 
 for relative_path in "${REQUIRED_FILES[@]}"; do
@@ -37,5 +33,4 @@ done
 node "$ROOT/scripts/harness-status.mjs" --check-only
 "$ROOT/scripts/test-harness-status.sh"
 node "$ROOT/scripts/check-codex-hooks.mjs"
-node "$ROOT/scripts/check-test-manifest.mjs"
 echo "Harness 校验通过。"

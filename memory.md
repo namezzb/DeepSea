@@ -25,10 +25,6 @@
 - 症状：终端构建只生成 `entry-default-unsigned.hap`，并提示跳过签名。原因：模板的 `signingConfigs` 为空。规则：不要因文件名含 `unsigned` 就假设不能部署；2026-07-16 已在本机 `Pura 90` 模拟器通过 `hdc install -r` 成功覆盖安装，并用 `aa start` 启动。若改为真机或改动签名配置，必须重新验证后再复用该结论。证据：2026-07-16 实际 HDC 安装与启动输出。
 - 症状：部署脚本在应用已经启动后报 `BUNDLE_NAME…: unbound variable`。原因：Bash 在紧跟中文全角标点时会把 `$变量名` 继续解析为含非 ASCII 字节的变量名。规则：变量后紧跟中文文字或全角标点时，一律写作 `${变量名}`。证据：2026-07-16 `scripts/device.sh` 的启动完成日志。
 - 症状：以普通后台作业启动 DevEco `Emulator -start` 后，模拟器在数秒内因 `Client heartbeat lost, exit` 正常退出。原因：模拟器 CLI 宿主负责心跳，随终端会话清理会失联。规则：需要在脚本返回后持续运行的本机模拟器，使用显式 `KeepAlive=false` 的 macOS LaunchAgent 托管，并以 HDC、应用 PID、服务状态及手动关闭后不重启四项验证；不要用会隐式常驻的 `launchctl submit`。证据：2026-07-16 `Pura 90/Log/Emulator.log`、一次性 LaunchAgent 启动成功与停止后 12 秒未重启。
-- 症状：动态页面的 HAP 编译报 `Property 'size' ... is not assignable ... CustomComponent`，但宿主单测仍通过。原因：ArkUI `@Component` 的成员名会成为组件属性，`size` 与已有 `CommonAttribute.size(...)` 冲突。规则：自定义组件入参使用 `diameter` 等领域名；页面改动至少同时运行宿主单测和 HAP 编译。证据：2026-07-16 F-012 首次 `assembleHap` 编译输出。
-- 症状：Hypium 断言明确失败，但 Hvigor 仍输出 `BUILD SUCCESSFUL` 并返回 0。原因：当前 DevEco 6.1.1 的宿主 `test` 任务没有用进程退出码表达用例失败，真实结果写在 `.test/.../test_result.txt`。规则：测试 harness 必须解析报告中的 `Failure: 0, Error: 0`，不得只信 Hvigor 退出码或构建字样。证据：2026-07-16 F-012 受控失败运行 `20260716-152814-F-012`。
-- 症状：首次使用自动生成的 ohosTest 模板执行 UiTest 时，`aa test` 返回 shell 退出码 0，但报告为 `TestFinished-ResultCode: -2`、`TestAbility onDestroy unexpectedly!`。原因：测试用例没有按官方 UiTest 模式通过 `AbilityDelegator` 拉起被测 `EntryAbility`，且生成的 TestAbility 在销毁时主动终止测试。规则：保留显式的 `src/ohosTest/ets/testability/TestAbility.ets`，用例内启动目标 Ability；同时解析 OHOS 报告结果和 TestFinished 结果码。证据：2026-07-16 首次 F-012 设备 UI 测试与随后修复回归。
-- 症状：多条鱼首屏可见后，设备截图出现覆盖大半屏的黑色矩形，但 UI 树与测试断言均正常。原因：HarmonyOS 6.1.1 ARM 模拟器对彩色 emoji `Text` 使用负 X `scale` 时出现合成纹理异常。规则：emoji 占位素材不使用负缩放镜像；必须检查完整功能测试生成的截图，UI 树通过不能替代视觉验收。证据：2026-07-16 F-012 运行 `20260716-152930-F-012` 截图及去除负缩放后的回归。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

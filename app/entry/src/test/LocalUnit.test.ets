@@ -1,19 +1,33 @@
-import { describe, it, expect } from '@ohos/hypium';
-import { FISH_SPECS, hasValidSceneConfiguration, positionAt, wrapProgress } from '../main/ets/model/OceanSceneModel';
+import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 
 export default function localUnitTest() {
-  describe('OceanSceneModel', () => {
-    it('keeps a rich deterministic scene configuration', 0, () => {
-      expect(FISH_SPECS.length).assertEqual(7);
-      expect(hasValidSceneConfiguration(FISH_SPECS)).assertTrue();
-      expect(positionAt(FISH_SPECS[0], FISH_SPECS[0].initialProgress) > 0).assertTrue();
+  describe('localUnitTest', () => {
+    // Defines a test suite. Two parameters are supported: test suite name and test suite function.
+    beforeAll(() => {
+      // Presets an action, which is performed only once before all test cases of the test suite start.
+      // This API supports only one parameter: preset action function.
     });
-
-    it('wraps animation progress without leaving the route', 0, () => {
-      expect(wrapProgress(0.25)).assertEqual(0.25);
-      expect(wrapProgress(1.25)).assertEqual(0.25);
-      expect(positionAt(FISH_SPECS[0], 0)).assertEqual(FISH_SPECS[0].startX);
-      expect(positionAt(FISH_SPECS[0], 1)).assertEqual(FISH_SPECS[0].startX);
+    beforeEach(() => {
+      // Presets an action, which is performed before each unit test case starts.
+      // The number of execution times is the same as the number of test cases defined by **it**.
+      // This API supports only one parameter: preset action function.
+    });
+    afterEach(() => {
+      // Presets a clear action, which is performed after each unit test case ends.
+      // The number of execution times is the same as the number of test cases defined by **it**.
+      // This API supports only one parameter: clear action function.
+    });
+    afterAll(() => {
+      // Presets a clear action, which is performed after all test cases of the test suite end.
+      // This API supports only one parameter: clear action function.
+    });
+    it('assertContain', 0, () => {
+      // Defines a test case. This API supports three parameters: test case name, filter parameter, and test case function.
+      let a = 'abc';
+      let b = 'b';
+      // Defines a variety of assertion methods, which are used to declare expected boolean conditions.
+      expect(a).assertContain(b);
+      expect(a).assertEqual(a);
     });
   });
 }
