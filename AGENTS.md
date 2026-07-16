@@ -63,4 +63,4 @@
 - 应用工程位于 `app/`，为 ArkTS Stage 模型的 `Empty Ability`；首个页面是 `app/entry/src/main/ets/pages/Index.ets`。
 - 工程声明 `runtimeOS: "HarmonyOS"`、`targetSdkVersion: "6.1.1(24)"` 与 `compatibleSdkVersion: "6.1.0(23)"`。
 - 本机验证的模拟器是 `Pura 90`（ARM），使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它是工程链路验证目标，不等同于后续图形 Spike 的实体答辩旗舰机。
-- `./run.sh dev` 与 `./run.sh resume` 已验证可构建 HAP、启动或复用该模拟器、通过 HDC 覆盖安装并启动应用；具体环境路径与部署参数由 `scripts/README.md` 管理。
+- `./run.sh dev` 与 `./run.sh resume` 已验证可构建 HAP、启动或复用该模拟器、通过 HDC 覆盖安装并启动应用；启动为一次性任务，用户关闭模拟器后不会自动重启；具体环境路径与部署参数由 `scripts/README.md` 管理。

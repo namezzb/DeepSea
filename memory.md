@@ -24,7 +24,7 @@
 - 症状：脱离 DevEco Studio 直接调用 Hvigor 报 `Invalid value of 'DEVECO_SDK_HOME'` 或 `SDK component missing`。原因：Hvigor 需要 IDE 的 SDK 根目录，而不是 `hms` 或 `openharmony` 组件子目录。规则：本机脚本使用 `DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk` 与 `NODE_HOME=/Applications/DevEco-Studio.app/Contents/tools/node`，再执行实际 Hvigor 命令。证据：2026-07-16，错误路径两次失败；该组合构建 HAP 成功。
 - 症状：终端构建只生成 `entry-default-unsigned.hap`，并提示跳过签名。原因：模板的 `signingConfigs` 为空。规则：不要因文件名含 `unsigned` 就假设不能部署；2026-07-16 已在本机 `Pura 90` 模拟器通过 `hdc install -r` 成功覆盖安装，并用 `aa start` 启动。若改为真机或改动签名配置，必须重新验证后再复用该结论。证据：2026-07-16 实际 HDC 安装与启动输出。
 - 症状：部署脚本在应用已经启动后报 `BUNDLE_NAME…: unbound variable`。原因：Bash 在紧跟中文全角标点时会把 `$变量名` 继续解析为含非 ASCII 字节的变量名。规则：变量后紧跟中文文字或全角标点时，一律写作 `${变量名}`。证据：2026-07-16 `scripts/device.sh` 的启动完成日志。
-- 症状：以普通后台作业启动 DevEco `Emulator -start` 后，模拟器在数秒内因 `Client heartbeat lost, exit` 正常退出。原因：模拟器 CLI 宿主负责心跳，随终端会话清理会失联。规则：需要在脚本返回后持续运行的本机模拟器，使用 `launchctl submit` 交给 macOS `launchd` 托管，并以 HDC、应用 PID 和服务状态三项验证。证据：2026-07-16 `Pura 90/Log/Emulator.log` 与 `launchctl print gui/501/com.zzb.deepsea.emulator`。
+- 症状：以普通后台作业启动 DevEco `Emulator -start` 后，模拟器在数秒内因 `Client heartbeat lost, exit` 正常退出。原因：模拟器 CLI 宿主负责心跳，随终端会话清理会失联。规则：需要在脚本返回后持续运行的本机模拟器，使用显式 `KeepAlive=false` 的 macOS LaunchAgent 托管，并以 HDC、应用 PID、服务状态及手动关闭后不重启四项验证；不要用会隐式常驻的 `launchctl submit`。证据：2026-07-16 `Pura 90/Log/Emulator.log`、一次性 LaunchAgent 启动成功与停止后 12 秒未重启。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

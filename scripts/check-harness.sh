@@ -12,6 +12,7 @@ REQUIRED_FILES=(
   "scripts/README.md"
   "scripts/dev.sh"
   "scripts/device.sh"
+  "scripts/launchd/com.zzb.deepsea.emulator.plist"
   "scripts/harness-status.mjs"
   "scripts/test-harness-status.sh"
   "scripts/check-codex-hooks.mjs"

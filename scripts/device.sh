@@ -7,17 +7,20 @@ DEVECO_APP="${DEVECO_APP:-/Applications/DevEco-Studio.app}"
 EMULATOR="$DEVECO_APP/Contents/tools/emulator/Emulator"
 HDC="$DEVECO_APP/Contents/sdk/default/openharmony/toolchains/hdc"
 HAP_PATH="${1:-$ROOT/app/entry/build/default/outputs/default/entry-default-unsigned.hap}"
-EMULATOR_NAME="${DEEPSEA_EMULATOR_NAME:-Pura 90}"
+EMULATOR_NAME="Pura 90"
 HDC_TARGET="${DEEPSEA_HDC_TARGET:-127.0.0.1:5555}"
 BUNDLE_NAME="${DEEPSEA_BUNDLE_NAME:-com.zzb.deepsea}"
 MODULE_NAME="${DEEPSEA_MODULE_NAME:-entry}"
 ABILITY_NAME="${DEEPSEA_ABILITY_NAME:-EntryAbility}"
 WAIT_SECONDS="${DEEPSEA_DEVICE_WAIT_SECONDS:-90}"
 APP_WAIT_SECONDS="${DEEPSEA_APP_WAIT_SECONDS:-15}"
-EMULATOR_START_LOG="${TMPDIR:-/tmp}/deepsea-emulator-start.log"
-EMULATOR_LAUNCH_LABEL="${DEEPSEA_EMULATOR_LAUNCH_LABEL:-com.zzb.deepsea.emulator}"
+EMULATOR_START_LOG="/tmp/deepsea-emulator-start.log"
+EMULATOR_LAUNCH_LABEL="com.zzb.deepsea.emulator"
+EMULATOR_LAUNCH_PLIST="$ROOT/scripts/launchd/com.zzb.deepsea.emulator.plist"
+LAUNCHD_DOMAIN="gui/$(id -u)"
+LAUNCHD_SERVICE="$LAUNCHD_DOMAIN/$EMULATOR_LAUNCH_LABEL"
 
-for required_path in "$EMULATOR" "$HDC" "$HAP_PATH"; do
+for required_path in "$EMULATOR" "$HDC" "$HAP_PATH" "$EMULATOR_LAUNCH_PLIST"; do
   if [[ ! -e "$required_path" ]]; then
     echo "缺少部署所需路径：$required_path" >&2
     exit 2
@@ -30,9 +33,9 @@ target_connected() {
 
 if ! target_connected; then
   echo "正在启动 HarmonyOS 模拟器：$EMULATOR_NAME"
-  launchctl remove "$EMULATOR_LAUNCH_LABEL" >/dev/null 2>&1 || true
-  launchctl submit -l "$EMULATOR_LAUNCH_LABEL" -o "$EMULATOR_START_LOG" -e "$EMULATOR_START_LOG" -- \
-    "$EMULATOR" -start "$EMULATOR_NAME" -bootmode coldboot
+  launchctl bootout "$LAUNCHD_SERVICE" >/dev/null 2>&1 || true
+  launchctl bootstrap "$LAUNCHD_DOMAIN" "$EMULATOR_LAUNCH_PLIST"
+  launchctl kickstart "$LAUNCHD_SERVICE"
   echo "模拟器启动日志：$EMULATOR_START_LOG"
 fi
 

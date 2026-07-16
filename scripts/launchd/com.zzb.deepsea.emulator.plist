@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.zzb.deepsea.emulator</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/DevEco-Studio.app/Contents/tools/emulator/Emulator</string>
+    <string>-start</string>
+    <string>Pura 90</string>
+    <string>-bootmode</string>
+    <string>coldboot</string>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/tmp/deepsea-emulator-start.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/deepsea-emulator-start.log</string>
+  <key>KeepAlive</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>
