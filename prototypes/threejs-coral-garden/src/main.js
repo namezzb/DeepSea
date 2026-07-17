@@ -27,7 +27,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x041733, 0.035);
@@ -46,7 +46,8 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
+timer.connect(document);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const pointerTarget = new THREE.Vector2();
@@ -480,7 +481,7 @@ function makeCoralGarden() {
 }
 
 function makeFishGeometry() {
-  const body = new THREE.SphereGeometry(1, 14, 9);
+  const body = new THREE.SphereGeometry(1, 14, 9).toNonIndexed();
   body.scale(0.62, 0.23, 0.12);
   body.deleteAttribute('uv');
 
@@ -496,7 +497,9 @@ function makeFishGeometry() {
     -0.2, 0.18, 0, 0.2, 0.18, 0, -0.05, 0.4, 0,
   ], 3));
   dorsal.computeVertexNormals();
-  return mergeGeometries([body, tail, dorsal], false);
+  const geometry = mergeGeometries([body, tail, dorsal], false);
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 const schoolCount = 92;
@@ -862,8 +865,9 @@ makeSchool();
 setTimeout(() => loading.classList.add('hidden'), 650);
 
 function animate() {
-  const delta = Math.min(clock.getDelta(), 0.05);
-  const time = clock.elapsedTime;
+  timer.update();
+  const delta = Math.min(timer.getDelta(), 0.05);
+  const time = timer.getElapsed();
   shaderMaterials.forEach((material) => {
     if (material.uniforms.uTime) material.uniforms.uTime.value = time;
   });
