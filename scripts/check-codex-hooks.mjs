@@ -39,8 +39,8 @@ if (!hasCommand('PreCompact', 'manual|auto', 'deepsea-precompact.sh')) {
   fail('未配置 PreCompact(manual|auto) 快照命令');
 }
 
-if (!hasCommand('SessionStart', 'startup|resume|compact', 'deepsea-recover.sh')) {
-  fail('未配置 SessionStart(startup|resume|compact) 恢复命令');
+if (!hasCommand('SessionStart', 'startup|compact', 'deepsea-recover.sh')) {
+  fail('未配置 SessionStart(startup|compact) 恢复命令');
 }
 
 for (const relativePath of [

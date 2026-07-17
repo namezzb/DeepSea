@@ -7,6 +7,8 @@ PAYLOAD='{"cwd":"'"$ROOT"'","session_id":"hook-test","turn_id":"hook-test-turn",
 RECOVERY_OUTPUT="$(mktemp)"
 trap 'rm -f "$RECOVERY_OUTPUT"' EXIT
 
+node "$ROOT/scripts/check-codex-hooks.mjs" >/dev/null
+
 printf '%s' "$PAYLOAD" | "$ROOT/.codex/hooks/deepsea-precompact.sh" >/dev/null
 
 SNAPSHOT="$ROOT/.codex/runtime/last-compaction.md"

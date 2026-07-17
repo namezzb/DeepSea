@@ -14,7 +14,7 @@
 | 时点 | 自动化职责 | 不自动化的内容 |
 | --- | --- | --- |
 | `PreCompact` | 运行 harness 校验，保存 git 状态、当前焦点和校验结果到被忽略的 `.codex/runtime/last-compaction.md` 快照 | 不改写 `progress.md` 或 `memory.md` |
-| `SessionStart`，`matcher: startup\|resume\|compact` | 运行 `pwd`、git 实时检查和 `./run.sh status`，显示当前功能的 `features.json` 注册表状态；其 stdout 会作为新的 developer context 注入 | 不启动开发服务，不假装恢复了未配置的 HarmonyOS 运行器 |
+| `SessionStart`，`matcher: startup\|compact` | 运行 `pwd`、git 实时检查和 `./run.sh status`，显示当前功能的 `features.json` 注册表状态；其 stdout 会作为新的 developer context 注入 | 不启动开发服务，不假装恢复了未配置的 HarmonyOS 运行器；人工 `./run.sh resume` 不属于该 Hook 来源 |
 | 正常工作节点 | Agent 在有实质状态变化时更新 `progress.md`；仅在真实且可复用的失败后更新 `memory.md` | 不因一次无改动压缩而编造日志或经验 |
 
 `SessionStart(compact)` 比 `PostCompact` 更适合恢复：二者都可在压缩后触发，但官方明确说明 SessionStart 的普通 stdout 会成为额外 developer context；PostCompact 的普通 stdout 会被忽略。
@@ -34,7 +34,7 @@
       }]
     }],
     "SessionStart": [{
-      "matcher": "startup|resume|compact",
+      "matcher": "startup|compact",
       "hooks": [{
         "type": "command",
         "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/deepsea-recover.sh\"",

@@ -34,4 +34,4 @@ Adopt the following initial layout:
 
 ## Verification
 
-Run `./run.sh check` to validate required harness files, feature-registry structure, and that the `progress.md` current feature is registered. A trusted project Hook automatically injects the same recovery status at startup, resume, and compaction; run `./run.sh status` only when that output is missing or abnormal. `./run.sh resume` will additionally start the real dev runner once `F-001` adds an executable `scripts/dev.sh`.
+Run `./run.sh check` to validate required harness files, feature-registry structure, and that the `progress.md` current feature is registered. A trusted project Hook automatically injects the same recovery status at startup and compaction; run `./run.sh status` only when that output is missing or abnormal. `./run.sh resume` is a separate manual compatibility command that also starts the real dev runner.

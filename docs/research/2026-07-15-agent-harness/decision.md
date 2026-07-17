@@ -2,7 +2,7 @@
 
 Adopt the initial DeepSea long-running-agent harness now.
 
-The harness keeps product knowledge in existing repository documents and adds only five recovery artifacts: `AGENTS.md`, `features.json`, `progress.md`, `memory.md`, and `run.sh`. Supporting scripts validate and render the harness state; project-local lifecycle Hooks save a deterministic pre-compaction snapshot and inject recovery context on startup, resume, and compaction. This is intentionally simpler than a planner/generator/evaluator multi-agent system because DeepSea has not yet proven a need for that complexity.
+The harness keeps product knowledge in existing repository documents and adds only five recovery artifacts: `AGENTS.md`, `features.json`, `progress.md`, `memory.md`, and `run.sh`. Supporting scripts validate and render the harness state; project-local lifecycle Hooks save a deterministic pre-compaction snapshot and inject recovery context on startup and compaction. The manual `./run.sh resume` command remains a compatibility entrypoint rather than a SessionStart hook source. This is intentionally simpler than a planner/generator/evaluator multi-agent system because DeepSea has not yet proven a need for that complexity.
 
 The Hook snapshot is evidence, not a second progress system: it never infers feature completion or writes `progress.md`／`memory.md`. `features.json` remains the machine source for the current feature status, while `progress.md` carries the concise, human-readable handoff.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# SessionStart(startup|resume|compact) hook. Its stdout becomes developer
+# SessionStart(startup|compact) hook. Its stdout becomes developer
 # context, so keep it factual, concise, and free of service-start side effects.
 set -uo pipefail
 
