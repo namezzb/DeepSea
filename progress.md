@@ -6,12 +6,12 @@
 ## 当前焦点
 
 - 当前功能：`F-002` — 珊瑚花园生态行为 Spike。
-- 状态：尚未开始；`F-001` 已通过工程基线验收。
+- 状态：尚未开始；`F-001` 已通过工程基线验收；首版已收束为可替换渲染层，允许 Three.js/ArkWeb 先行但必须通过真机门禁。
 - 最近验证：2026-07-16 — `./run.sh test quick` 通过宿主 Hypium；随后以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-001` 在 HUAWEI Mate 60 Pro 完成签名构建、安装、ArkXTest 1/1、应用进程、双 UI 快照、截图与异常日志门禁，证据目录为 `artifacts/test-runs/20260716-193354-feature-F-001/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。本地工程验证目标为 DevEco `Pura 90`（ARM）模拟器，使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它不是实体答辩性能目标。
 - 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：为 F-002 先确定实体答辩旗舰机型号与图形性能采样方式，再做珊瑚花园的受控生态行为 Spike。
+- 下一步：在 HUAWEI Mate 60 Pro 上为 F-002 建立 Three.js/ArkWeb 最小真机门禁，验证 WebGL2、离线 GLB/纹理、异步桥接、前后台恢复、持续运行与性能采样；通过后再制作珊瑚花园，失败则记录并切换原生引擎候选。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -35,3 +35,4 @@
 - 2026-07-16 — 新增项目级 `harmonyos-research` skill，并用独立子 agent 以 ArkGraphics3D GLB 动画问题做压力测试与回归；已验证项目 skill 自动发现、API 23/24 上下文、本机 SDK 窄 lane 检索、声明注解上下文、Gitee MCP 降级、开源候选退出规则和 Git worktree 审计。
 - 2026-07-17 — 将用户选定的“生物发光科学编辑”界面方向整理到 `docs/design/bioluminescent-editorial-ui-review/`：保存 5 张界面总览图、PRD v1.0 副本与评审索引；这些图片是视觉探索稿，不改变 F-002 状态，也不替代交互规格或真机 Spike。
 - 2026-07-17 — 将上述目录内 `深境-PRD-v1.0.md` 设为产品定义唯一事实源；同步更新根 README、根 AGENTS、竞赛策略与进度引用，并移除旧位置的重复 PRD，避免双份内容漂移。
+- 2026-07-17 — 将 Web 3D 首版与后续鸿蒙原生演进收束为“可替换渲染层”；同时把科学身份、来源、许可、国内可获取性、离线固化和模型审校加入 PRD、术语与功能验收，明确非商业或授权不明资源不得进入发布构建。
