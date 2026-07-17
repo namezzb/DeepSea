@@ -6,8 +6,8 @@
 ## 当前焦点
 
 - 当前功能：`F-002` — 珊瑚花园生态行为 Spike。
-- 状态：尚未开始；`F-001` 已通过工程基线验收；首版已收束为可替换渲染层，允许 Three.js/ArkWeb 先行但必须通过真机门禁。
-- 最近验证：2026-07-16 — `./run.sh test quick` 通过宿主 Hypium；随后以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-001` 在 HUAWEI Mate 60 Pro 完成签名构建、安装、ArkXTest 1/1、应用进程、双 UI 快照、截图与异常日志门禁，证据目录为 `artifacts/test-runs/20260716-193354-feature-F-001/`。
+- 状态：Web 侧视觉与交互风险已通过 `prototypes/deepsea-shallows/`（R3F）验证；尚未开始 ArkWeb 真机门禁。`F-001` 已通过工程基线验收；首版已收束为可替换渲染层，允许 Three.js/ArkWeb 先行但必须通过真机门禁。
+- 最近验证：2026-07-17 — `prototypes/deepsea-shallows/` 构建通过，Playwright 逐状态核验序章/下潜/观察域/三类观察卡/科学资料/问一问占位/声景/有界探索，桌面 dpr=2 实测 61fps；结论见该目录 `NOTES.md`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。本地工程验证目标为 DevEco `Pura 90`（ARM）模拟器，使用 `phone_all_arm`、HarmonyOS 6.1.1 / API 24 系统镜像；它不是实体答辩性能目标。
 - 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
@@ -36,3 +36,4 @@
 - 2026-07-17 — 将用户选定的“生物发光科学编辑”界面方向整理到 `docs/design/bioluminescent-editorial-ui-review/`：保存 5 张界面总览图、PRD v1.0 副本与评审索引；这些图片是视觉探索稿，不改变 F-002 状态，也不替代交互规格或真机 Spike。
 - 2026-07-17 — 将上述目录内 `深境-PRD-v1.0.md` 设为产品定义唯一事实源；同步更新根 README、根 AGENTS、竞赛策略与进度引用，并移除旧位置的重复 PRD，避免双份内容漂移。
 - 2026-07-17 — 将 Web 3D 首版与后续鸿蒙原生演进收束为“可替换渲染层”；同时把科学身份、来源、许可、国内可获取性、离线固化和模型审校加入 PRD、术语与功能验收，明确非商业或授权不明资源不得进入发布构建。
+- 2026-07-17 — 新建 `prototypes/deepsea-shallows/`（R3F 重写）：序章+下潜+光之浅海观察域全链路，真实 GLB 资产（CC0/CC-BY 登记入册）+ 程序化镰鱼/海扇，有界环视与有限推移、三类观察卡、科学资料展开、问一问占位、声景；旧原型 `prototypes/threejs-coral-garden/` 按原型区约定删除，结论回写该目录 `NOTES.md`。
