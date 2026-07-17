@@ -18,7 +18,8 @@
 
 ## 文档
 
-- [产品需求文档](docs/深境-PRD.md)
+- [产品需求文档](docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md)
+- [生物发光科学编辑界面评审稿](docs/design/bioluminescent-editorial-ui-review/README.md)
 - [产品术语](CONTEXT.md)
 - [关键决策记录](docs/adr/)
 - [开发运行手册](docs/开发运行手册.md)

@@ -17,7 +17,7 @@
 
 需要时按以下顺序阅读：
 
-- `docs/深境-PRD.md`：产品范围、用户故事、验收 seam 与明确的范围外内容。
+- `docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md`：产品范围、用户故事、验收 seam 与明确的范围外内容；同目录 `README.md` 与界面图仅用于视觉评审，不替代 PRD。
 - `CONTEXT.md`：产品术语的唯一口径。不得悄悄重新定义其中的词。
 - `docs/adr/`：已接受、且难以或不应轻易反转的关键决策。
 - `features.json`：机器可读的功能状态、依赖与验收条件。字段名、状态和验证枚举使用英文；功能标题、验收条件与状态释义使用中文。
