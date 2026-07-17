@@ -15,7 +15,7 @@
     ],
     "SessionStart": [
       {
-        "matcher": "startup|resume|compact",
+        "matcher": "startup|compact",
         "hooks": [
           {
             "type": "command",
