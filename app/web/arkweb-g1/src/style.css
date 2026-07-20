@@ -50,6 +50,19 @@ body {
   animation: plate-breathe 14s ease-in-out infinite alternate;
 }
 
+.reef-plate[data-variant="nps-seafan-photo"] {
+  background-position: 0% center;
+  filter: saturate(0.96) contrast(1.09) brightness(0.65);
+}
+
+.reef-plate[data-variant="nps-seafan-photo"]::after {
+  background:
+    linear-gradient(180deg, rgba(2, 18, 39, 0.02) 0%, rgba(1, 13, 30, 0.08) 42%, rgba(0, 5, 16, 0.44) 100%),
+    radial-gradient(ellipse at 84% 48%, rgba(225, 103, 67, 0.13), transparent 48%),
+    radial-gradient(ellipse at 32% 12%, rgba(115, 221, 244, 0.13), transparent 38%),
+    radial-gradient(ellipse at 96% 62%, transparent 40%, rgba(0, 5, 16, 0.22) 82%);
+}
+
 .reef-plate::after {
   position: absolute;
   inset: 0;

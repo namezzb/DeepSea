@@ -90,6 +90,9 @@ struct Index {
     if (url.endsWith('/g1/assets/visuals/shallows-direction-plate.png')) {
       return this.createLocalResponse($rawfile('g1/assets/visuals/shallows-direction-plate.png'), 'image/png');
     }
+    if (url.endsWith('/g1/assets/visuals/nps-seafan-1800.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/visuals/nps-seafan-1800.webp'), 'image/webp');
+    }
     if (url.endsWith('/g1/assets/ktx2/gate-texture.ktx2')) {
       return this.createLocalResponse($rawfile('g1/assets/ktx2/gate-texture.ktx2'), 'image/ktx2');
     }

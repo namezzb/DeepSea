@@ -5,6 +5,23 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
+const pageParams = new URLSearchParams(window.location.search);
+const DIRECTION_PLATES = Object.freeze({
+  design: {
+    variant: 'design-reference',
+    path: './assets/visuals/shallows-direction-plate.png',
+    description: '项目自产 2.5D 构图参考底板'
+  },
+  seafan: {
+    variant: 'nps-seafan-photo',
+    path: './assets/visuals/nps-seafan-1800.webp',
+    description: 'NPS 公共领域真实海扇摄影底板'
+  }
+});
+const requestedPlate = pageParams.get('plate');
+const directionPlate = requestedPlate && Object.hasOwn(DIRECTION_PLATES, requestedPlate)
+  ? DIRECTION_PLATES[requestedPlate]
+  : DIRECTION_PLATES.seafan;
 const state = {
   startedAt: Date.now(),
   checks: Object.fromEntries(CHECK_KEYS.map((key) => [key, 'pending'])),
@@ -103,7 +120,7 @@ function snapshot() {
       realtimeHeroFish: Boolean(heroFish),
       pbrCorals: Number(Boolean(heroCoral)),
       instancedFish: school?.count ?? 0,
-      directionPlate: 'project-authored-2.5d'
+      directionPlate: directionPlate.variant
     },
     events: [...state.events]
   };
@@ -115,7 +132,7 @@ function publishReport(reason) {
   return report;
 }
 
-if (new URLSearchParams(window.location.search).has('bridgeStub')) {
+if (pageParams.has('bridgeStub')) {
   let sequence = 0;
   window.deepSeaNative = {
     reportEvent: (payload) => JSON.stringify({ accepted: true, payload }),
@@ -286,15 +303,15 @@ function makeDeformingFishMaterial(sourceMaterial, mode) {
   material.roughness = mode === 'hero' ? 0.62 : 0.64;
   material.metalness = mode === 'hero' ? 0.01 : 0;
   material.emissive = new THREE.Color(mode === 'hero' ? 0x080503 : 0x081217);
-  material.emissiveIntensity = mode === 'hero' ? 0.05 : 0.07;
+  material.emissiveIntensity = mode === 'hero' ? 0.05 : 0.15;
   material.envMapIntensity = mode === 'hero' ? 0.46 : 0.36;
   material.transparent = true;
-  material.opacity = mode === 'hero' ? 0.8 : 0.46;
+  material.opacity = mode === 'hero' ? 0.8 : 0.82;
   material.depthWrite = false;
   // Preserve the authored albedo instead of suppressing it with a grey-green multiplier.
   // A restrained warm factor matches the plate's shallow-water grade while PBR maps
   // continue to provide the fish's scales, fins and wet highlights.
-  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x958d86 : 0xc9d2cc));
+  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x958d86 : 0xf1b09f));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
     shader.vertexShader = shader.vertexShader
@@ -361,13 +378,18 @@ function loadDirectionPlate() {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
+      reefPlate.dataset.variant = directionPlate.variant;
       reefPlate.style.backgroundImage = `url('${image.src}')`;
-      state.details.directionPlate = `${image.naturalWidth}×${image.naturalHeight} 项目自产 2.5D 构图底板`;
-      addEvent('direction-plate-ready', { width: image.naturalWidth, height: image.naturalHeight });
+      state.details.directionPlate = `${image.naturalWidth}×${image.naturalHeight} ${directionPlate.description}`;
+      addEvent('direction-plate-ready', {
+        variant: directionPlate.variant,
+        width: image.naturalWidth,
+        height: image.naturalHeight
+      });
       resolve(image);
     };
     image.onerror = () => reject(new Error('2.5D 浅海构图底板加载失败'));
-    image.src = './assets/visuals/shallows-direction-plate.png';
+    image.src = directionPlate.path;
   });
 }
 
@@ -421,11 +443,11 @@ async function loadSceneAssets() {
   scene.add(school);
 
   const random = makeSeededRandom(43003);
-  const palette = [0xd8a790, 0xc88370, 0xb8c9c4, 0xe1b6a0, 0x8ab2b5].map((value) => new THREE.Color(value));
+  const palette = [0xe9a188, 0xd87969, 0xeab59d, 0x9fc3c2, 0xf0c2a0].map((value) => new THREE.Color(value));
   const groupDefinitions = [
-    { direction: -1, phase: 0.35, speed: 0.026, y: 1.16, z: -1.65, spanX: 1.7, spanY: 0.5 },
-    { direction: 1, phase: 0.3, speed: 0.022, y: 0.02, z: -1.18, spanX: 1.5, spanY: 0.58 },
-    { direction: -1, phase: 0.55, speed: 0.019, y: -1.02, z: -0.72, spanX: 1.85, spanY: 0.46 }
+    { direction: -1, phase: 0.35, speed: 0.026, y: 0.76, z: -0.72, spanX: 0.76, spanY: 0.34 },
+    { direction: 1, phase: 0.3, speed: 0.022, y: -0.04, z: -0.46, spanX: 0.68, spanY: 0.38 },
+    { direction: -1, phase: 0.55, speed: 0.019, y: -0.84, z: -0.22, spanX: 0.82, spanY: 0.32 }
   ];
   state.fish = Array.from({ length: count }, (_, index) => {
     const groupIndex = index % groupDefinitions.length;
@@ -443,7 +465,7 @@ async function loadSceneAssets() {
       offsetY: (random() - 0.5) * group.spanY,
       offsetZ: (random() - 0.5) * 0.42,
       lane: random(),
-      scale: 0.045 + random() * 0.055,
+      scale: 0.09 + random() * 0.08,
       sway: random() * Math.PI * 2
     };
   });
@@ -460,15 +482,15 @@ async function loadSceneAssets() {
   scene.add(heroFish);
 
   heroCoral = prepareCoral(coralGltf, {
-    height: 1.32,
-    position: [-1.38, -3.08, 0.12],
-    rotation: [-0.03, 0.42, -0.025],
-    color: 0xc7785f,
+    height: 1.58,
+    position: [1.12, -3.08, 0.12],
+    rotation: [-0.03, -0.34, 0.025],
+    color: 0xd27a5d,
     roughness: 0.78,
     sheen: 0xd99a84,
     emissive: 0x170807,
     emissiveIntensity: 0.16,
-    opacity: 0.46
+    opacity: 0.58
   });
 
   setCheck('glb', 'passed', `3 个离线 GLB 已解码 · 1 条 OceanViz PBR 主角鱼 · ${count} 条实例鱼 · 1 组摄影测量 PBR 珊瑚`);
@@ -578,7 +600,7 @@ function updateFish(time) {
   const dummy = updateFish.dummy ??= new THREE.Object3D();
   state.fish.forEach((fish, index) => {
     const progress = (fish.groupPhase + fish.phaseOffset + time * fish.groupSpeed * fish.speedScale + 1) % 1;
-    const groupX = fish.direction < 0 ? 2.45 - progress * 4.9 : -2.45 + progress * 4.9;
+    const groupX = fish.direction < 0 ? 1.72 - progress * 3.44 : -1.72 + progress * 3.44;
     const curvePhase = progress * Math.PI * 2 + fish.groupIndex * 1.7;
     const x = groupX + fish.offsetX + Math.sin(time * 0.34 + fish.sway) * 0.045;
     const y = fish.groupY + fish.offsetY + Math.sin(curvePhase) * 0.11 + Math.sin(time * 0.58 + fish.sway) * 0.05;

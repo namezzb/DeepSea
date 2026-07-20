@@ -40,6 +40,7 @@
 - [OceanViz 3 鱼群与性能技术](https://github.com/Official-EwE/OceanViz/blob/main/docs/techniques.md)
 - [OceanViz Grouper 模型、PBR 纹理与 Blender 源文件](https://github.com/Official-EwE/OceanViz/tree/80bcff2be7d9b617139631cc228fa5901bdc0883/SourceAssets/Models/DYNAMIC/Grouper)
 - [EUPL 1.2 权利与再分发义务 FAQ](https://interoperable-europe.ec.europa.eu/collection/eupl/faqs)
+- [NPS Seafan 原始摄影与公共领域使用说明](https://www.nps.gov/media/photo/gallery-item.htm?id=13e37af7-e65d-a8d2-ef38-5c8f70f2094d&gid=3649DB20-C6E6-2248-99AA3EDACE146E87)
 - [Smithsonian 3D Coral Collection](https://3d.si.edu/corals)
 - [Smithsonian 3D API](https://3d-api.si.edu/api-docs/)
 - 本机 ETS SDK `6.1.1.125`：`@ohos.window.d.ts` 的 `setImmersiveModeEnabledState`、`setWindowSystemBarEnable` 与 `getMainWindowSync`
