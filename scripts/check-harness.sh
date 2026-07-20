@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REQUIRED_FILES=(
   "AGENTS.md"
   "features.json"
+  "features.schema.json"
   "progress.md"
   "memory.md"
   "run.sh"

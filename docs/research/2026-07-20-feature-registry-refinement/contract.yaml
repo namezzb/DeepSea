@@ -1,0 +1,27 @@
+topic: "DeepSea feature registry refinement"
+question: "How should features.json be structured and split so long-running coding agents can select one clear item and verify it without losing product intent?"
+goal: "Replace the coarse DeepSea feature list with a typed, traceable, machine-validated registry of independently verifiable outcomes."
+scope:
+  technologies:
+    - "JSON Schema 2020-12"
+    - "long-running coding-agent feature lists"
+    - "vertical backlog refinement"
+    - "example-based acceptance criteria"
+  versions:
+    - "sources checked 2026-07-20"
+  platform: "HarmonyOS mobile application repository"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "The PRD, CONTEXT.md, and accepted ADRs remain product sources of truth."
+    - "The registry must include product work, technical enablers, spikes, and release gates without confusing their semantics."
+    - "A visual ecology item cannot be verified without target-device evidence and user visual approval."
+    - "The v1 offline question-answering contract includes free text and one or two same-object follow-ups."
+time_range: "current"
+mode: "deep"
+output:
+  include:
+    - "recommendation"
+    - "schema"
+    - "split rules"
+    - "pitfalls"
+    - "sources"

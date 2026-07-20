@@ -8,6 +8,8 @@ const repositoryRoot = path.resolve(scriptDirectory, '..');
 const root = process.env.NODE_ENV === 'test' && process.env.DEEPSEA_HARNESS_TEST_ROOT
   ? path.resolve(process.env.DEEPSEA_HARNESS_TEST_ROOT)
   : repositoryRoot;
+// Fixture data is isolated, but sourceRefs still describe real repository documents.
+const sourceRoot = process.env.NODE_ENV === 'test' ? repositoryRoot : root;
 const checkOnly = process.argv.includes('--check-only');
 const allowedStatuses = new Set([
   'planned',
@@ -17,6 +19,14 @@ const allowedStatuses = new Set([
   'verified',
   'deferred',
 ]);
+const allowedKinds = new Set([
+  'product_feature',
+  'technical_enabler',
+  'spike',
+  'release_gate',
+]);
+const allowedPriorities = new Set(['P0', 'P1', 'P2']);
+const allowedVerificationStates = new Set(['not-run', 'partial', 'passed', 'failed']);
 
 function fail(message) {
   console.error(`Harness 校验失败：${message}`);
@@ -50,8 +60,55 @@ try {
   fail(`features.json 不是有效的 JSON（${error.message}）`);
 }
 
-if (registry.schemaVersion !== 1) {
-  fail('features.json 的 schemaVersion 必须为 1');
+let registrySchema;
+try {
+  registrySchema = JSON.parse(read('features.schema.json'));
+} catch (error) {
+  fail(`features.schema.json 不是有效的 JSON（${error.message}）`);
+}
+
+if (registry.$schema !== './features.schema.json') {
+  fail('features.json 的 $schema 必须指向 ./features.schema.json');
+}
+
+if (registry.schemaVersion !== 2 || registrySchema.properties?.schemaVersion?.const !== 2) {
+  fail('features.json 与 features.schema.json 的 schemaVersion 必须同为 2');
+}
+
+if (!/^\d{4}-\d{2}-\d{2}$/.test(registry.updatedAt ?? '')) {
+  fail('features.json 的 updatedAt 必须使用 YYYY-MM-DD');
+}
+
+if (!Array.isArray(registry.selectionPolicy?.readyDependencyStatuses) ||
+    registry.selectionPolicy.readyDependencyStatuses.length === 0 ||
+    registry.selectionPolicy.readyDependencyStatuses.some((status) => status !== 'verified')) {
+  fail('selectionPolicy.readyDependencyStatuses 当前必须明确为 verified');
+}
+
+for (const status of allowedStatuses) {
+  if (typeof registry.statusDefinitions?.[status] !== 'string' ||
+      registry.statusDefinitions[status].trim() === '') {
+    fail(`statusDefinitions 缺少状态说明：${status}`);
+  }
+}
+
+for (const kind of allowedKinds) {
+  if (typeof registry.kindDefinitions?.[kind] !== 'string' ||
+      registry.kindDefinitions[kind].trim() === '') {
+    fail(`kindDefinitions 缺少类型说明：${kind}`);
+  }
+}
+
+if (!Array.isArray(registry.definitionOfDone) || registry.definitionOfDone.length === 0) {
+  fail('features.json 至少需要一条 definitionOfDone');
+}
+const definitionOfDoneIds = new Set();
+for (const rule of registry.definitionOfDone) {
+  if (!/^DOD-\d{3}$/.test(rule.id ?? '') || definitionOfDoneIds.has(rule.id) ||
+      typeof rule.description !== 'string' || rule.description.trim() === '') {
+    fail(`definitionOfDone 包含格式无效或重复的条目：${rule.id}`);
+  }
+  definitionOfDoneIds.add(rule.id);
 }
 
 if (!Array.isArray(registry.features) || registry.features.length === 0) {
@@ -59,22 +116,106 @@ if (!Array.isArray(registry.features) || registry.features.length === 0) {
 }
 
 const ids = new Set();
+const orders = new Set();
 for (const feature of registry.features) {
-  if (!feature.id || !feature.title || !feature.priority || !feature.release) {
-    fail('每个功能都必须包含 id、title、priority 和 release');
+  const requiredTextFields = ['id', 'kind', 'area', 'title', 'description', 'priority', 'release'];
+  for (const field of requiredTextFields) {
+    if (typeof feature[field] !== 'string' || feature[field].trim() === '') {
+      fail(`每个功能都必须包含非空文本字段 ${field}`);
+    }
+  }
+  if (!/^F-\d{3}$/.test(feature.id)) {
+    fail(`功能 id 格式无效：${feature.id}`);
   }
   if (ids.has(feature.id)) {
     fail(`功能 id 重复：${feature.id}`);
   }
   ids.add(feature.id);
+  if (!Number.isInteger(feature.order) || feature.order < 1) {
+    fail(`功能 ${feature.id} 的 order 必须为正整数`);
+  }
+  if (orders.has(feature.order)) {
+    fail(`功能 order 重复：${feature.order}`);
+  }
+  orders.add(feature.order);
+  if (!allowedKinds.has(feature.kind)) {
+    fail(`功能 ${feature.id} 使用了不支持的 kind：${feature.kind}`);
+  }
+  if (!allowedPriorities.has(feature.priority)) {
+    fail(`功能 ${feature.id} 使用了不支持的 priority：${feature.priority}`);
+  }
   if (!allowedStatuses.has(feature.status)) {
     fail(`功能 ${feature.id} 使用了不支持的状态：${feature.status}`);
   }
-  if (!Array.isArray(feature.acceptance) || feature.acceptance.length === 0) {
-    fail(`功能 ${feature.id} 至少需要一条验收条件`);
+  if (!Array.isArray(feature.dependsOn)) {
+    fail(`功能 ${feature.id} 的 dependsOn 必须为数组`);
   }
-  if (!feature.verification || !feature.verification.state) {
-    fail(`功能 ${feature.id} 需要 verification.state`);
+  for (const field of ['scope', 'outOfScope']) {
+    if (!Array.isArray(feature[field]) || feature[field].length === 0 ||
+        feature[field].some((item) => typeof item !== 'string' || item.trim() === '')) {
+      fail(`功能 ${feature.id} 的 ${field} 至少需要一条非空说明`);
+    }
+  }
+  if (!Array.isArray(feature.sourceRefs) || feature.sourceRefs.length === 0) {
+    fail(`功能 ${feature.id} 至少需要一个 sourceRefs 条目`);
+  }
+  for (const sourceRef of feature.sourceRefs) {
+    if (typeof sourceRef.path !== 'string' || sourceRef.path.trim() === '' ||
+        !Array.isArray(sourceRef.sections) || sourceRef.sections.length === 0 ||
+        sourceRef.sections.some((section) => typeof section !== 'string' || section.trim() === '')) {
+      fail(`功能 ${feature.id} 包含无效的 sourceRefs 条目`);
+    }
+    if (path.isAbsolute(sourceRef.path)) {
+      fail(`功能 ${feature.id} 的来源文件必须使用仓库相对路径：${sourceRef.path}`);
+    }
+    const absoluteSourcePath = path.resolve(sourceRoot, sourceRef.path);
+    if (!absoluteSourcePath.startsWith(`${sourceRoot}${path.sep}`) ||
+        !fs.existsSync(absoluteSourcePath)) {
+      fail(`功能 ${feature.id} 引用了不存在的来源文件：${sourceRef.path}`);
+    }
+  }
+  if (!Array.isArray(feature.acceptanceScenarios) || feature.acceptanceScenarios.length === 0) {
+    fail(`功能 ${feature.id} 至少需要一条 acceptanceScenarios`);
+  }
+  const acceptanceIds = new Set();
+  for (const scenario of feature.acceptanceScenarios) {
+    if (!/^AC-\d{2}$/.test(scenario.id ?? '') || acceptanceIds.has(scenario.id)) {
+      fail(`功能 ${feature.id} 包含格式无效或重复的验收情境 id：${scenario.id}`);
+    }
+    acceptanceIds.add(scenario.id);
+    for (const field of ['given', 'when', 'then']) {
+      if (typeof scenario[field] !== 'string' || scenario[field].trim() === '') {
+        fail(`功能 ${feature.id} 的验收情境 ${scenario.id} 缺少 ${field}`);
+      }
+    }
+  }
+  if (!feature.verification || !allowedVerificationStates.has(feature.verification.state) ||
+      !Array.isArray(feature.verification.evidence) ||
+      feature.verification.evidence.some((item) => typeof item !== 'string' || item.trim() === '')) {
+    fail(`功能 ${feature.id} 需要有效的 verification`);
+  }
+  if (feature.verification.checkedAt !== null &&
+      !/^\d{4}-\d{2}-\d{2}$/.test(feature.verification.checkedAt ?? '')) {
+    fail(`功能 ${feature.id} 的 verification.checkedAt 必须为 null 或 YYYY-MM-DD`);
+  }
+  if (feature.status === 'verified' &&
+      (feature.verification.state !== 'passed' || !feature.verification.checkedAt ||
+       feature.verification.evidence.length === 0)) {
+    fail(`功能 ${feature.id} 标为 verified 时必须具有 passed、checkedAt 和真实 evidence`);
+  }
+  if (feature.status !== 'verified' && feature.verification.state === 'passed') {
+    fail(`功能 ${feature.id} 的 verification.state 为 passed 时状态必须为 verified`);
+  }
+  if (feature.verification.state === 'not-run' &&
+      (feature.verification.checkedAt !== null || feature.verification.evidence.length !== 0)) {
+    fail(`功能 ${feature.id} 未运行验证时不得预填 checkedAt 或 evidence`);
+  }
+  if (['partial', 'failed'].includes(feature.verification.state) &&
+      (!feature.verification.checkedAt || feature.verification.evidence.length === 0)) {
+    fail(`功能 ${feature.id} 的部分或失败验证必须记录 checkedAt 和 evidence`);
+  }
+  if (feature.status === 'deferred' && feature.release !== 'post-v1') {
+    fail(`功能 ${feature.id} 标为 deferred 时 release 必须为 post-v1`);
   }
 }
 
@@ -82,6 +223,24 @@ for (const feature of registry.features) {
   for (const dependency of feature.dependsOn ?? []) {
     if (!ids.has(dependency)) {
       fail(`功能 ${feature.id} 引用了不存在的依赖：${dependency}`);
+    }
+    if (dependency === feature.id) {
+      fail(`功能 ${feature.id} 不能依赖自身`);
+    }
+    const dependencyFeature = registry.features.find((candidate) => candidate.id === dependency);
+    if (dependencyFeature.order >= feature.order) {
+      fail(`功能 ${feature.id} 的依赖 ${dependency} 必须具有更小的 order`);
+    }
+  }
+}
+
+for (const [legacyId, replacements] of Object.entries(registry.legacyIdMap ?? {})) {
+  if (!/^F-\d{3}$/.test(legacyId) || !Array.isArray(replacements) || replacements.length === 0) {
+    fail(`legacyIdMap 条目无效：${legacyId}`);
+  }
+  for (const replacement of replacements) {
+    if (!ids.has(replacement)) {
+      fail(`legacyIdMap 的 ${legacyId} 引用了不存在的新功能：${replacement}`);
     }
   }
 }
@@ -110,6 +269,14 @@ const currentFeature = registry.features.find((feature) => feature.id === curren
 if (!currentFeature) {
   fail(`progress.md 的当前焦点声明了 features.json 中不存在的功能：${currentFeatureId}`);
 }
+const readyDependencyStatuses = new Set(registry.selectionPolicy.readyDependencyStatuses);
+const unreadyDependencies = currentFeature.dependsOn.filter((dependency) => {
+  const dependencyFeature = registry.features.find((feature) => feature.id === dependency);
+  return !readyDependencyStatuses.has(dependencyFeature.status);
+});
+if (unreadyDependencies.length > 0) {
+  fail(`progress.md 的当前功能 ${currentFeatureId} 仍有未就绪依赖：${unreadyDependencies.join(', ')}`);
+}
 
 if (checkOnly) {
   process.exit(0);
@@ -131,7 +298,8 @@ console.log(
 const statusDefinition = registry.statusDefinitions?.[currentFeature.status];
 console.log('\n当前功能注册表状态');
 console.log(
-  `${currentFeature.id} = ${currentFeature.status}` +
+  `${currentFeature.id} = ${currentFeature.status} ` +
+    `[${currentFeature.kind}] ${currentFeature.title}` +
     (typeof statusDefinition === 'string' ? `（${statusDefinition}）` : ''),
 );
 console.log('\n当前焦点');

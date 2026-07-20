@@ -11,6 +11,7 @@ cleanup() {
 trap cleanup EXIT
 
 cp "$ROOT/features.json" "$FIXTURE/features.json"
+cp "$ROOT/features.schema.json" "$FIXTURE/features.schema.json"
 cp "$ROOT/progress.md" "$FIXTURE/progress.md"
 cp "$ROOT/memory.md" "$FIXTURE/memory.md"
 
@@ -38,6 +39,45 @@ NODE
 
 run_fixture > "$FIXTURE/valid.out"
 grep -F "$CURRENT_FEATURE_ID = $CURRENT_FEATURE_STATUS" "$FIXTURE/valid.out" > /dev/null
+
+node - "$FIXTURE/features.json" "$CURRENT_FEATURE_ID" <<'NODE'
+const fs = require('node:fs');
+const file = process.argv[2];
+const currentFeatureId = process.argv[3];
+const registry = JSON.parse(fs.readFileSync(file, 'utf8'));
+const feature = registry.features.find((candidate) => candidate.id === currentFeatureId);
+if (!feature) process.exit(1);
+feature.description = '';
+fs.writeFileSync(file, `${JSON.stringify(registry, null, 2)}\n`);
+NODE
+
+if run_fixture > "$FIXTURE/invalid-schema.out" 2>&1; then
+  echo 'Harness 功能描述负例未被拒绝。' >&2
+  exit 1
+fi
+
+grep -F '每个功能都必须包含非空文本字段 description' "$FIXTURE/invalid-schema.out" > /dev/null
+cp "$ROOT/features.json" "$FIXTURE/features.json"
+
+node - "$FIXTURE/features.json" "$CURRENT_FEATURE_ID" <<'NODE'
+const fs = require('node:fs');
+const file = process.argv[2];
+const currentFeatureId = process.argv[3];
+const registry = JSON.parse(fs.readFileSync(file, 'utf8'));
+const feature = registry.features.find((candidate) => candidate.id === currentFeatureId);
+if (!feature) process.exit(1);
+feature.status = 'verified';
+fs.writeFileSync(file, `${JSON.stringify(registry, null, 2)}\n`);
+NODE
+
+if run_fixture > "$FIXTURE/invalid-verification.out" 2>&1; then
+  echo 'Harness verified 证据负例未被拒绝。' >&2
+  exit 1
+fi
+
+grep -F '标为 verified 时必须具有 passed、checkedAt 和真实 evidence' \
+  "$FIXTURE/invalid-verification.out" > /dev/null
+cp "$ROOT/features.json" "$FIXTURE/features.json"
 
 node - "$FIXTURE/progress.md" <<'NODE'
 const fs = require('node:fs');

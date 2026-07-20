@@ -1,55 +1,170 @@
 {
-  "schemaVersion": 1,
-  "updatedAt": "2026-07-17",
+  "$schema": "./features.schema.json",
+  "schemaVersion": 2,
+  "updatedAt": "2026-07-20",
   "project": "深境（DeepSea）",
+  "registryPurpose": "供长周期编码 agent 选择一个边界清晰的工作项，并以产品可观察结果或明确技术证据判断完成状态。",
+  "selectionPolicy": {
+    "description": "先排除 verified 与 deferred；只选择全部依赖均为 verified 的条目；再按 priority（P0、P1、P2）和 order 升序选择一项。",
+    "readyDependencyStatuses": ["verified"]
+  },
   "statusDefinitions": {
-    "planned": "已确认范围，但尚未开始。",
-    "in_progress": "正在进行一项边界清晰的实现或调研。",
+    "planned": "范围、边界和验收已明确，但尚未开始。",
+    "in_progress": "正在推进这一项边界清晰的功能、基础能力或门禁。",
     "blocked": "缺少已记录的外部决策、依赖或环境变更，暂时无法继续。",
-    "implemented": "代码或内容已存在，但尚未通过验收验证。",
-    "verified": "验收条件已检查，并已记录证据。",
-    "deferred": "明确不属于当前发布版本。"
+    "implemented": "代码或内容已存在，但尚未取得全部验收证据；视觉项尚未通过用户视觉确认时也停留在此状态。",
+    "verified": "全部验收情境已检查并记录真实证据；生态视觉项还必须同时通过目标真机检查和用户视觉评审。",
+    "deferred": "明确不属于当前发布版本，本轮不选择。"
+  },
+  "kindDefinitions": {
+    "product_feature": "用户能够直接看见、听见、操作或完成的独立产品结果。",
+    "technical_enabler": "被一个或多个产品结果依赖、可用工程证据独立验证的基础能力。",
+    "spike": "用于消除关键技术或体验未知，并产出明确继续、降级或切换结论的限时实验。",
+    "release_gate": "汇总多个能力，在目标环境中阻止未经验证的体验或内容进入发布版本。"
+  },
+  "definitionOfDone": [
+    {
+      "id": "DOD-001",
+      "description": "不得仅凭代码存在、构建成功或命令退出码标为 verified；必须记录与验收情境对应的真实命令、设备、画面、日志或人工评审证据。"
+    },
+    {
+      "id": "DOD-002",
+      "description": "实现不得改变 PRD、CONTEXT.md 或 accepted ADR 中的术语和产品边界；发现冲突时先记录并请求决策。"
+    },
+    {
+      "id": "DOD-003",
+      "description": "核心旅程不得引入登录、实时网络前提、开屏权限、任务、得分、战斗、等级、强制收集、跳吓或强制镜头。"
+    },
+    {
+      "id": "DOD-004",
+      "description": "涉及物种事实或随包模型、纹理、图片、声音、动画时，必须记录科学身份、来源、许可、获取时间和审核状态；授权不明或仅限非商业的资产不得进入发布构建。"
+    },
+    {
+      "id": "DOD-005",
+      "description": "涉及生态画面时，功能只有在目标答辩真机证据与用户对电影级写实幻想的视觉评审均通过后才能标为 verified。"
+    },
+    {
+      "id": "DOD-006",
+      "description": "完成实质性工作后必须运行适用验证、保持无关改动不受影响，并在 progress.md 记录当前结果、阻塞项和准确下一步。"
+    }
+  ],
+  "legacyIdMap": {
+    "F-001": ["F-001"],
+    "F-002": ["F-002", "F-003", "F-004", "F-030", "F-031"],
+    "F-003": ["F-010", "F-011", "F-012", "F-013"],
+    "F-004": ["F-031", "F-032", "F-033", "F-034"],
+    "F-005": ["F-020", "F-021"],
+    "F-006": ["F-040", "F-041", "F-042"],
+    "F-007": ["F-050", "F-051", "F-052", "F-053"],
+    "F-008": ["F-060", "F-061", "F-062"],
+    "F-009": ["F-070", "F-071", "F-072", "F-073"],
+    "F-010": ["F-080", "F-081", "F-082"],
+    "F-011": ["F-090", "F-091"],
+    "F-100": ["F-100", "F-101", "F-102"],
+    "F-101": ["F-110", "F-111"],
+    "F-102": ["F-130"]
   },
   "features": [
     {
       "id": "F-001",
-      "title": "HarmonyOS 工程初始化与目标设备基线",
+      "kind": "technical_enabler",
+      "area": "foundation",
+      "title": "可复现的 HarmonyOS 构建、部署与测试基线",
+      "description": "开发者能够用仓库命令在已记录的 HarmonyOS 工程环境中构建、部署、启动并验证占位应用，为后续所有真机功能提供可恢复基线。",
       "release": "v1",
       "priority": "P0",
+      "order": 10,
       "status": "verified",
       "dependsOn": [],
-      "acceptance": [
-        "存在可复现的本地构建与开发命令。",
-        "已记录本地工程验证设备型号、系统/API，并明确它不是答辩图形性能目标。",
-        "./run.sh dev 与 ./run.sh resume 能构建、部署并启动真实开发流程。",
-        "progress.md 中已记录一次基线构建或真机结果。"
+      "scope": [
+        "本地 HAP 构建、模拟器部署启动、真机签名边界和分层测试入口。",
+        "明确 Pura 90 模拟器是工程链路目标，不是答辩图形性能目标。"
+      ],
+      "outOfScope": [
+        "ArkWeb／Three.js 图形兼容性、电影级画质和实体答辩机性能结论。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/开发运行手册.md",
+          "sections": ["已验证环境与命令"]
+        },
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["7.3 HarmonyOS 与技术验证边界"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "本机具有文档记录的 DevEco Studio、SDK 和可用模拟器环境",
+          "when": "开发者执行仓库公开的 build、dev 和 test 命令",
+          "then": "命令分别构建 HAP、部署并启动应用、解析真实测试报告和运行证据"
+        },
+        {
+          "id": "AC-02",
+          "given": "模拟器未运行且用户允许开发命令启动它",
+          "when": "开发流程结束后用户手动关闭模拟器",
+          "then": "模拟器不会被后台服务自动重启"
+        }
       ],
       "verification": {
         "state": "passed",
         "checkedAt": "2026-07-16",
         "evidence": [
           "2026-07-16 — `./run.sh dev` 与 `./run.sh resume` 均成功委托给 `scripts/dev.sh`；DevEco 内置 Hvigor 成功生成 `app/entry/build/default/outputs/default/entry-default-unsigned.hap`。",
-          "2026-07-16 — 工程配置已核对：`runtimeOS=HarmonyOS`、`targetSdkVersion=6.1.1(24)`、`compatibleSdkVersion=6.1.0(23)`；HAP 的 `pack.info` 同样记录 compatible=23、target=24。",
-          "2026-07-16 — 本地验证目标为已安装的 DevEco `phone_all_arm` ARM 模拟器系统镜像，HarmonyOS 6.1.1 / API 24；用户已确认通过 DevEco Studio 运行生成工程。",
-          "2026-07-16 — 实测 `Pura 90` 模拟器从未运行状态进入 HDC `127.0.0.1:5555`；`hdc install -r` 成功覆盖安装 HAP，`aa start -a EntryAbility -b com.zzb.deepsea -m entry` 成功并由 `pidof` 确认进程存在。",
-          "2026-07-16 — 从停止的 `Pura 90` 执行 `./run.sh dev`：一次性 LaunchAgent 启动模拟器，HDC 安装并启动应用成功；随后停止模拟器并观察 12 秒，HDC 为 `[Empty]`、实例为未运行、LaunchAgent 为 `not running`，未自动重启。"
+          "2026-07-16 — 工程配置与 HAP 元数据均确认 compatible API 23、target API 24；本地工程验证目标为 DevEco `phone_all_arm`、HarmonyOS 6.1.1 / API 24。",
+          "2026-07-16 — `Pura 90` 模拟器通过 HDC 完成覆盖安装、Ability 启动和进程确认；一次性 LaunchAgent 在用户关闭模拟器后没有重启它。",
+          "2026-07-16 — 真机签名包与 ohosTest HAP 在 HUAWEI Mate 60 Pro 安装成功；测试 runner 会解析 Hypium 与 ArkXTest 真实报告而不是只信外层退出码。"
         ]
       }
     },
     {
       "id": "F-002",
-      "title": "珊瑚花园生态行为 Spike",
+      "kind": "spike",
+      "area": "rendering",
+      "title": "ArkWeb 三维渲染目标真机兼容门禁（G0）",
+      "description": "开发者在目标答辩真机上证明 ArkWeb 能稳定承载离线 Three.js 三维场景及 ArkTS 异步交互，或取得足以切换原生渲染方案的失败证据。",
       "release": "v1",
       "priority": "P0",
+      "order": 20,
       "status": "planned",
       "dependsOn": ["F-001"],
-      "acceptance": [
-        "一个受控鱼群拥有连贯路线，并会对观察聚焦作出反应。",
-        "一个高品质、可选择的主角生物支持聚焦、观察卡与分阶段登场。",
-        "场景包含背景生命层，以及进入和聚焦时的场景调度。",
-        "在确定行为规模前，已记录目标设备的帧时间、内存与发热观测。",
-        "若采用 ArkWeb／Three.js，已在目标答辩真机验证 WebGL2、离线资源、异步桥接、前后台恢复和持续运行；门禁失败时有明确的引擎切换结论。",
-        "重点物种及随包模型均记录科学身份、来源、许可、获取时间与审核状态，不包含授权不明或仅限非商业的发布资产。"
+      "scope": [
+        "WebGL2、离线 GLB 与 KTX2／代表性纹理、ArkTS 异步桥接、前后台恢复和进程稳定性。",
+        "在 HUAWEI Mate 60 Pro 或用户确认的最终答辩真机上记录设备、系统和测试载荷。"
+      ],
+      "outOfScope": [
+        "最终珊瑚花园画质、完整生态密度和所有设备性能承诺。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0005-replaceable-rendering-and-device-gate.md",
+          "sections": ["可替换渲染层与真机门禁"]
+        },
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["7.3 HarmonyOS 与技术验证边界", "7.4 先行 Spike"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "签名应用安装在记录了型号与系统版本的目标答辩真机上",
+          "when": "应用从 ArkWeb 加载随包 Three.js、离线 GLB 和代表性压缩纹理",
+          "then": "场景可见、资源无网络请求且 WebGL2 能力与加载日志被归档"
+        },
+        {
+          "id": "AC-02",
+          "given": "ArkWeb 场景已经运行并具有可点选测试对象",
+          "when": "ArkTS 与页面往返发送多次异步选择事件并经历前后台切换",
+          "then": "事件顺序和返回对象正确，恢复后仍可交互且没有崩溃或资源丢失"
+        },
+        {
+          "id": "AC-03",
+          "given": "任一必需兼容能力在可重复测试中失败",
+          "when": "团队复核日志、最小复现和目标 SDK 边界",
+          "then": "记录继续排查、降级或切换 ArkGraphics 3D 的明确结论，而不是把门禁标为通过"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -59,16 +174,45 @@
     },
     {
       "id": "F-003",
-      "title": "沉浸式进入、首次引导与引导式下潜",
+      "kind": "spike",
+      "area": "rendering",
+      "title": "竖屏浅海电影级黄金切片（G1）",
+      "description": "评审者能在目标竖屏画幅中观看一段 10–15 秒的浅海黄金切片，用真实动画、PBR 主珊瑚、水体与光柱判断 Three.js 路线是否具备电影级写实幻想潜力。",
       "release": "v1",
       "priority": "P0",
+      "order": 30,
       "status": "planned",
-      "dependsOn": ["F-001"],
-      "acceptance": [
-        "应用无需登录或启动权限，直接进入明亮的水下前奏。",
-        "克制的光线与粒子提示教会用户第一次向下手势，随后消失。",
-        "跨深度移动遵循分阶段航线，而不是无限制自由飞行。",
-        "用户可在之后重播引导，且不会重置深度、航迹或可访问内容。"
+      "dependsOn": ["F-002"],
+      "scope": [
+        "一条具有骨骼或可信形变动画的主角鱼、一个 PBR hero coral cluster、代表性水体、光柱和竖屏构图。",
+        "使用发布许可明确或自制的离线载荷，并保留可点击测试热点。"
+      ],
+      "outOfScope": [
+        "完整珊瑚花园、四带内容量和最终低端设备降级。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/research/2026-07-17-shallows-rendering-feasibility/decision.md",
+          "sections": ["三层门禁建议"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["电影级写实幻想", "竖屏深潜"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "黄金切片使用最终方向的离线模型、材质、动画、水体和灯光成本",
+          "when": "评审者在目标真机竖屏观看连续 10–15 秒",
+          "then": "鱼体运动、珊瑚材质、水体纵深、光柱和构图不存在当前占位原型的明显塑料感、静态感或横屏依赖"
+        },
+        {
+          "id": "AC-02",
+          "given": "目标真机录屏、截图和资源清单已经归档",
+          "when": "用户进行电影级写实幻想视觉评审",
+          "then": "评审结论明确为通过或列出具体未通过项；未通过时状态不得标为 verified"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -78,16 +222,45 @@
     },
     {
       "id": "F-004",
-      "title": "四个代表性生态观察区域",
+      "kind": "release_gate",
+      "area": "rendering",
+      "title": "代表性载荷持续性能与热稳定门禁（G2）",
+      "description": "开发者用与黄金切片相同的代表性载荷在目标真机持续运行 10–15 分钟，获得帧时间、内存、温升与降频证据并确定首版图形预算。",
       "release": "v1",
       "priority": "P0",
+      "order": 40,
       "status": "planned",
-      "dependsOn": ["F-002", "F-003"],
-      "acceptance": [
-        "光之浅海、暮光漂流、午夜流域、深渊静域各有一个可回访的代表性观察区域。",
-        "每个区域都有独立的视觉主题与边界清晰的局部观察控制。",
-        "深海区域通过现象、地形与独特生命呈现丰盛，而不是模仿浅海密度。",
-        "任何区域均不得使用强制镜头、游戏目标或跳吓。"
+      "dependsOn": ["F-003"],
+      "scope": [
+        "稳定帧时间分位数、峰值与稳定内存、温升、降频、前后台恢复和重复交互。",
+        "记录首版密度、LOD、实例化、特效和降级预算。"
+      ],
+      "outOfScope": [
+        "从桌面浏览器帧率外推真机结论，或为所有设备承诺相同密度。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["7.4 先行 Spike", "8. Testing Decisions"]
+        },
+        {
+          "path": "docs/research/2026-07-17-shallows-rendering-feasibility/decision.md",
+          "sections": ["G2 持续运行"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "目标真机运行与 G1 相同的代表性竖屏载荷",
+          "when": "场景持续运行 10–15 分钟并反复执行点选、聚焦和前后台切换",
+          "then": "归档帧时间分位数、内存曲线、温升、降频、崩溃和资源缺失结果"
+        },
+        {
+          "id": "AC-02",
+          "given": "持续性能数据出现不可接受的旅程阻断",
+          "when": "团队按非核心密度、粒子、后处理和资产级别依次降级",
+          "then": "记录可接受预算；若仍失败则形成原生渲染或 2.5D 对照结论"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -97,16 +270,45 @@
     },
     {
       "id": "F-005",
-      "title": "深度仪、回访导航与深度切片",
+      "kind": "technical_enabler",
+      "area": "foundation",
+      "title": "引擎无关的场景、对象与交互数据契约",
+      "description": "产品状态、物种身份、观察热点、镜头路径和行为参数以可校验数据描述，不持有 Three.js 或 ArkGraphics 3D 对象，使渲染层能够按完整边界替换。",
       "release": "v1",
       "priority": "P0",
+      "order": 50,
       "status": "planned",
-      "dependsOn": ["F-003", "F-004"],
-      "acceptance": [
-        "克制的深度仪支持连续深度的回访导航，不使用关卡列表或地图。",
-        "用户可从深度仪主动打开深度切片。",
-        "切片以当前深度为中心、高亮当前深度带，并支持浏览完整剖面。",
-        "切片解释光照、压力与生命现象，关闭后回到同一海洋位置。"
+      "dependsOn": ["F-002"],
+      "scope": [
+        "场景、稳定对象 ID、观察热点、相机路径、行为参数和渲染器事件的版本化数据结构。",
+        "契约校验、示例数据和 ArkTS／渲染器适配边界。"
+      ],
+      "outOfScope": [
+        "同一画面逐对象混用多种渲染引擎，或在业务状态中保存引擎实例。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0005-replaceable-rendering-and-device-gate.md",
+          "sections": ["可替换渲染层与真机门禁"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["可替换渲染层"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "一个场景包含物种、群体、环境现象、热点、镜头路径和行为参数",
+          "when": "开发者运行数据契约校验",
+          "then": "缺失稳定 ID、无效引用、未知版本和非法参数会被明确拒绝"
+        },
+        {
+          "id": "AC-02",
+          "given": "同一份有效场景数据交给产品外壳和渲染适配层",
+          "when": "用户点选对象并返回观察上下文",
+          "then": "业务层仅通过稳定 ID 和引擎无关事件交换状态，不暴露具体渲染对象"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -116,75 +318,45 @@
     },
     {
       "id": "F-006",
-      "title": "观察聚焦、观察卡与科学扩展",
+      "kind": "technical_enabler",
+      "area": "content",
+      "title": "可追溯物种事实与发布资产登记",
+      "description": "内容编辑者能为每个重点物种和随包视觉、声音、动画资产记录身份、事实依据、来源、许可、派生关系、获取时间与审核状态，阻止不具备发布资格的内容进入构建。",
       "release": "v1",
       "priority": "P0",
+      "order": 60,
       "status": "planned",
-      "dependsOn": ["F-002", "F-004"],
-      "acceptance": [
-        "直接点按可选择附近可辨识的主角生物，或一个群体／环境现象；不出现选择菜单。",
-        "短暂的聚焦反馈之后，显示一张纤薄、可关闭的底部观察卡。",
-        "观察卡显示名称、环境与一个吸引人的特征，但不遮挡体验。",
-        "用户可主动打开带来源名称、更新时间与链接的科学事实。",
-        "重点物种事实以稳定内部 ID 关联有效学名、权威分类标识、中文名来源、内容版本和审核状态。"
+      "dependsOn": ["F-001"],
+      "scope": [
+        "稳定内部 ID、有效学名、权威分类标识、中文名来源、事实来源、许可、获取时间、版本和审核状态。",
+        "模型、纹理、图片、声音和动画的原始链接、作者、许可、修改与分发权及本地派生关系。"
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
-    },
-    {
-      "id": "F-007",
-      "title": "上下文直接问答 AI",
-      "release": "v1",
-      "priority": "P0",
-      "status": "planned",
-      "dependsOn": ["F-006"],
-      "acceptance": [
-        "仅当用户打开观察卡后，才能进入 AI。",
-        "入口提供上下文问题建议、自由文本与可选的用户主动语音输入。",
-        "第一版直接回答，并允许围绕同一对象进行简短追问。",
-        "关闭回答后回到观察卡，不保留常驻的通用聊天界面。",
-        "仅当用户明确选择语音输入时，才请求麦克风权限。"
+      "outOfScope": [
+        "运行时抓取第三方物种服务，或把模型站描述当作科学事实。"
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
-    },
-    {
-      "id": "F-008",
-      "title": "本地航迹、留住此刻与继续下潜状态",
-      "release": "v1",
-      "priority": "P0",
-      "status": "planned",
-      "dependsOn": ["F-004", "F-006"],
-      "acceptance": [
-        "航迹会自动保留生态过渡与关键相遇，但不转化为收集分数。",
-        "用户可将普通相遇标记为“留住此刻”。",
-        "第一版在本地保存深度、环境、对象与记忆锚点，而不导出媒体。",
-        "再次进入时，用户无需账号即可从已抵达最深的生态区域继续下潜。"
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["10.1 内容可信度", "10.2 数据与美术的关系"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["可追溯内容资产", "科学基底"]
+        }
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
-    },
-    {
-      "id": "F-009",
-      "title": "观赏优先界面、声景与权限",
-      "release": "v1",
-      "priority": "P0",
-      "status": "planned",
-      "dependsOn": ["F-003", "F-004"],
-      "acceptance": [
-        "默认界面淡出为最小化的边缘深度提示，绝不展示分数、任务或战斗 UI。",
-        "声音由环境底色、仅在转场出现的情绪音乐与轻量交互反馈组成，并保留深海的静。",
-        "转场文案由人工撰写，简短且可关闭；不存在自动 AI 旁白。",
-        "用户未调用某项能力前，不得请求其所需权限。"
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "内容清单包含一个重点物种及其模型、纹理、声音和动画",
+          "when": "发布资格校验运行",
+          "then": "能够回答它是什么、科学依据是什么、是否有权随应用发布，并拒绝必填信息缺失的记录"
+        },
+        {
+          "id": "AC-02",
+          "given": "资产许可仅限非商业、禁止必要修改、授权不明或不允许再分发",
+          "when": "该资产被标记为发布构建输入",
+          "then": "校验失败并指出具体资产与不满足的许可条件"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -194,17 +366,686 @@
     },
     {
       "id": "F-010",
-      "title": "离线核心资源与自动品质适配",
+      "kind": "product_feature",
+      "area": "journey",
+      "title": "直接入海序章与第一次下潜提示",
+      "description": "第一次打开应用的用户无需登录、权限或功能首页即可进入明亮浅海，并通过克制的光、粒子和一行文字自然学会第一次向下拖动。",
       "release": "v1",
       "priority": "P0",
+      "order": 70,
       "status": "planned",
-      "dependsOn": ["F-001", "F-004", "F-007"],
-      "acceptance": [
-        "完整的首次下潜航线、已下载生态区域、观察卡与基础提问，无需实时网络即可使用。",
-        "更高保真资产与后续内容可独立更新，不阻塞核心进入。",
-        "目标旗舰设备是视觉基准；性能较低设备自动降低非核心密度与特效。",
-        "产品不提供面向普通用户的通用品质选择器。",
-        "核心运行不依赖第三方物种、模型或内容服务；经审核内容与许可记录随版本固化并可追溯更新。"
+      "dependsOn": ["F-003", "F-005"],
+      "scope": [
+        "明亮浅海留白、远处剪影、纵向光粒子提示和完成手势后的立即淡出。"
+      ],
+      "outOfScope": [
+        "功能大厅、显著品牌页、多页教程、自动语音或开屏权限。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.1 首次旅程", "6. User Stories 1–4"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["入海序章", "首次引导"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户首次启动应用且没有登录、网络或权限",
+          "when": "首个可交互画面出现",
+          "then": "用户直接看见明亮浅海和克制的向下提示，不经过首页、注册或授权流程"
+        },
+        {
+          "id": "AC-02",
+          "given": "向下提示正在显示",
+          "when": "用户完成一次有效的向下拖动",
+          "then": "提示立即淡出且不再遮挡由留白进入珊瑚与鱼群的视觉绽放"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-012",
+      "kind": "product_feature",
+      "area": "journey",
+      "title": "生态观察域局部环视与靠近控制",
+      "description": "进入生态观察域的用户能用单指横向拖动环视、靠近对象并小范围游移，同时保持无形观察视角和可控空间边界。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 80,
+      "status": "planned",
+      "dependsOn": ["F-003", "F-005"],
+      "scope": [
+        "横向环视、受限靠近、小范围游移、边界反馈和竖屏单手操作。"
+      ],
+      "outOfScope": [
+        "全海域自由飞行、潜水员角色、驾驶舱、双指旋转和载具控制。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0001-guided-descent-and-local-exploration.md",
+          "sections": ["引导式下潜与局部自由探索"]
+        },
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.4 导航、手势与镜头"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已经进入一个生态观察域且没有聚焦对象",
+          "when": "用户单指横向拖动并尝试靠近可见生命",
+          "then": "视角平滑环视并在局部边界内移动，不出现角色身体、驾驶界面或跨海域自由飞行"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户接近观察域可移动边界",
+          "when": "用户继续向边界外拖动",
+          "then": "移动被柔和限制且画面不突跳、不穿模、不强制转向"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-030",
+      "kind": "product_feature",
+      "area": "ecology",
+      "title": "分层生态行为与非强制观赏保障",
+      "description": "停留在观察域的用户持续看到远景生命、受控群游或漂浮、主角生物和场景调度共同形成可信动态，并能自然遇见高光而不被镜头接管。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 90,
+      "status": "planned",
+      "dependsOn": ["F-004", "F-005", "F-012"],
+      "scope": [
+        "远景生命、受控群游或漂浮、主角状态和基于入场、停留、聚焦、重访的场景调度。",
+        "焦点有限避让、路线变体和精彩内容自然接近视野。"
+      ],
+      "outOfScope": [
+        "完整食物链、纯随机鱼群、强制镜头、自动点选和未经真机预算验证的大规模 GPU 群游。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0002-layered-ecological-behavior.md",
+          "sections": ["分层生态行为而非完整生态模拟"]
+        },
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.5 观赏保障与动态生态"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户进入代表性观察域并自由改变观看方向",
+          "when": "用户停留、移动、聚焦并再次进入该区域",
+          "then": "四层生态各自可辨、路线或细节存在变化，且生命不会全部静止或无边界随机穿行"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户一段时间没有正对主角或代表性现象",
+          "when": "场景调度触发观赏保障",
+          "then": "生命、光影或现象自然接近可见范围，但系统不转动镜头、不替用户点击也不中断自由观察"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-040",
+      "kind": "product_feature",
+      "area": "observation",
+      "title": "直接点选、自然归属与观察聚焦",
+      "description": "看到陌生生命或现象的用户轻触画面即可获得明确对象归属、短时扫描反馈和轻柔聚焦，无需选择菜单、捕捉任务或镜头接管。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 100,
+      "status": "planned",
+      "dependsOn": ["F-003", "F-005", "F-012", "F-030"],
+      "scope": [
+        "主角生物、群体和环境现象三类热点；高密度点击归属；扫描反馈；短时跟随；聚焦时轻微双指缩放。"
+      ],
+      "outOfScope": [
+        "长按扫描、雷达、捕捉、对象选择菜单、双指旋转和长期锁定镜头。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.6 点选、观察卡与科学信息"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["观察聚焦"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "点击点附近同时存在主角生物、群体和背景装饰",
+          "when": "用户轻触画面",
+          "then": "系统优先归属附近最具辨识度的主角；无法自然归属时选择群体或环境现象，且不弹选择菜单"
+        },
+        {
+          "id": "AC-02",
+          "given": "系统已确认可观察对象",
+          "when": "聚焦反馈开始并结束",
+          "then": "用户看到短时扫描和轻柔跟随，可在聚焦期间小幅缩放，随后仍保持镜头控制权"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-041",
+      "kind": "product_feature",
+      "area": "observation",
+      "title": "轻量观察卡与原处收起",
+      "description": "用户完成观察聚焦后看到一张不遮挡主体的纤薄底部观察卡，快速知道对象名称、环境和一个值得追问的特征，并能随时回到纯海洋画面。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 110,
+      "status": "planned",
+      "dependsOn": ["F-040"],
+      "scope": [
+        "主角、群体和环境三类观察卡；名称、环境、一个特征；科学展开与问答入口；空白处或下滑收起。"
+      ],
+      "outOfScope": [
+        "百科详情页、引用墙、收集品弹窗和常驻信息面板。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.6 点选、观察卡与科学信息"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["观察卡"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "任一主角、群体或环境对象已完成聚焦",
+          "when": "观察卡从画面底部出现",
+          "then": "卡片显示对象名称、所在环境和一个特征，并保留科学展开与问答入口而不遮挡主要观察对象"
+        },
+        {
+          "id": "AC-02",
+          "given": "观察卡正在显示",
+          "when": "用户点按画面空白处或向下收起",
+          "then": "卡片消失且用户回到相同海洋位置和观看方向"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-042",
+      "kind": "product_feature",
+      "area": "knowledge",
+      "title": "可追溯科学展开层",
+      "description": "希望核实观察内容的用户能从观察卡主动展开科学资料，查看学名、典型深度、来源名称、更新时间和出处链接，然后原处返回观察卡。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 120,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-041"],
+      "scope": [
+        "重点物种的学名、深度范围、简洁来源名称、更新时间、出处链接和内容审核状态。"
+      ],
+      "outOfScope": [
+        "主画面引用墙、完整海洋档案和运行时抓取外部网站。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.6 点选、观察卡与科学信息", "10.1 内容可信度"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["科学展开层"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "观察卡对象关联一个已审核的稳定内容 ID",
+          "when": "用户主动打开科学展开层",
+          "then": "资料显示有效学名、典型深度、简洁来源、更新时间和可查看出处，不把策展场景密度表述为真实观测"
+        },
+        {
+          "id": "AC-02",
+          "given": "科学展开层正在显示",
+          "when": "用户关闭资料",
+          "then": "界面回到同一对象的观察卡，海洋位置和观察焦点保持不变"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-050",
+      "kind": "spike",
+      "area": "knowledge",
+      "title": "离线端侧情境问答可行性门禁",
+      "description": "开发者在目标 HarmonyOS 设备上证明端侧能力能够围绕给定对象和生态上下文离线处理自由文本与短追问，或形成不会伪装成完整 AI 的明确降级决策。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 130,
+      "status": "planned",
+      "dependsOn": ["F-001", "F-006"],
+      "scope": [
+        "端侧模型或系统能力可用性、上下文输入、中文自由文本、1–2 次同对象追问、延迟、内存和离线行为。"
+      ],
+      "outOfScope": [
+        "在线通用聊天、自动旁白、全量海洋知识库和仅用预写答案冒充自由问答。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.7 情境问答", "7.3 HarmonyOS 与技术验证边界"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["情境问答", "离线核心体验"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "目标设备断开实时网络并载入一个已审核观察对象和生态上下文",
+          "when": "用户输入未预写的中文问题并继续追问 1–2 次",
+          "then": "端侧能力返回与当前对象相关的自然解释，维持对象上下文并记录响应时间、内存与失败情况"
+        },
+        {
+          "id": "AC-02",
+          "given": "端侧自由问答在目标设备上无法满足可用性或资源边界",
+          "when": "团队复核最小复现和可选降级",
+          "then": "明确记录受影响的 v1 产品承诺和待用户决策，不把固定建议或预写答案标为该门禁通过"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-051",
+      "kind": "product_feature",
+      "area": "knowledge",
+      "title": "观察卡内离线直接问答",
+      "description": "用户只能从当前观察卡主动进入问答，选择 2–3 个情境问题建议或输入自由文本，并在无网状态下直接获得与对象和生态相关的完整解释。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 140,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-041", "F-050"],
+      "scope": [
+        "观察卡唯一入口、2–3 个上下文建议、自由文本、离线直接回答和回答关闭。"
+      ],
+      "outOfScope": [
+        "首页聊天、常驻 AI 助手、联网前置、自动物种讲解和先阅读资料才能回答。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.7 情境问答"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["AI 问答入口", "直接回答", "情境问题建议"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户打开了某个对象的观察卡且设备没有实时网络",
+          "when": "用户进入问答并选择建议问题或提交自由文本",
+          "then": "界面直接显示结合对象、生态带和已知特征的完整解释，不要求先打开科学资料"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户没有打开任何观察卡",
+          "when": "用户浏览首页、海洋场景或其他界面",
+          "then": "不存在通用聊天入口、自动 AI 旁白或常驻助手"
+        },
+        {
+          "id": "AC-03",
+          "given": "直接回答正在显示",
+          "when": "用户关闭回答",
+          "then": "界面返回同一对象的观察卡，不保留常驻聊天面板"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-052",
+      "kind": "product_feature",
+      "area": "knowledge",
+      "title": "同对象短追问与海洋范围边界",
+      "description": "用户能围绕当前观察对象继续追问 1–2 次；明显无关的问题会被自然带回眼前海洋，而不会把入口扩展成泛用聊天。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 150,
+      "status": "planned",
+      "dependsOn": ["F-051"],
+      "scope": [
+        "同一对象短追问、对象上下文维持、相关海洋主题扩展和无关问题自然回引。"
+      ],
+      "outOfScope": [
+        "跨对象长期会话、常驻聊天记录和无限话题问答。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.7 情境问答", "6. User Stories 23–24"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["情境问答范围"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户刚获得当前对象的一次直接回答",
+          "when": "用户围绕该对象继续追问 1–2 次",
+          "then": "回答延续同一对象和生态上下文，不要求重新选择对象"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在观察问答中输入明显无关于对象、生态或海洋的话题",
+          "when": "系统处理该问题",
+          "then": "回答以自然措辞说明边界并把注意力带回眼前海洋，不生硬报错也不继续泛聊"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-053",
+      "kind": "product_feature",
+      "area": "knowledge",
+      "title": "按需语音提问",
+      "description": "偏好语音的用户只有在观察卡问答中主动点按麦克风后才会看到授权请求，并能把识别文本作为当前对象的问题提交。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 160,
+      "status": "planned",
+      "dependsOn": ["F-051"],
+      "scope": [
+        "问答内麦克风入口、按需授权、识别结果确认或提交、拒绝授权后的文字输入回退。"
+      ],
+      "outOfScope": [
+        "开屏麦克风权限、自动语音监听、持续 TTS 旁白和通用语音助手。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.7 情境问答", "5.10 声景、界面与权限"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "应用从未获得麦克风权限且用户正在观察卡问答中",
+          "when": "用户主动点按麦克风",
+          "then": "系统此时才请求权限，并在授权后把语音识别为当前对象问题"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户拒绝或撤销麦克风权限",
+          "when": "用户回到问答入口",
+          "then": "文字输入和问题建议仍可使用，核心观察与问答路径不被权限墙阻断"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-031",
+      "kind": "product_feature",
+      "area": "ecology",
+      "title": "光之浅海代表性生态观察域",
+      "description": "用户在光之浅海经历从通透留白到珊瑚与鱼群汇入的视觉绽放，并能在完整分层生态中观察至少一个主角生物和一个群体或环境现象。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 170,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-030", "F-042", "F-052"],
+      "scope": [
+        "0–200m 科学参考下的通透蓝色水体、日光、珊瑚、从边缘汇入的鱼群和竖屏构图。",
+        "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
+      ],
+      "outOfScope": [
+        "开屏堆满生物、静态水族箱、横屏优先和宣称复现真实地点密度。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.2 主生态带与视觉主张：光之浅海", "5.5 观赏保障与动态生态"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["光之浅海", "电影级写实幻想"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户从入海留白接近光之浅海观察域",
+          "when": "珊瑚与鱼群逐渐进入竖屏视野",
+          "then": "画面形成由安静到丰盛的通透浅海视觉绽放，而非塑料占位物、静态水族箱或开屏堆叠"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在浅海观察域停留并自由环视",
+          "when": "远景、群游、主角和调度层持续运行",
+          "then": "至少一个主角生物与一个群体或环境现象自然可见、可点选，并可完成观察卡、科学展开和离线问答"
+        },
+        {
+          "id": "AC-03",
+          "given": "功能链路和真机性能检查均已完成",
+          "when": "用户评审鱼群、珊瑚、光照、水体和竖屏构图",
+          "then": "只有电影级写实幻想视觉评审通过后该功能才能标为 verified"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-032",
+      "kind": "product_feature",
+      "area": "ecology",
+      "title": "暮光漂流代表性生态观察域",
+      "description": "用户在暮光漂流感到蓝色余光正在消退、半透明生命缓慢穿过视野和生态正在换班，并能观察至少一个主角生物和一个群体或环境现象。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 180,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-030", "F-031", "F-042", "F-052"],
+      "scope": [
+        "200–1000m 科学参考、消退的蓝色余光、半透明生命流和区别于浅海群游的漂浮行为。",
+        "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
+      ],
+      "outOfScope": [
+        "把浅海鱼群简单染成深蓝、静态水母墙和无层次暗场。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.2 主生态带与视觉主张：暮光漂流", "5.5 观赏保障与动态生态"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["暮光漂流", "分层观赏语言"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户从光之浅海进入暮光深度",
+          "when": "环境光和生命行为完成生态转折",
+          "then": "用户能感到余光消退与生命换班，画面不是深蓝色浅海或静态水母墙"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在暮光观察域自由环视",
+          "when": "四层生态和观赏保障运行",
+          "then": "至少一个主角与一个群体或环境现象自然可见、可点选，并可完成观察卡、科学展开和离线问答"
+        },
+        {
+          "id": "AC-03",
+          "given": "真机功能、性能与内容来源检查已完成",
+          "when": "用户评审光线递变、半透明材质、生命运动和构图",
+          "then": "视觉评审通过后才能标为 verified"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-033",
+      "kind": "product_feature",
+      "area": "ecology",
+      "title": "午夜流域代表性生态观察域",
+      "description": "用户在近黑水体中主动发现逐层显现的生物发光与偶尔掠过的独特主角，在好奇中完成观察而不是等待恐怖刺激。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 190,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-030", "F-032", "F-042", "F-052"],
+      "scope": [
+        "1000–4000m 科学参考、近黑水体、分层生物发光、独特主角轮廓和克制出现节奏。",
+        "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
+      ],
+      "outOfScope": [
+        "黑屏等待、跳吓、攻击性追逐、全屏霓虹和强制镜头震动。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.2 主生态带与视觉主张：午夜流域", "5.5 观赏保障与动态生态"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["午夜流域", "深海敬畏"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户从暮光带进入午夜深度且画面仍保留可辨水体层次",
+          "when": "用户环视并停留",
+          "then": "生物发光逐层被主动发现，主角偶尔自然掠过，不出现黑屏空等、突脸、追逐或全屏霓虹"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在午夜观察域探索",
+          "when": "四层生态和观赏保障运行",
+          "then": "至少一个主角与一个群体或环境现象可点选，并可完成观察卡、科学展开和离线问答"
+        },
+        {
+          "id": "AC-03",
+          "given": "真机功能、性能和无跳吓检查已完成",
+          "when": "用户评审黑位层次、发光节奏、主角可信感和敬畏氛围",
+          "then": "视觉评审通过后才能标为 verified"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-034",
+      "kind": "product_feature",
+      "area": "ecology",
+      "title": "深渊静域代表性生态观察域",
+      "description": "用户在深渊静域通过辽阔地形、极慢粒子和少量独特生命感受深、远、静的尺度，并能观察主角和环境现象而不把深海填成水族箱。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 200,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-030", "F-033", "F-042", "F-052"],
+      "scope": [
+        "4000–6000m 科学参考、辽阔海底地形、极慢粒子、少量独特生命和保留安静的构图。",
+        "四层生态按深海密度重新解释，至少一个可点选主角和一个可点选环境现象具有完整观察信息路径。"
+      ],
+      "outOfScope": [
+        "持续发光群体、浅海密度复制、恐怖空旷、鲸落／热泉完整开放和 6000m+ 海沟冒充第五主带。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.2 主生态带与视觉主张：深渊静域", "5.3 后续生态奇观"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["深渊静域", "分层观赏语言"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户进入深渊静域",
+          "when": "地形、粒子、声音和少量生命共同展开",
+          "then": "画面以尺度、慢和静形成敬畏，不复制浅海密度、不填满发光群体也不制造恐怖突袭"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在深渊观察域自由环视",
+          "when": "深海版本的四层生态和观赏保障运行",
+          "then": "至少一个独特主角与一个环境现象可点选，并可完成观察卡、科学展开和离线问答"
+        },
+        {
+          "id": "AC-03",
+          "given": "真机功能、性能和内容边界检查已完成",
+          "when": "用户评审地形尺度、黑位层次、生命稀疏度、粒子与安静",
+          "then": "视觉评审通过后才能标为 verified"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -214,15 +1055,747 @@
     },
     {
       "id": "F-011",
-      "title": "第一版端到端体验验收",
+      "kind": "product_feature",
+      "area": "journey",
+      "title": "约 8–10 分钟的四带引导式首潜",
+      "description": "首次用户通过纵向拖动沿预设轨迹连续穿过四个主生态带，在每带都有可停留观察的空间，同时感到海洋深度与情绪自然递进。",
       "release": "v1",
       "priority": "P0",
+      "order": 210,
       "status": "planned",
-      "dependsOn": ["F-003", "F-004", "F-005", "F-006", "F-007", "F-008", "F-009", "F-010"],
-      "acceptance": [
-        "新用户无需引导员，即可进入、穿越四个深度带、观察、提问、查看深度切片、留住此刻、退出并继续下潜。",
-        "整个旅程无需登录、预先授予权限或实时网络。",
-        "在目标设备验证条件下，旅程始终保持观赏优先与非游戏化。"
+      "dependsOn": ["F-010", "F-031", "F-032", "F-033", "F-034"],
+      "scope": [
+        "约 8–10 分钟首潜、纵向拖动推进、预设跨带轨迹、四次生态转折和每带可停留观察。"
+      ],
+      "outOfScope": [
+        "全自由飞行、关卡选择、强制镜头和首版完整开放三处生态奇观。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0001-guided-descent-and-local-exploration.md",
+          "sections": ["引导式下潜与局部自由探索"]
+        },
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.1 首次旅程", "5.4 导航、手势与镜头"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "新用户已完成第一次向下手势",
+          "when": "用户持续以纵向拖动推进首潜",
+          "then": "视角沿预设轨迹依次经过光之浅海、暮光漂流、午夜流域和深渊静域，每带都有明确转折与可停留观察段"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在首潜任一生态带停留或改变观看方向",
+          "when": "旅程继续推进",
+          "then": "系统不强制转动用户镜头，不以任务、进度条或奖励催促，也不会因未看向指定方向永久错过代表性高光"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-013",
+      "kind": "product_feature",
+      "area": "journey",
+      "title": "当前观察域中的操作提示重播",
+      "description": "需要重学操作的用户能从设置在当前生态观察域重播下潜、环视和聚焦提示，而不会重置深度、航迹或已访问内容。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 220,
+      "status": "planned",
+      "dependsOn": ["F-011", "F-012", "F-040"],
+      "scope": [
+        "设置入口、当前场景内分步提示、随真实动作完成和主动退出。"
+      ],
+      "outOfScope": [
+        "重新开档、强制重走首潜、多页教学和每次启动自动重复。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.10 声景、界面与权限", "6. User Story 35"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["操作提示重播"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已完成首潜并位于任一生态观察域",
+          "when": "用户从设置主动选择重播操作提示",
+          "then": "提示在当前场景随实际手势出现并可关闭，不把用户送回海面"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户在重播前已有最深抵达深度、航迹和已访问区域",
+          "when": "重播完成或中途退出",
+          "then": "这些本地状态保持不变"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-020",
+      "kind": "product_feature",
+      "area": "navigation",
+      "title": "连续深度仪与主生态带重访",
+      "description": "完成渐进显现的用户能通过边缘深度仪理解连续深度并直接重访已可访问的主生态带，而不会面对关卡列表、地图或通关进度。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 230,
+      "status": "planned",
+      "dependsOn": ["F-011"],
+      "scope": [
+        "连续深度、当前深度、四带入口、已访问状态、重访进入与原处返回。"
+      ],
+      "outOfScope": [
+        "关卡列表、世界地图、通关进度条和未呈现区域的游戏式锁定。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.4 导航、手势与镜头", "5.9 航迹、重访与留住此刻"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["深度仪", "渐进显现"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已在首潜中呈现多个主生态带",
+          "when": "用户触碰边缘深度仪并选择一个已访问深度区域",
+          "then": "系统沿连续深度语义进入对应观察域，不显示关卡、地图、分数或通关状态"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户正在重访某个生态观察域",
+          "when": "深度仪处于静置状态",
+          "then": "界面只保留克制的当前深度提示，海洋仍是画面主体"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-021",
+      "kind": "product_feature",
+      "area": "navigation",
+      "title": "从当前深度展开的全海洋深度切片",
+      "description": "用户能从深度仪主动展开以当前深度为中心的沉浸式剖面，浏览光照、压力和生命现象三条信息线，再无缝回到原海洋位置。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 240,
+      "status": "planned",
+      "dependsOn": ["F-020"],
+      "scope": [
+        "当前深度定位、所在生态带高亮、全剖面拖动、光照／压力／生命现象三线和原处返回。"
+      ],
+      "outOfScope": [
+        "实时海况、当前虚构场景测量、常驻数据面板和独立海洋数据大厅。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.8 深度切片与宏观科普"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["深度切片"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户位于任一主生态带",
+          "when": "用户从深度仪主动打开深度切片",
+          "then": "切片以当前深度为视觉中心并高亮所在带，显示典型光照、压力和生命现象而不声称实时测量"
+        },
+        {
+          "id": "AC-02",
+          "given": "深度切片已经打开",
+          "when": "用户拖动浏览完整剖面后关闭",
+          "then": "用户可查看全深度关系并回到打开前的海洋位置、方向和状态"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-060",
+      "kind": "product_feature",
+      "area": "memory",
+      "title": "自动形成的非收集式深境航迹",
+      "description": "用户下潜时会自动留下生态转折和少量关键相遇组成的个人航迹，用于回想与重访，而不会出现完成率、稀有度、成就或收集压力。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 250,
+      "status": "planned",
+      "dependsOn": ["F-020", "F-041"],
+      "scope": [
+        "生态转折、少量关键相遇、深度、环境、主角与情绪记忆锚点的本地记录和深度仪入口。"
+      ],
+      "outOfScope": [
+        "完成率、图鉴、稀有度、打卡、成就、任务和跨设备同步。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.9 航迹、重访与留住此刻"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["深境航迹"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户首次经过生态转折并遇到编排的关键生命",
+          "when": "系统更新本地航迹",
+          "then": "航迹保存少量深度、环境、主角和情绪锚点，并能从深度仪回看或重访"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户查看航迹",
+          "when": "界面呈现已有节点",
+          "then": "不存在完成率、稀有度、奖励、成就、每日任务或强制补齐提示"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-061",
+      "kind": "product_feature",
+      "area": "memory",
+      "title": "将普通相遇留住此刻",
+      "description": "用户能主动把一次普通观察加入个人航迹，保存当时的深度、环境、主角对象和记忆锚点，而不是完成图鉴或自动生成媒体。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 260,
+      "status": "planned",
+      "dependsOn": ["F-060"],
+      "scope": [
+        "观察场景中的主动动作、本地节点保存、重复操作反馈和航迹呈现。"
+      ],
+      "outOfScope": [
+        "自动截图、视频导出、社交分享、稀有度奖励和强制收集。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.9 航迹、重访与留住此刻", "6. User Story 28"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["留住此刻"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户正在观察一次未自动进入航迹的普通相遇",
+          "when": "用户主动选择留住此刻",
+          "then": "本机航迹新增包含深度、环境、主角对象和记忆锚点的节点，并给出克制确认"
+        },
+        {
+          "id": "AC-02",
+          "given": "留住此刻已经保存",
+          "when": "用户查看该节点",
+          "then": "界面不把它呈现为图鉴完成、稀有收集、图片或视频文件"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-062",
+      "kind": "product_feature",
+      "area": "memory",
+      "title": "退出后续潜与有变化的重访",
+      "description": "再次打开应用的用户无需账号即可回到上次抵达最深的生态观察域，并能重访具有相同记忆锚点但鱼群路线与细节有所变化的场景。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 270,
+      "status": "planned",
+      "dependsOn": ["F-020", "F-060"],
+      "scope": [
+        "本地最深抵达区域、退出恢复、深度仪自由重访、环境和主角锚点保留、非关键动态变化。"
+      ],
+      "outOfScope": [
+        "账号、云同步、每次从海面重开、强制重放首潜和固定录像式场景。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.9 航迹、重访与留住此刻", "6. User Stories 29–30"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["续潜", "无登录体验"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已抵达多个生态带并完全退出应用",
+          "when": "用户在没有账号和网络的情况下再次打开",
+          "then": "应用续潜到上次抵达最深的生态观察域，并允许从深度仪前往其他已访问区域"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户重访一个存在航迹锚点的观察域",
+          "when": "场景恢复",
+          "then": "环境、主角和情绪锚点可辨认，但周围生命路线与非关键细节允许变化，不是固定录像"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-070",
+      "kind": "product_feature",
+      "area": "presentation",
+      "title": "观赏优先的隐形 HUD",
+      "description": "安静观看的用户默认只看到海洋和边缘深度提示；导航、观察和信息控件仅在相关操作时短暂出现并再次淡出。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 280,
+      "status": "planned",
+      "dependsOn": ["F-020", "F-041"],
+      "scope": [
+        "边缘深度提示、移动／聚焦／查询时的临时控件显现和空闲淡出。"
+      ],
+      "outOfScope": [
+        "游戏 HUD、常驻工具栏、任务、得分、战斗信息和技术标签墙。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/adr/0003-non-gamified-appreciation-first-exploration.md",
+          "sections": ["非游戏化的观赏优先探索"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["观赏优先界面", "隐形 HUD"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户没有移动、聚焦或主动查询",
+          "when": "界面进入空闲状态",
+          "then": "相关控件淡出，仅保留克制边缘深度提示，且没有任务、分数、战斗或常驻聊天元素"
+        },
+        {
+          "id": "AC-02",
+          "given": "界面已经淡出",
+          "when": "用户开始移动、点选对象或打开深度仪",
+          "then": "仅与当前动作相关的控件短暂出现，完成后再次退回海洋主体"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-071",
+      "kind": "product_feature",
+      "area": "presentation",
+      "title": "生态转折场景引导与可关闭字幕",
+      "description": "用户抵达生态转折时会稳定收到人工编排的短句、声音与可关闭字幕来建立情绪和观看重点，但不会遇到人格化导游、自动物种标签或 AI 即兴旁白。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 290,
+      "status": "planned",
+      "dependsOn": ["F-011"],
+      "scope": [
+        "四带转折触发、人工短句、声音提示、可关闭字幕和重复触发规则。"
+      ],
+      "outOfScope": [
+        "人格化角色、AI 旁白、自动物种讲解、持续语音和普通主角自动贴标签。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.10 声景、界面与权限"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["场景引导", "无人物旁白"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户首次抵达一个生态转折点",
+          "when": "场景引导触发",
+          "then": "一条人工短句、克制声音和可关闭字幕按编排出现，不接管镜头也不自动标注普通生物"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户关闭字幕或再次重访该区域",
+          "when": "触发条件再次出现",
+          "then": "系统尊重关闭状态与重复规则，不播放 AI 即兴旁白或持续讲解"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-072",
+      "kind": "product_feature",
+      "area": "presentation",
+      "title": "保留深海安静的三层声景",
+      "description": "用户听到克制环境底色、只在生态转折出现的情绪音乐和轻量交互反馈，同时在深海段真实感受到安静而非持续配乐或语音。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 300,
+      "status": "planned",
+      "dependsOn": ["F-011", "F-040"],
+      "scope": [
+        "环境声、转折音乐、交互反馈、跨带混音和深海静默区间。"
+      ],
+      "outOfScope": [
+        "全程背景音乐、游戏音效循环、自动 TTS 和人格化语音导游。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.10 声景、界面与权限"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["三层声景"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户连续经过普通观察、生态转折和深海停留",
+          "when": "声景随体验状态变化",
+          "then": "环境声持续克制承托，音乐只在转折出现，交互声只确认操作，深海存在可感知的安静区间"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户长时间停留观察",
+          "when": "没有转折或交互事件",
+          "then": "系统不循环情绪音乐、游戏音效或语音讲解来填满安静"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-073",
+      "kind": "product_feature",
+      "area": "presentation",
+      "title": "核心旅程零预授权与按需权限",
+      "description": "用户无需在首开或首潜前授予任何权限；只有主动使用语音等受保护能力时才会看到用途明确的系统授权请求。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 310,
+      "status": "planned",
+      "dependsOn": ["F-010", "F-053"],
+      "scope": [
+        "首次启动、首潜、观察、文字问答和语音输入的权限时机及拒绝后的回退。"
+      ],
+      "outOfScope": [
+        "影像导出权限和首版范围外能力的授权流程。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.10 声景、界面与权限", "8. Testing Decisions：离线与权限"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["按需授权"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "应用为全新安装且没有任何系统权限",
+          "when": "用户完成入海、四带下潜、观察卡和文字问答",
+          "then": "核心路径可完成且没有出现权限请求或权限墙"
+        },
+        {
+          "id": "AC-02",
+          "given": "某项用户主动能力确实需要系统权限",
+          "when": "用户明确触发该能力",
+          "then": "系统此时才解释用途并请求对应权限；拒绝后核心旅程仍可继续"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-080",
+      "kind": "technical_enabler",
+      "area": "resilience",
+      "title": "无网可完成的核心资源包",
+      "description": "用户在没有实时网络时仍能完成首潜、进入已下载的四带观察域、查看观察卡和科学资料、进行基础自由问答、记录航迹并续潜。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 320,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-011", "F-021", "F-042", "F-052", "F-062", "F-072"],
+      "scope": [
+        "首潜必需场景、模型、纹理、动画、声音、观察内容、端侧问答资源和本地状态。"
+      ],
+      "outOfScope": [
+        "运行时依赖第三方物种、模型、知识或内容服务，以及未下载的后续内容。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["3.1 第一版目标", "7.3 HarmonyOS 与技术验证边界", "8. Testing Decisions：离线与权限"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["离线核心体验"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "应用已安装完整 v1 核心资源且设备断开实时网络",
+          "when": "新用户完成入海、四带首潜、观察、科学展开、自由问答、深度切片、留住此刻、退出和续潜",
+          "then": "所有核心步骤可用且不存在空白页、在线服务错误或要求联网才能继续的阻断"
+        },
+        {
+          "id": "AC-02",
+          "given": "第三方物种、模型和内容服务均不可访问",
+          "when": "用户使用随包或已下载核心内容",
+          "then": "场景、事实和基础问答使用审核固化的本地版本，不在运行时临时抓取外部服务"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-081",
+      "kind": "product_feature",
+      "area": "resilience",
+      "title": "保持同一美术方向的自动品质适配",
+      "description": "非视觉基准设备会自动降低远景生命、粒子和非核心特效密度，同时保持四带美术方向、主角、观察路径和交互结构，用户无需理解画质档位。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 330,
+      "status": "planned",
+      "dependsOn": ["F-004", "F-031", "F-032", "F-033", "F-034"],
+      "scope": [
+        "设备能力判定、远景／粒子／非核心特效降级、稳定切换和核心对象保护。"
+      ],
+      "outOfScope": [
+        "普通用户画质选择器、低端设备改成卡通画风和所有设备相同生态密度承诺。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["3.1 第一版目标", "7.2 体验状态与高层模块：质量自适应"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["质量基准与自适应"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "设备能力低于目标旗舰视觉基准",
+          "when": "用户进入并持续浏览四个主生态带",
+          "then": "系统自动降低远景生命、粒子或非核心特效，主角、观察卡、问答、导航和美术方向保持一致"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户正常使用应用",
+          "when": "品质策略选择或调整档位",
+          "then": "产品界面不出现要求普通用户选择的通用画质设置，调整不造成阻断旅程的闪烁、崩溃或资源缺失"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-082",
+      "kind": "technical_enabler",
+      "area": "resilience",
+      "title": "非阻塞的后续内容与高保真资源更新边界",
+      "description": "开发者能把后续生态内容和更高保真资源作为独立、版本化且可校验的内容包更新，而不会让首次入海和随包核心路线依赖下载成功。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 340,
+      "status": "planned",
+      "dependsOn": ["F-005", "F-006", "F-080"],
+      "scope": [
+        "核心包与可选内容包边界、版本、完整性校验、失败回退和来源许可关联。"
+      ],
+      "outOfScope": [
+        "完整内容商城、大规模在线运营和首潜前强制下载。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["3.1 第一版目标", "7.2 体验状态与高层模块：本地体验"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "随包核心资源完整但可选高保真或后续内容包缺失",
+          "when": "用户首次打开并完成核心路线",
+          "then": "首次入海和完整 v1 核心体验不被下载提示或网络失败阻断"
+        },
+        {
+          "id": "AC-02",
+          "given": "一个可选内容包版本不兼容、损坏或许可记录不完整",
+          "when": "系统尝试安装或激活它",
+          "then": "内容包被拒绝并安全回退到当前有效版本，不破坏本地航迹和核心资源"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-091",
+      "kind": "release_gate",
+      "area": "content",
+      "title": "v1 科学内容与资产发布资格门禁",
+      "description": "发布负责人能够对 v1 的物种事实、模型、纹理、图片、声音和动画进行完整审计，确保每项都科学可追溯且拥有竞赛分发及后续发布所需权利。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 350,
+      "status": "planned",
+      "dependsOn": ["F-006", "F-031", "F-032", "F-033", "F-034", "F-080"],
+      "scope": [
+        "v1 全量重点物种、事实、模型、纹理、图片、声音、动画和本地派生资产审计。"
+      ],
+      "outOfScope": [
+        "仅供内部参考且未进入提交／发布构建的素材。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["8. Testing Decisions：内容与资产来源", "10.1 内容可信度", "10.2 数据与美术的关系"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "候选 v1 发布构建及其完整内容资产清单",
+          "when": "发布资格门禁检查所有物种事实和随包资产",
+          "then": "每项均能追溯身份、依据、来源、许可、获取时间、派生关系和审核状态，且构建中没有授权不明、仅限非商业或不可再分发内容"
+        },
+        {
+          "id": "AC-02",
+          "given": "任一重点物种事实或发布资产记录不完整",
+          "when": "发布门禁运行",
+          "then": "门禁失败并定位对象；不得以视觉效果好、来源免费或已有本地文件为理由放行"
+        }
+      ],
+      "verification": {
+        "state": "not-run",
+        "checkedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "F-090",
+      "kind": "release_gate",
+      "area": "release",
+      "title": "第一版个人探索闭环端到端验收",
+      "description": "一个没有额外说明的新用户能独自完成入海、四带下潜、自由观察、点选、观察卡、离线问答、深度切片、留住此刻、退出和续潜，全程保持非游戏化与观赏优先。",
+      "release": "v1",
+      "priority": "P0",
+      "order": 360,
+      "status": "planned",
+      "dependsOn": ["F-013", "F-021", "F-061", "F-062", "F-070", "F-071", "F-072", "F-073", "F-080", "F-081", "F-082", "F-091"],
+      "scope": [
+        "目标真机上的完整新用户旅程、离线与零预授权、四带视觉、状态恢复和所有产品红线。"
+      ],
+      "outOfScope": [
+        "三处生态奇观完整开放、账号、跨端、媒体导出、完整知识库和海洋档案。"
+      ],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["3.2 成功标准", "7.1 第一版范围与内容拆分", "8. Testing Decisions"]
+        },
+        {
+          "path": "CONTEXT.md",
+          "sections": ["第一版体验验收", "个人探索闭环"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "全新安装、无账号、无实时网络、未预授任何权限且没有讲解员",
+          "when": "新用户独自使用目标真机",
+          "then": "用户完成入海、四带下潜、自由观察、点选、观察卡、自由问答、深度切片、留住此刻、退出和续潜"
+        },
+        {
+          "id": "AC-02",
+          "given": "用户完成上述完整旅程",
+          "when": "评审者检查画面、声音、交互和文案",
+          "then": "旅程不存在登录墙、实时联网前提、开屏授权、游戏化提示、跳吓、强制镜头、持续旁白或技术功能墙"
+        },
+        {
+          "id": "AC-03",
+          "given": "所有自动检查和目标真机旅程已经通过",
+          "when": "用户进行四带整体视觉与体验评审",
+          "then": "只有四带均达到电影级写实幻想方向且个人探索闭环自然成立时，v1 才能标为 verified"
+        }
       ],
       "verification": {
         "state": "not-run",
@@ -232,51 +1805,235 @@
     },
     {
       "id": "F-100",
-      "title": "鲸落绿洲、热液花园与海沟之门",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "鲸落绿洲生态奇观",
+      "description": "完成首潜后的用户能直接重访鲸落绿洲，通过独特生态、声音和叙事感受生命延续，而不是进入支线任务地图。",
       "release": "post-v1",
       "priority": "P1",
+      "order": 500,
       "status": "deferred",
-      "dependsOn": ["F-011"],
-      "acceptance": [
-        "每个奇观都是可直接回访的深度节点，并留下独特的情绪记忆。"
+      "dependsOn": ["F-090"],
+      "scope": ["可直接重访的完整鲸落观察域和独特记忆锚点。"],
+      "outOfScope": ["把鲸落作为第五主生态带或首版必经路线。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.3 后续生态奇观：鲸落绿洲"]
+        }
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已经完成第一版首潜",
+          "when": "用户从深度仪进入鲸落绿洲",
+          "then": "用户获得以生命延续为核心的独特可观察体验，并可直接重访而不接受任务"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
     },
     {
       "id": "F-101",
-      "title": "策展式海洋知识库与海洋档案",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "热泉花园生态奇观",
+      "description": "完成首潜后的用户能直接重访热泉花园，通过极端环境中的生命形成独特视觉与科学记忆。",
       "release": "post-v1",
       "priority": "P1",
+      "order": 510,
       "status": "deferred",
-      "dependsOn": ["F-007"],
-      "acceptance": [
-        "回答可受策展且可追溯的来源约束，用户可自主探索宏观主题。"
+      "dependsOn": ["F-090"],
+      "scope": ["可直接重访的完整热泉观察域和独特记忆锚点。"],
+      "outOfScope": ["把热泉作为任务副本或首版必经内容。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.3 后续生态奇观：热泉花园"]
+        }
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已经完成第一版首潜",
+          "when": "用户从深度仪进入热泉花园",
+          "then": "用户获得以极端环境生命为核心的独特可观察体验，并可直接重访而不接受任务"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
     },
     {
       "id": "F-102",
-      "title": "手机到平板的共享观赏",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "海沟之门生态奇观",
+      "description": "完成首潜后的用户能进入 6000m 及更深处的海沟之门，通过未知边界与尺度获得敬畏体验，同时明确它不是第五主生态带。",
       "release": "post-v1",
       "priority": "P1",
+      "order": 520,
       "status": "deferred",
-      "dependsOn": ["F-011"],
-      "acceptance": [
-        "手机可控制深度与提问，平板呈现共享海洋画面，且不削弱个人旅程。"
+      "dependsOn": ["F-090"],
+      "scope": ["6000m+ 海沟带科学基底、可直接重访的完整观察域和独特记忆锚点。"],
+      "outOfScope": ["将海沟笼统归入 4000–6000m 深渊静域或称为第五主生态带。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["5.3 后续生态奇观：海沟之门"]
+        }
       ],
-      "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
-      }
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户已经完成第一版首潜",
+          "when": "用户从深度仪进入 6000m+ 海沟之门",
+          "then": "用户获得以未知边界与尺度为核心的独特体验，导航语义将其标为特别奇观而非第五主带"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
+    },
+    {
+      "id": "F-110",
+      "kind": "technical_enabler",
+      "area": "post_v1",
+      "title": "策展式可追溯海洋知识库",
+      "description": "内容团队能用经筛选、版本化、可追溯的物种与海洋事实进一步约束情境问答的准确性和可解释性，而不让知识库成为第一版直接回答的前置条件。",
+      "release": "post-v1",
+      "priority": "P1",
+      "order": 530,
+      "status": "deferred",
+      "dependsOn": ["F-090"],
+      "scope": ["策展内容入库、版本、来源、审核、检索和问答约束。"],
+      "outOfScope": ["未经审核的实时全网搜索和阻断 v1 离线问答。"],
+      "sourceRefs": [
+        {
+          "path": "CONTEXT.md",
+          "sections": ["海洋知识库"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "问答需要引用已策展海洋事实",
+          "when": "系统检索知识库并生成解释",
+          "then": "答案能够回查内容版本和来源，知识库不可用时不破坏已经验收的 v1 基础问答"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
+    },
+    {
+      "id": "F-111",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "海洋档案与宏观主题空间",
+      "description": "主动求知的用户能进入物种之外的权威海洋数据、现象和人类与海洋主题空间，同时不把它变成主旅程的常驻数据大厅。",
+      "release": "post-v1",
+      "priority": "P1",
+      "order": 540,
+      "status": "deferred",
+      "dependsOn": ["F-110"],
+      "scope": ["物种外宏观主题、权威来源和用户主动进入的档案浏览。"],
+      "outOfScope": ["主下潜旅程常驻仪表盘和虚构场景实时数据。"],
+      "sourceRefs": [
+        {
+          "path": "CONTEXT.md",
+          "sections": ["海洋档案"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户主动进入海洋档案",
+          "when": "用户浏览物种外宏观主题",
+          "then": "内容显示权威来源且与主下潜界面分离，关闭后回到原体验位置"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
+    },
+    {
+      "id": "F-120",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "用户主动影像导出",
+      "description": "用户能主动把一次海洋相遇导出为图片或视频，并只在执行导出时请求必要权限，不改变留住此刻的非收集式含义。",
+      "release": "post-v1",
+      "priority": "P1",
+      "order": 550,
+      "status": "deferred",
+      "dependsOn": ["F-061", "F-090"],
+      "scope": ["用户主动截图或视频导出、按需权限和本地分享边界。"],
+      "outOfScope": ["v1 自动生成媒体、强制分享和社交网络。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["9. Out of Scope：首版自动生成和导出图片／视频"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户主动选择导出一次相遇",
+          "when": "应用需要访问受保护的媒体能力",
+          "then": "系统此时才请求必要权限并生成用户选择的媒体，不把普通留住此刻自动转为文件"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
+    },
+    {
+      "id": "F-130",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "手机控制、平板呈现的共享观赏",
+      "description": "在个人端闭环已经成立后，用户能用手机控制深度与提问，并让平板呈现共享海洋窗口，而不让跨端成为个人探索前置条件。",
+      "release": "post-v1",
+      "priority": "P1",
+      "order": 560,
+      "status": "deferred",
+      "dependsOn": ["F-090"],
+      "scope": ["手机控制面、平板共享画面、会话连接和断连回退。"],
+      "outOfScope": ["v1 个人探索依赖第二台设备、账号同步和社交网络。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["7.3 HarmonyOS 与技术验证边界：跨端共览"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "个人手机端体验已经可独立完成且附近平板可连接",
+          "when": "用户开启共享观赏并在手机改变深度或提问",
+          "then": "平板呈现同步海洋窗口；断连时手机仍保持完整个人旅程"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
+    },
+    {
+      "id": "F-140",
+      "kind": "product_feature",
+      "area": "post_v1",
+      "title": "舒缓与晕动适配设置",
+      "description": "对运动敏感的用户能主动降低镜头移动、转场和视觉刺激，同时保留四带观赏与核心交互结构。",
+      "release": "post-v1",
+      "priority": "P2",
+      "order": 570,
+      "status": "deferred",
+      "dependsOn": ["F-090"],
+      "scope": ["镜头运动、转场速度和视觉刺激的舒缓选项及当前场景生效。"],
+      "outOfScope": ["以舒缓模式改变产品为关卡、静态图集或不同美术方向。"],
+      "sourceRefs": [
+        {
+          "path": "docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md",
+          "sections": ["9. Out of Scope：舒缓模式"]
+        }
+      ],
+      "acceptanceScenarios": [
+        {
+          "id": "AC-01",
+          "given": "用户主动开启舒缓设置",
+          "when": "用户下潜、转场和观察",
+          "then": "镜头与视觉刺激按设置降低，四带内容、导航、观察和问答仍可完成"
+        }
+      ],
+      "verification": {"state": "not-run", "checkedAt": null, "evidence": []}
     }
   ]
 }
