@@ -23,3 +23,6 @@ Thumbs.db
 
 # Codex lifecycle-hook runtime snapshots (local recovery state, never commit)
 .codex/runtime/
+
+# Agent-created repository-local Git worktrees
+.codex/worktrees/

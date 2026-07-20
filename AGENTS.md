@@ -41,6 +41,7 @@
 
 - 在已验证或可恢复的工作节点创建本地 commit；提交前检查本次 diff 并运行可用验证，未运行或失败的验证如实写入 `progress.md`。
 - 只暂存当前任务文件；提交信息使用 `type(scope): 简短说明`。
+- Agent 手工创建 worktree 时，必须放在仓库根目录的 `.codex/worktrees/<名称>/` 下；不得创建为仓库同级目录或其他仓库外路径。创建前使用 `git rev-parse --show-toplevel` 解析仓库根目录，不得依赖当前子目录或写死绝对路径。
 - 未经用户直接授权，绝不 push、创建 PR、amend、改写历史或 reset。
 
 ## 产品红线
