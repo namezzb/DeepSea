@@ -283,12 +283,18 @@ function normalizeFishGeometry(sourceGeometry) {
 
 function makeDeformingFishMaterial(sourceMaterial, mode) {
   const material = sourceMaterial.clone();
-  material.roughness = mode === 'hero' ? 0.5 : 0.58;
-  material.metalness = 0.02;
-  material.emissive = new THREE.Color(mode === 'hero' ? 0x071820 : 0x06131b);
-  material.emissiveIntensity = mode === 'hero' ? 0.24 : 0.16;
-  material.envMapIntensity = mode === 'hero' ? 0.72 : 0.52;
-  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0xc7d5d0 : 0xb7cecf));
+  material.roughness = mode === 'hero' ? 0.62 : 0.64;
+  material.metalness = mode === 'hero' ? 0.01 : 0;
+  material.emissive = new THREE.Color(mode === 'hero' ? 0x080503 : 0x081217);
+  material.emissiveIntensity = mode === 'hero' ? 0.05 : 0.07;
+  material.envMapIntensity = mode === 'hero' ? 0.46 : 0.36;
+  material.transparent = true;
+  material.opacity = mode === 'hero' ? 0.8 : 0.46;
+  material.depthWrite = false;
+  // Preserve the authored albedo instead of suppressing it with a grey-green multiplier.
+  // A restrained warm factor matches the plate's shallow-water grade while PBR maps
+  // continue to provide the fish's scales, fins and wet highlights.
+  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x958d86 : 0xc9d2cc));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
     shader.vertexShader = shader.vertexShader
@@ -368,9 +374,14 @@ function loadDirectionPlate() {
 async function loadSceneAssets() {
   setCheck('glb', 'running', '正在加载形变鱼与 PBR 前景珊瑚');
   const loader = new GLTFLoader();
-  const [fishGltf, coralGltf] = await Promise.all([
+  const textureLoader = new THREE.TextureLoader();
+  const [fishGltf, heroFishGltf, coralGltf, heroBaseColor, heroNormal, heroRoughness] = await Promise.all([
     loader.loadAsync('./assets/models/barramundi-fish.glb'),
+    loader.loadAsync('./assets/models/oceanviz-grouper.glb'),
     loader.loadAsync('./assets/models/smithsonian-corallium.glb'),
+    textureLoader.loadAsync('./assets/models/oceanviz-grouper-base-color.png'),
+    textureLoader.loadAsync('./assets/models/oceanviz-grouper-normal.png'),
+    textureLoader.loadAsync('./assets/models/oceanviz-grouper-roughness.png'),
     loadDirectionPlate()
   ]);
 
@@ -383,21 +394,38 @@ async function loadSceneAssets() {
   if (coralPbrMeshes < 1) {
     throw new Error('Smithsonian Corallium GLB 的 baseColor、normal 或 AO PBR 纹理未完成解码');
   }
+  const sourceHeroFish = firstMesh(heroFishGltf.scene);
+  if (!sourceHeroFish) throw new Error('OceanViz Grouper GLB 中没有可渲染网格');
+  [heroBaseColor, heroNormal, heroRoughness].forEach((texture) => {
+    texture.flipY = false;
+  });
+  heroBaseColor.colorSpace = THREE.SRGBColorSpace;
+  const heroSourceMaterial = new THREE.MeshStandardMaterial({
+    map: heroBaseColor,
+    normalMap: heroNormal,
+    roughnessMap: heroRoughness,
+    color: 0xffffff,
+    roughness: 0.56,
+    metalness: 0,
+    transparent: true,
+    alphaTest: 0.025
+  });
   const fishGeometry = normalizeFishGeometry(sourceFish.geometry);
+  const heroFishGeometry = normalizeFishGeometry(sourceHeroFish.geometry);
 
   schoolMaterial = makeDeformingFishMaterial(sourceFish.material, 'school');
-  const count = 27;
+  const count = 21;
   school = new THREE.InstancedMesh(fishGeometry, schoolMaterial, count);
   school.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   school.frustumCulled = false;
   scene.add(school);
 
   const random = makeSeededRandom(43003);
-  const palette = [0xd6f0ef, 0xe79779, 0x8ecdd9, 0xf0b09a, 0xb6dadd].map((value) => new THREE.Color(value));
+  const palette = [0xd8a790, 0xc88370, 0xb8c9c4, 0xe1b6a0, 0x8ab2b5].map((value) => new THREE.Color(value));
   const groupDefinitions = [
-    { direction: -1, phase: 0.12, speed: 0.032, y: 1.18, z: -0.75, spanX: 1.6, spanY: 0.52 },
-    { direction: 1, phase: 0.48, speed: 0.026, y: 0.05, z: -0.28, spanX: 1.35, spanY: 0.64 },
-    { direction: -1, phase: 0.76, speed: 0.021, y: -1.15, z: 0.05, spanX: 1.75, spanY: 0.5 }
+    { direction: -1, phase: 0.35, speed: 0.026, y: 1.16, z: -1.65, spanX: 1.7, spanY: 0.5 },
+    { direction: 1, phase: 0.3, speed: 0.022, y: 0.02, z: -1.18, spanX: 1.5, spanY: 0.58 },
+    { direction: -1, phase: 0.55, speed: 0.019, y: -1.02, z: -0.72, spanX: 1.85, spanY: 0.46 }
   ];
   state.fish = Array.from({ length: count }, (_, index) => {
     const groupIndex = index % groupDefinitions.length;
@@ -407,13 +435,15 @@ async function loadSceneAssets() {
       direction: group.direction,
       groupPhase: group.phase,
       groupSpeed: group.speed,
+      phaseOffset: (random() - 0.5) * 0.14,
+      speedScale: 0.88 + random() * 0.24,
       groupY: group.y,
       groupZ: group.z,
       offsetX: (random() - 0.5) * group.spanX,
       offsetY: (random() - 0.5) * group.spanY,
       offsetZ: (random() - 0.5) * 0.42,
       lane: random(),
-      scale: 0.055 + random() * 0.065,
+      scale: 0.045 + random() * 0.055,
       sway: random() * Math.PI * 2
     };
   });
@@ -422,10 +452,10 @@ async function loadSceneAssets() {
   });
   school.instanceColor.needsUpdate = true;
 
-  heroMaterial = makeDeformingFishMaterial(sourceFish.material, 'hero');
-  heroFish = new THREE.Mesh(fishGeometry, heroMaterial);
-  heroFish.scale.setScalar(0.42);
-  heroFish.position.set(-1.35, 0.58, 0.88);
+  heroMaterial = makeDeformingFishMaterial(heroSourceMaterial, 'hero');
+  heroFish = new THREE.Mesh(heroFishGeometry, heroMaterial);
+  heroFish.scale.setScalar(0.6);
+  heroFish.position.set(-1.36, 0.62, -0.12);
   heroFish.renderOrder = 2;
   scene.add(heroFish);
 
@@ -441,8 +471,14 @@ async function loadSceneAssets() {
     opacity: 0.46
   });
 
-  setCheck('glb', 'passed', `2 个离线 GLB 已解码 · 1 条形变主角鱼 · ${count} 条实例鱼 · 1 组摄影测量 PBR 珊瑚`);
-  addEvent('g1-assets-ready', { animatedHeroFish: 1, instancedFish: count, pbrCorals: 1, coralPbrMeshes });
+  setCheck('glb', 'passed', `3 个离线 GLB 已解码 · 1 条 OceanViz PBR 主角鱼 · ${count} 条实例鱼 · 1 组摄影测量 PBR 珊瑚`);
+  addEvent('g1-assets-ready', {
+    animatedHeroFish: 1,
+    heroFishAsset: 'oceanviz-grouper',
+    instancedFish: count,
+    pbrCorals: 1,
+    coralPbrMeshes
+  });
 }
 
 async function loadKtx2() {
@@ -541,16 +577,17 @@ function updateFish(time) {
   if (!school || !state.fish) return;
   const dummy = updateFish.dummy ??= new THREE.Object3D();
   state.fish.forEach((fish, index) => {
-    const progress = (fish.groupPhase + time * fish.groupSpeed) % 1;
+    const progress = (fish.groupPhase + fish.phaseOffset + time * fish.groupSpeed * fish.speedScale + 1) % 1;
     const groupX = fish.direction < 0 ? 2.45 - progress * 4.9 : -2.45 + progress * 4.9;
+    const curvePhase = progress * Math.PI * 2 + fish.groupIndex * 1.7;
     const x = groupX + fish.offsetX + Math.sin(time * 0.34 + fish.sway) * 0.045;
-    const y = fish.groupY + fish.offsetY + Math.sin(time * 0.58 + fish.sway) * 0.075;
-    const z = fish.groupZ + fish.offsetZ + Math.sin(time * 0.29 + fish.sway) * 0.08;
+    const y = fish.groupY + fish.offsetY + Math.sin(curvePhase) * 0.11 + Math.sin(time * 0.58 + fish.sway) * 0.05;
+    const z = fish.groupZ + fish.offsetZ + Math.cos(curvePhase * 0.7) * 0.1 + Math.sin(time * 0.29 + fish.sway) * 0.06;
     dummy.position.set(x, y, z);
     dummy.rotation.set(
       Math.sin(time * 0.41 + fish.sway) * 0.018,
       fish.direction > 0 ? Math.PI : 0,
-      Math.sin(time * 0.52 + fish.sway) * 0.026
+      Math.sin(curvePhase) * 0.032 + Math.sin(time * 0.52 + fish.sway) * 0.018
     );
     const pulse = pointerPulse * (0.7 + fish.lane * 0.3);
     dummy.scale.setScalar(fish.scale * (1 + pulse * 0.12));
@@ -564,12 +601,12 @@ function updateFish(time) {
 function updateHero(time) {
   if (!heroFish) return;
   const progress = (time * 0.018 + 0.2) % 1;
-  heroFish.position.x = -0.72 - progress * 0.38;
-  heroFish.position.y = 0.58 + Math.sin(time * 0.48) * 0.13;
-  heroFish.position.z = 0.88 + Math.cos(time * 0.27) * 0.08;
+  heroFish.position.x = -1.34 - progress * 0.1;
+  heroFish.position.y = 0.62 + Math.sin(time * 0.48) * 0.11;
+  heroFish.position.z = -0.12 + Math.cos(time * 0.27) * 0.06;
   heroFish.rotation.z = Math.sin(time * 0.46) * 0.045;
   heroFish.rotation.y = Math.sin(time * 0.29) * 0.035;
-  heroFish.scale.setScalar(0.36 + pointerPulse * 0.04);
+  heroFish.scale.setScalar(0.6 + pointerPulse * 0.04);
   if (heroMaterial?.userData.shader) heroMaterial.userData.shader.uniforms.uDeepSeaTime.value = time;
 
   const projected = heroFish.position.clone().project(camera);

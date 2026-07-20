@@ -95,3 +95,11 @@ G0 已在 Mate 60 Pro 证明 ArkWeb/WebGL2、离线 GLB/KTX2、桥接和生命�
 这两条都不改变 Three.js/ArkWeb 的技术决策。它们把 G1 的失败归因继续留在可替换的资产、动画和构图层，并由目标真机截图和持续性能门禁验证。
 
 最终在 Mate 60 Pro 上完成全屏沉浸式复跑：摄影测量珊瑚的 baseColor/normal/AO、PBR 鱼、KTX2、WebGL2 与 ArkTS 桥接全部通过，UiTest 2/2，运动探针 `37 -> 285`，证据在 `artifacts/test-runs/20260720-144515-feature-F-003`。这足以证明当前路线具备继续对照设计稿完成有界首版镜头的能力；它仍不证明自由镜头全三维珊瑚花园或 10–15 分钟持续性能，G1 的 95% 美学结论也必须由用户签字。
+
+## 2026-07-20 G1 近景鱼资产补充
+
+继续调材质不能改变 Barramundi 本身的银灰物种外观。OceanViz 仓库在固定 commit `80bcff2be7d9b617139631cc228fa5901bdc0883` 直接提供 Grouper 的 660 面 GLB、摄影式 baseColor、normal、roughness 贴图和可编辑 `Grouper.blend`；这比 58–82 万面的摄影测量鱼更适合移动端近景，也满足可获得源文件的要求。远景鱼仍使用 CC0 Barramundi 实例化，避免把高分辨率主角纹理复制到整个鱼群。
+
+OceanViz 使用 EUPL-1.2，不是 CC0。官方 EUPL FAQ 明确允许商业使用和分发，但再分发时必须保留许可，并提供受覆盖作品的免费源文件入口。因此 G1 随包保留 `OceanViz-EUPL-1.2.txt`、固定源 commit、上游 Blender 源入口和文件哈希；不得把该资产误记为宽松许可。
+
+最终 Grouper 版本在 Mate 60 Pro 上通过 `./run.sh test feature F-003`：UiTest 2/2、3 个离线 GLB、Grouper 三张 PBR 纹理、KTX2、桥接、点选与前后台恢复均通过，运动探针 `26 -> 273`；证据为 `artifacts/test-runs/20260720-213219-feature-F-003`。截图已将主角鱼压暗、朝场景内并裁切在左边缘。这个结果提高了近景物种质感，但 95% 美学仍属于用户人工 A/B 结论。

@@ -72,6 +72,18 @@ struct Index {
     if (url.endsWith('/g1/assets/models/barramundi-fish.glb')) {
       return this.createLocalResponse($rawfile('g1/assets/models/barramundi-fish.glb'), 'model/gltf-binary');
     }
+    if (url.endsWith('/g1/assets/models/oceanviz-grouper.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/oceanviz-grouper.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/oceanviz-grouper-base-color.png')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/oceanviz-grouper-base-color.png'), 'image/png');
+    }
+    if (url.endsWith('/g1/assets/models/oceanviz-grouper-normal.png')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/oceanviz-grouper-normal.png'), 'image/png');
+    }
+    if (url.endsWith('/g1/assets/models/oceanviz-grouper-roughness.png')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/oceanviz-grouper-roughness.png'), 'image/png');
+    }
     if (url.endsWith('/g1/assets/models/smithsonian-corallium.glb')) {
       return this.createLocalResponse($rawfile('g1/assets/models/smithsonian-corallium.glb'), 'model/gltf-binary');
     }
