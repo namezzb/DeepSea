@@ -1,0 +1,18 @@
+{
+  "updatedAt": "2026-07-17",
+  "assets": [
+    { "file": "models/barramundi-fish.glb", "kind": "fish-school", "author": "Microsoft", "license": "CC0-1.0", "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/coral-reef-set.glb", "kind": "coral", "author": "MiniPoly", "license": "Public Domain", "source": "https://poly.pizza/m/74GL45Fvdh", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/coral-reef-set4.glb", "kind": "coral", "author": "MiniPoly", "license": "CC-BY", "source": "https://poly.pizza/m/1mE2eYsGFD", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/coral-reef-set5.glb", "kind": "coral", "author": "MiniPoly", "license": "CC-BY", "source": "https://poly.pizza/m/AKpeJtOxNO", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/orange-coral.glb", "kind": "coral", "author": "Device Lab", "license": "CC-BY", "source": "https://poly.pizza/m/3HEc6LvqCJd", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/coral-google.glb", "kind": "coral", "author": "Poly by Google", "license": "CC-BY", "source": "https://poly.pizza/m/4KUXdtDdgHR", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/anemone-google.glb", "kind": "coral", "author": "Poly by Google", "license": "CC-BY", "source": "https://poly.pizza/m/1FMGb52XdD-", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/rocks-coast.glb", "kind": "rock", "author": "Poly Haven", "license": "CC0-1.0", "source": "https://polyhaven.com/a/coast_rocks_01", "downloadedAt": "2026-07-17", "review": "approved" },
+    { "file": "models/rocks-boulder.glb", "kind": "rock", "author": "Poly Haven", "license": "CC0-1.0", "source": "https://polyhaven.com/a/boulder_01", "downloadedAt": "2026-07-17", "review": "approved" }
+  ],
+  "procedural": [
+    { "kind": "hero-fish", "note": "镰鱼 Zanclus cornutus 程序化自研，对齐设计稿" },
+    { "kind": "sea-fan", "note": "橙色海扇程序化自研；写实模型未找到许可干净且可直连下载的来源" }
+  ]
+}

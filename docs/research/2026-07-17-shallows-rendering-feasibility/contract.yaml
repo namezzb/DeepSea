@@ -1,0 +1,32 @@
+topic: "光之浅海实时渲染可行性审计"
+question: "当前鱼群、珊瑚、光照和水体不真实，是否说明 Three.js/ArkWeb 技术无法达到设计方向？"
+goal: "区分引擎能力上限、当前实现缺口、资产与美术缺口，以及 HarmonyOS 真机未验证风险，并给出可证伪的引擎决策门禁。"
+scope:
+  technologies:
+    - "Three.js / React Three Fiber / WebGL2"
+    - "HarmonyOS ArkWeb"
+    - "HarmonyOS ArkGraphics 3D"
+    - "2.5D 预渲染与实时对象混合方案"
+  versions:
+    - "three 0.185.1"
+    - "@react-three/fiber 9.6.1"
+    - "HarmonyOS target API 24 / compatible API 23"
+    - "installed ETS SDK 6.1.1.125"
+  platform: "HarmonyOS 手机竖屏，目标答辩旗舰真机尚未完成图形门禁"
+  repository: "/Users/zzb/DeepSea-threejs-coral-demo"
+  constraints:
+    - "离线核心体验"
+    - "有界观察域而非全海域自由飞行"
+    - "高品质主角生物与受控群游"
+    - "资产来源和许可可追溯"
+    - "不把桌面浏览器帧率外推为 HarmonyOS 真机性能"
+time_range: "current as of 2026-07-17"
+mode: "deep"
+output:
+  include:
+    - recommendation
+    - root-cause
+    - comparison
+    - pitfalls
+    - sources
+    - verification
