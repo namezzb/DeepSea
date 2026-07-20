@@ -32,6 +32,8 @@
 - 症状：持续动画页面的 ArkXTest 调用 `waitForIdle` 会耗尽超时，随后下一用例报 UiTest Driver 并发调用。原因：Three.js animation loop 使页面永远不进入 UI-idle。规则：动画页面改用有界 `delayMs` 加稳定语义锚点；设备测试 runner 为真实 UI 操作配置足够的单例超时，并仍解析完整报告。证据：2026-07-20 F-002 两次受控失败后，2/2 UiTest 与运动探针通过。
 - 症状：私有 HTTPS 页面中的视觉底板在桌面可见，但 Mate 60 Pro 不发出对应图片拦截请求，G1 的 GLB 检查一直停在 `running`。原因：ArkWeb 的 `onlineImageAccess(false)` 会在 `onInterceptRequest` 前阻止 HTTP/HTTPS 图片，包括本应由 `$rawfile` 返回的私有同源图片。规则：私有 HTTPS 离线图片必须使用 `onlineImageAccess(true)`，同时用 CSP 限制为 `'self'`，并让 ArkTS 对私有源未知路径强制返回 404，不能依赖真实网络兜底。证据：2026-07-20 F-003 运行 `20260720-132900`、`20260720-133228` 失败，`20260720-134419` 通过。
 - 症状：GLB 几何加载成功但鱼和珊瑚成为白模，KTX2 也曾永久停在 `running`。原因：GLTFLoader 会通过 `blob:` 连接解码 GLB 内嵌 WebP，Basis Worker 需要实例化 WASM；过严 CSP 分别阻断 `connect-src blob:` 和 WASM 执行。规则：这条 ArkWeb/Three.js 离线管线的 CSP 至少允许 `img-src blob:`、`connect-src blob:`、`worker-src blob:` 与 WASM 执行，并把必需 PBR 贴图存在性及 `Couldn't load texture` 日志写入门禁。证据：2026-07-20 F-003 真机白模截图 `20260720-133856`，修复后 `20260720-134419` 的纹理截图与运行契约通过。
+- 症状：沉浸式应用的 UiTest 已结束且页面进程仍存在，随后证据采集却截到桌面；普通 `aa start` 没有把残留生命周期中的应用可靠切回前台。原因：测试 Ability 结束后的前台状态不能由应用 PID 或一次无状态启动命令推断。规则：设备 UI 测试通过后，运行证据采集必须先 `aa force-stop` 目标包，再全新 `aa start`，并用目标语义锚点、进程、双快照与截图共同证明前台状态。证据：2026-07-20 `20260720-140444-feature-F-003` 失败，修正后 `20260720-144515-feature-F-003` 通过。
+- 症状：去掉常显热点后，ArkXTest 连续两次在 `hotspot.click()` 处得到空对象。原因：主角鱼沿左向路径跑出竖屏相机视锥，跟随鱼投影的 Web 按钮也移出可访问树；仅调整透明度不能修复几何可见性。规则：跟随动态对象的自动化交互目标必须保持在验收视锥内，并在真机 UI dump 中同时验证 `clickable=true`、非空屏幕 bounds 和稳定文本，再运行完整点选用例。证据：2026-07-20 `20260720-142326`、`20260720-142709` 失败，`20260720-144515` 2/2 通过。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

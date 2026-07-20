@@ -186,8 +186,10 @@ run_device_ui() {
   fi
 
   STAGE="运行证据采集"
+  "$HDC" -t "$HDC_TARGET" shell "aa force-stop $BUNDLE_NAME" \
+    > "$RUN_DIR/restart-for-evidence.log" 2>&1 || true
   "$HDC" -t "$HDC_TARGET" shell "aa start -a EntryAbility -b $BUNDLE_NAME -m entry" \
-    > "$RUN_DIR/restart-for-evidence.log" 2>&1
+    >> "$RUN_DIR/restart-for-evidence.log" 2>&1
   sleep 2
   collect_device_evidence
   if [[ ! -s "$RUN_DIR/ui-before.json" || ! -s "$RUN_DIR/ui-after.json" || ! -s "$RUN_DIR/screenshot.jpeg" ]] || \

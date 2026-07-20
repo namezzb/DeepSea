@@ -33,3 +33,11 @@
 - [OpenHarmony ArkGraphics 3D resources](https://gitee.com/openharmony/docs/blob/4f4570e7b3581c71e5f1a40367b1c2bde9a3616b/zh-cn/application-dev/graphics3d/arkgraphics3D-resource.md?skip_mobile=true)（同上）
 
 全部来源检查日期：2026-07-17。
+
+## 2026-07-20 补充来源
+
+- [OceanViz 3 资产与程序动画流程](https://github.com/Official-EwE/OceanViz/blob/main/docs/assets.md)
+- [OceanViz 3 鱼群与性能技术](https://github.com/Official-EwE/OceanViz/blob/main/docs/techniques.md)
+- [Smithsonian 3D Coral Collection](https://3d.si.edu/corals)
+- [Smithsonian 3D API](https://3d-api.si.edu/api-docs/)
+- 本机 ETS SDK `6.1.1.125`：`@ohos.window.d.ts` 的 `setImmersiveModeEnabledState`、`setWindowSystemBarEnable` 与 `getMainWindowSync`

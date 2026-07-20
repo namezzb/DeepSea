@@ -6,19 +6,19 @@
 ## 当前焦点
 
 - 当前功能：`F-003` — 竖屏浅海电影级黄金切片（G1）。
-- 状态：F-003/G1 已实现并通过 Mate 60 Pro 自动门禁；当前是 `implemented/partial`。2.5D 设计方向底板与实时形变鱼、实例鱼群、PBR 边缘珊瑚、粒子/光柱、深度轨和观察点选已在真机成立，但 95% 美学仍等用户对照截图签字，不能标为 verified。
-- 最近验证：2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 报告 Hypium/ArkXTest 2/2 通过；运行契约、PBR 纹理与禁止日志门禁通过，运动探针 `77 -> 264`；1260×2720 真机截图 225653 bytes。
+- 状态：F-003/G1 已完成第二轮 Mate 60 Pro 视觉收敛并通过自动门禁；当前是 `implemented/partial`。全屏沉浸式 2.5D 设计底板与定向尾部形变鱼、三组实例鱼群、Smithsonian CC0 摄影测量 PBR 珊瑚、粒子/光柱和观察点选已在真机成立，但 95% 美学仍等用户对照截图签字，不能标为 verified。
+- 最近验证：2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 报告 Hypium/ArkXTest 2/2 通过；2 个 GLB、Corallium baseColor/normal/AO、KTX2、桥接、运行契约与禁止日志门禁通过，运动探针 `37 -> 285`；1260×2720 沉浸式真机截图 230514 bytes，证据目录 `artifacts/test-runs/20260720-144515-feature-F-003`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。G0 实体目标为 HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）；`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：用户对照设计 01 浅海主画面评审 `artifacts/test-runs/20260720-134419-feature-F-003/screenshot.jpeg`；通过则把 F-003 标为 verified 后进入 F-004/G2，未通过则只按具体差异继续收敛 G1，不提前扩展完整生态量。
+- 下一步：用户对照设计 01 浅海主画面评审 `artifacts/test-runs/20260720-144515-feature-F-003/screenshot.jpeg`；通过则把 F-003 标为 verified 后进入 F-004/G2，未通过则只按最多三个具体差异继续收敛 G1，不提前扩展完整生态量。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
 
 - 当前 G0 使用 Mate 60 Pro；若最终答辩机更换，F-002 必须在新机复跑，当前 `phone_all_arm` 模拟器仍只用于工程链路验证。
 - 首版三维性能预算必须在 `F-004` 用代表性黄金切片验证，不能由 G0 的短时诊断 fps、模拟器或桌面帧率外推。
-- G1 为导演式 2.5D 底板 + 实时对象，不证明自由镜头全三维珊瑚花园可达到同等密度；自产方向底板仍须在 F-006 发布资产门禁复核，用户视觉签字前 F-003 保持 partial。
+- G1 为导演式 2.5D 底板 + 实时对象，不证明自由镜头全三维珊瑚花园可达到同等密度；Smithsonian CC0 珊瑚已记录来源和哈希，自产方向底板仍须在 F-006 发布资产门禁复核，用户视觉签字前 F-003 保持 partial。
 
 ## 已验证基线
 
@@ -43,3 +43,4 @@
 - 2026-07-20 — 基于 HarmonyOS API 24 工程上下文、华为官方分层／模块化指南和 DDD 资料，接受 feature-first 模块化单体 + DDD-lite + Ports and Adapters：技术栈与架构红线写入根 `AGENTS.md`，完整依赖、目录、渲染端口和 HAP/HAR/HSP 拆分阈值写入 ADR 0006；调研证据 9 条通过校验、0 warning，`./run.sh check` 通过；当前 F-002 优先级与未执行状态不变。
 - 2026-07-20 — F-002/G0 在 Mate 60 Pro 完成：修复 `$rawfile` 页面子资源的 `resource://` CORS，改为私有 HTTPS 同源 + ArkTS 全量离线拦截；WebGL2、GLB、KTX2/Basis、三次异步往返、点选、反向调用和前后台恢复均通过。`./run.sh test feature F-002` 2/2 通过、运动探针 `185 -> 372`；正式焦点切换到 F-003。
 - 2026-07-20 — F-003/G1 完成首个真机可评审实现：采用仓内自产视觉方向底板 + Three.js 实时形变鱼/鱼群/PBR 边缘珊瑚/水下光学，修复 ArkWeb 图片权限、私有同源 404、CSP blob 纹理和 WASM 边界；最终真机门禁 2/2、运动探针 `77 -> 264`、纹理截图通过。状态保持 implemented/partial，等待用户 95% 美学评审。
+- 2026-07-20 — F-003/G1 第二轮真机收敛：启用沉浸式全屏，移除重复轨道、常显热点和低模珊瑚，按 OceanViz 方法修正鱼尾/脊柱形变、方向与群游分组，以 Smithsonian CC0 100k/2K 摄影测量珊瑚替代风格化低模；真机门禁 2/2、运动探针 `37 -> 285`、截图与 baseColor/normal/AO 载荷通过，仍待用户 95% 美学签字。

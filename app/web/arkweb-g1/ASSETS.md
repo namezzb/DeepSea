@@ -2,10 +2,9 @@
 
 | 随包路径 | 用途 | 来源与固定版本 | 许可 | 获取时间 | 审核状态 |
 | --- | --- | --- | --- | --- | --- |
-| `assets/visuals/shallows-direction-plate.png` | 2.5D 导演式浅海构图底板；由原图裁切 `x=1100,y=10,w=218,h=493`，排除探索稿内嵌标题；经私有 HTTPS 同源拦截加载 | 仓内 `docs/design/bioluminescent-editorial-ui-review/01-journey-and-four-zones.png`，DeepSea 项目自产视觉探索稿 | 项目自产；仅用于 G1 内部视觉评审 | 2026-07-20 | 已审核-G1 内部可用，发布前由 F-006 复核 |
+| `assets/visuals/shallows-direction-plate.png` | 2.5D 导演式浅海构图底板；由原图裁切 `x=1100,y=10,w=218,h=493`，排除探索稿内嵌标题；离线 Lanczos 重采样为 `1260×2849`，经私有 HTTPS 同源拦截加载 | 仓内 `docs/design/bioluminescent-editorial-ui-review/01-journey-and-four-zones.png`，DeepSea 项目自产视觉探索稿 | 项目自产；仅用于 G1 内部视觉评审 | 2026-07-20 | 已审核-G1 内部可用，发布前由 F-006 复核 |
 | `assets/models/barramundi-fish.glb` | 实时主角鱼与实例鱼群 | Khronos glTF Sample Assets `BarramundiFish`；Microsoft (2017) | CC0 1.0 | 2026-07-17 | 已审核-可用 |
-| `assets/models/orange-coral.glb` | 实时 PBR 暖色前景珊瑚 | Device Lab via poly.pizza `3HEc6LvqCJd` | CC-BY | 2026-07-17 | 已审核-可用；署名必须保留 |
-| `assets/models/coral-google.glb` | 实时 PBR 冷色前景珊瑚 | Poly by Google via poly.pizza `4KUXdtDdgHR` | CC-BY | 2026-07-17 | 已审核-可用；署名必须保留 |
+| `assets/models/smithsonian-corallium.glb` | 摄影测量 PBR hero coral；100k/2K 标准 GLB | Smithsonian 3D `Corallium sp.`，USNM 56807，模型 `7fd1cb15-599b-44e5-8a14-579dfb749434`；SHA-256 `aa97bd6d3821299203a7ee0ea2a944cdf5b1dba30a473729d06fa01d5da62407` | CC0 1.0 / Smithsonian Open Access | 2026-07-20 | 已审核-可用；真机 G1/G2 分别验证视觉与性能 |
 | `assets/ktx2/gate-texture.ktx2` | 保留 F-002 的 KTX2/Basis 真机回归门禁 | three.js `r185`, `examples/textures/ktx2/2d_etc1s.ktx2` | MIT | 2026-07-20 | 已审核-可用 |
 | `assets/ktx2/basis_transcoder.*` | KTX2 运行时转码 | three.js npm `0.185.0` | MIT | 2026-07-20 | 已审核-可用 |
 | Three.js 运行时代码 | WebGL2、GLB、KTX2、PBR 与实时动画 | three.js npm `0.185.0`, tag `r185` | MIT | 2026-07-20 | 已审核-可用 |

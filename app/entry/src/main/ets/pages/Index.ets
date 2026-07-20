@@ -72,11 +72,8 @@ struct Index {
     if (url.endsWith('/g1/assets/models/barramundi-fish.glb')) {
       return this.createLocalResponse($rawfile('g1/assets/models/barramundi-fish.glb'), 'model/gltf-binary');
     }
-    if (url.endsWith('/g1/assets/models/orange-coral.glb')) {
-      return this.createLocalResponse($rawfile('g1/assets/models/orange-coral.glb'), 'model/gltf-binary');
-    }
-    if (url.endsWith('/g1/assets/models/coral-google.glb')) {
-      return this.createLocalResponse($rawfile('g1/assets/models/coral-google.glb'), 'model/gltf-binary');
+    if (url.endsWith('/g1/assets/models/smithsonian-corallium.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/smithsonian-corallium.glb'), 'model/gltf-binary');
     }
     if (url.endsWith('/g1/assets/visuals/shallows-direction-plate.png')) {
       return this.createLocalResponse($rawfile('g1/assets/visuals/shallows-direction-plate.png'), 'image/png');
