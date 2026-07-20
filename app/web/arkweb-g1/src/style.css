@@ -1,0 +1,326 @@
+:root {
+  font-family: "HarmonyOS Sans SC", "HarmonyHeiTi", system-ui, sans-serif;
+  color: #effcff;
+  background: #010817;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+html,
+body,
+#shallows-root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+html,
+body,
+#shallows-root { height: 100dvh; }
+
+body {
+  min-height: 100vh;
+  background: #010817;
+}
+
+#shallows-root {
+  position: relative;
+  isolation: isolate;
+  background: #020b1b;
+}
+
+.reef-plate,
+#ocean-canvas,
+.water-optics,
+.film-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.reef-plate {
+  z-index: 0;
+  background-position: 100% center;
+  background-size: cover;
+  filter: saturate(0.94) contrast(1.05) brightness(0.84);
+  transform: scale(1.055);
+  animation: plate-breathe 14s ease-in-out infinite alternate;
+}
+
+.reef-plate::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    linear-gradient(180deg, rgba(2, 18, 39, 0.02) 0%, rgba(1, 13, 30, 0.08) 42%, rgba(0, 5, 16, 0.44) 100%),
+    radial-gradient(ellipse at 32% 12%, rgba(115, 221, 244, 0.13), transparent 38%),
+    radial-gradient(ellipse at 96% 62%, transparent 40%, rgba(0, 5, 16, 0.22) 82%);
+}
+
+#ocean-canvas {
+  z-index: 1;
+  display: block;
+  touch-action: none;
+}
+
+.water-optics {
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.68;
+  background:
+    linear-gradient(104deg, transparent 15%, rgba(163, 240, 250, 0.07) 30%, transparent 43%),
+    linear-gradient(97deg, transparent 43%, rgba(89, 190, 231, 0.065) 57%, transparent 68%),
+    radial-gradient(ellipse at 50% -6%, rgba(161, 238, 255, 0.2), transparent 34%);
+  mix-blend-mode: screen;
+  animation: optics-drift 10s ease-in-out infinite alternate;
+}
+
+.film-grain {
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.15;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+.zone-title {
+  position: absolute;
+  z-index: 5;
+  top: max(84px, calc(env(safe-area-inset-top) + 36px));
+  left: 26px;
+  text-shadow: 0 2px 24px rgba(0, 7, 22, 0.8);
+}
+
+.zone-title p,
+.zone-title h1 { margin: 0; }
+
+.zone-kicker {
+  margin-bottom: 10px !important;
+  color: rgba(206, 244, 250, 0.54);
+  font-size: 8px;
+  letter-spacing: 0.18em;
+}
+
+.zone-title h1 {
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 0.13em;
+}
+
+.depth-copy {
+  margin-top: 5px !important;
+  color: rgba(232, 251, 253, 0.72);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.depth-rail {
+  position: absolute;
+  z-index: 5;
+  top: 9.5%;
+  right: 16px;
+  width: 13px;
+  height: 76%;
+  pointer-events: none;
+}
+
+.rail-line {
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  width: 1px;
+  height: 41%;
+  background: repeating-linear-gradient(to bottom, rgba(233, 248, 250, 0.56) 0 2px, transparent 2px 9px);
+}
+
+.rail-line-bottom { top: 55%; height: 42%; }
+
+.rail-cap,
+.rail-marker {
+  position: absolute;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(240, 250, 251, 0.74);
+  transform: rotate(45deg);
+}
+
+.rail-cap { top: 0; }
+.rail-cap-bottom { top: auto; bottom: 0; }
+
+.rail-marker {
+  top: 48%;
+  border-color: #fff3e9;
+  background: #fff5eb;
+  box-shadow: 0 0 9px rgba(255, 147, 98, 0.9);
+}
+
+.rail-glow {
+  position: absolute;
+  top: 44%;
+  left: 5px;
+  width: 3px;
+  height: 15%;
+  border-radius: 99px;
+  background: linear-gradient(#6cecff, #ffc09b);
+  box-shadow: 0 0 9px rgba(94, 225, 245, 0.6);
+}
+
+.gesture-copy {
+  position: absolute;
+  z-index: 4;
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px));
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: rgba(226, 247, 249, 0.5);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+  text-shadow: 0 2px 16px #00091a;
+  transition: opacity 0.5s ease;
+}
+
+.gesture-copy span {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: #d7fcff;
+  box-shadow: 0 0 7px #75dfe9;
+}
+
+#fish-hotspot {
+  position: absolute;
+  z-index: 6;
+  top: 43%;
+  left: 42%;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  outline: 0;
+  color: transparent;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+#fish-hotspot.available { opacity: 0.72; }
+#fish-hotspot:active { transform: translate(-50%, -50%) scale(0.94); }
+
+.hotspot-ring {
+  position: absolute;
+  inset: 13px;
+  border: 1px solid rgba(230, 253, 252, 0.66);
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(118, 224, 229, 0.2);
+  animation: hotspot-pulse 2.8s ease-out infinite;
+}
+
+.hotspot-ring::before,
+.hotspot-ring::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  content: '';
+  background: rgba(236, 255, 253, 0.74);
+  transform: translate(-50%, -50%);
+}
+
+.hotspot-ring::before { width: 8px; height: 1px; }
+.hotspot-ring::after { width: 1px; height: 8px; }
+
+.observation-card {
+  position: absolute;
+  z-index: 8;
+  right: 18px;
+  bottom: max(34px, calc(env(safe-area-inset-bottom) + 22px));
+  left: 18px;
+  padding: 19px 44px 19px 19px;
+  border: 1px solid rgba(208, 242, 242, 0.16);
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(2, 18, 35, 0.91), rgba(4, 28, 45, 0.75));
+  box-shadow: 0 22px 60px rgba(0, 4, 15, 0.42);
+  backdrop-filter: blur(20px) saturate(120%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(18px);
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.observation-card.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.observation-card p,
+.observation-card h2 { margin: 0; }
+.observation-card .card-kicker { color: #ef9f78; font-size: 9px; letter-spacing: 0.18em; }
+.observation-card h2 { margin-top: 7px; font-family: "Songti SC", serif; font-size: 21px; font-weight: 400; letter-spacing: 0.08em; }
+.observation-card h2 + p { margin-top: 9px; color: rgba(222, 245, 247, 0.7); font-size: 12px; line-height: 1.65; }
+.observation-card > span { display: block; margin-top: 12px; color: rgba(175, 219, 224, 0.46); font-size: 9px; letter-spacing: 0.08em; }
+
+#card-close {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  color: rgba(230, 251, 251, 0.64);
+  background: transparent;
+  font: 20px serif;
+}
+
+.compatibility-contract {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes plate-breathe {
+  from { transform: scale(1.055) translate3d(-0.5%, -0.2%, 0); }
+  to { transform: scale(1.095) translate3d(0.8%, 0.5%, 0); }
+}
+
+@keyframes optics-drift {
+  from { transform: translate3d(-2%, 0, 0) scale(1.03); opacity: 0.55; }
+  to { transform: translate3d(2%, 1%, 0) scale(1.07); opacity: 0.76; }
+}
+
+@keyframes hotspot-pulse {
+  0% { opacity: 0; transform: scale(0.72); }
+  28% { opacity: 0.76; }
+  100% { opacity: 0; transform: scale(1.28); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reef-plate,
+  .water-optics,
+  .hotspot-ring { animation: none; }
+}

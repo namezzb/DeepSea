@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'" />
+    <link rel="icon" href="data:," />
+    <title>深境 · 光之浅海</title>
+  </head>
+  <body>
+    <main id="shallows-root">
+      <div class="reef-plate" aria-hidden="true"></div>
+      <canvas id="ocean-canvas" aria-label="光之浅海实时观察场景"></canvas>
+      <div class="water-optics" aria-hidden="true"></div>
+      <div class="film-grain" aria-hidden="true"></div>
+
+      <header class="zone-title">
+        <p class="zone-kicker">THE ENLIGHTENED SHALLOWS</p>
+        <h1>光之浅海</h1>
+        <p class="depth-copy">86m</p>
+      </header>
+
+      <aside class="depth-rail" aria-label="当前深度 86 米">
+        <span class="rail-cap"></span>
+        <span class="rail-line"></span>
+        <span class="rail-glow"></span>
+        <span class="rail-marker"></span>
+        <span class="rail-line rail-line-bottom"></span>
+        <span class="rail-cap rail-cap-bottom"></span>
+      </aside>
+
+      <p class="gesture-copy"><span></span> 触碰经过的鱼</p>
+      <button id="fish-hotspot" type="button" aria-label="触碰鱼群 · 验证点选">
+        <span class="hotspot-ring"></span>
+        <span class="visually-hidden">触碰鱼群 · 验证点选</span>
+      </button>
+
+      <section id="observation-card" class="observation-card" aria-live="polite" aria-hidden="true">
+        <button id="card-close" type="button" aria-label="关闭观察卡">×</button>
+        <p class="card-kicker">此刻相遇</p>
+        <h2>金目鲈鱼群</h2>
+        <p>它们借由彼此的方向与距离，把一次转弯传遍整片银光。</p>
+        <span>点按观察 · 离线内容</span>
+      </section>
+
+      <section class="compatibility-contract" aria-live="polite">
+        <strong id="gate-summary">正在验证离线三维链路</strong>
+        <span id="fps-badge">-- fps · frames 0</span>
+        <ol>
+          <li data-check="webgl2">WebGL2</li>
+          <li data-check="glb">离线 GLB</li>
+          <li data-check="ktx2">KTX2</li>
+          <li data-check="bridge">ArkTS 异步桥接</li>
+          <li data-check="nativeProbe">原生反向调用</li>
+        </ol>
+        <p id="gate-detail">G1 黄金切片正在初始化</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

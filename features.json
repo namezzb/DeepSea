@@ -188,7 +188,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 30,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-002"],
       "scope": [
         "一条具有骨骼或可信形变动画的主角鱼、一个 PBR hero coral cluster、代表性水体、光柱和竖屏构图。",
@@ -222,9 +222,15 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "partial",
+        "checkedAt": "2026-07-20",
+        "evidence": [
+          "2026-07-20 — G1 使用仓内自产浅海视觉方向图的定向裁切作为 2.5D 构图底板，实时层加载一条带顶点可信形变的 PBR 主角鱼、34 条实例鱼、两组低透明度 PBR 边缘珊瑚、水下粒子、光柱、深度轨与可点击观察卡；底板不是自由镜头实时珊瑚花园，边界已写入 `app/web/arkweb-g1/ASSETS.md`。",
+          "2026-07-20 — 所有视觉与模型载荷随包离线；私有 HTTPS 同源只允许已知 `$rawfile` 路径，未知路径返回 404，CSP 限制为 self/data/blob；Barramundi 的 baseColor 与 normal PBR 贴图被设为强制解码条件。",
+          "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2，运行契约与禁止日志通过，运动探针 77 -> 264；证据目录 `artifacts/test-runs/20260720-134419-feature-F-003`。",
+          "2026-07-20 — 1260×2720 真机截图已归档为 `artifacts/test-runs/20260720-134419-feature-F-003/screenshot.jpeg`；构图、水体、珊瑚密度、鱼纹理和 UI 已形成可与设计 01 浅海主画面对照的版本。",
+          "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。"
+        ]
       }
     },
     {

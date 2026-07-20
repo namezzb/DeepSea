@@ -30,6 +30,8 @@
 - 症状：`aa test` 的 shell 命令可能返回成功，但测试 Ability 已异常退出。原因：HDC/命令层成功不等于测试运行器成功。规则：设备测试必须同时解析 `OHOS_REPORT_RESULT` 的计数和 `TestFinished-ResultCode: 0`，再继续检查运行证据。证据：2026-07-16 隔离闭环受控失败；主仓真机 ArkXTest 1/1 报告通过。
 - 症状：ArkWeb 用 `$rawfile(index.html)` 打开 Vite 页面时，HTML 可见但 `resource://rawfile` 下的 module script 与 CSS 被 `origin null` CORS 拒绝，且拦截回调收不到请求。原因：Chromium 在请求分发前拒绝不受支持的 scheme。规则：离线多资源 Web 应使用应用私有 HTTPS 同源地址，并由 `onInterceptRequest` 对入口及全部子资源返回 `$rawfile`、正确 MIME 和 CORS 响应；不得用真实网络兜底。证据：2026-07-20 Mate 60 Pro 的 F-002 首轮失败与 `20260720-125928-feature-F-002` 通过记录。
 - 症状：持续动画页面的 ArkXTest 调用 `waitForIdle` 会耗尽超时，随后下一用例报 UiTest Driver 并发调用。原因：Three.js animation loop 使页面永远不进入 UI-idle。规则：动画页面改用有界 `delayMs` 加稳定语义锚点；设备测试 runner 为真实 UI 操作配置足够的单例超时，并仍解析完整报告。证据：2026-07-20 F-002 两次受控失败后，2/2 UiTest 与运动探针通过。
+- 症状：私有 HTTPS 页面中的视觉底板在桌面可见，但 Mate 60 Pro 不发出对应图片拦截请求，G1 的 GLB 检查一直停在 `running`。原因：ArkWeb 的 `onlineImageAccess(false)` 会在 `onInterceptRequest` 前阻止 HTTP/HTTPS 图片，包括本应由 `$rawfile` 返回的私有同源图片。规则：私有 HTTPS 离线图片必须使用 `onlineImageAccess(true)`，同时用 CSP 限制为 `'self'`，并让 ArkTS 对私有源未知路径强制返回 404，不能依赖真实网络兜底。证据：2026-07-20 F-003 运行 `20260720-132900`、`20260720-133228` 失败，`20260720-134419` 通过。
+- 症状：GLB 几何加载成功但鱼和珊瑚成为白模，KTX2 也曾永久停在 `running`。原因：GLTFLoader 会通过 `blob:` 连接解码 GLB 内嵌 WebP，Basis Worker 需要实例化 WASM；过严 CSP 分别阻断 `connect-src blob:` 和 WASM 执行。规则：这条 ArkWeb/Three.js 离线管线的 CSP 至少允许 `img-src blob:`、`connect-src blob:`、`worker-src blob:` 与 WASM 执行，并把必需 PBR 贴图存在性及 `Couldn't load texture` 日志写入门禁。证据：2026-07-20 F-003 真机白模截图 `20260720-133856`，修复后 `20260720-134419` 的纹理截图与运行契约通过。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

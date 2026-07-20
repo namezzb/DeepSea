@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "feature": "F-003",
+  "assets": [
+    { "file": "visuals/shallows-direction-plate.png", "kind": "2.5d-direction-plate", "author": "DeepSea project", "license": "project-authored-internal-g1", "source": "docs/design/bioluminescent-editorial-ui-review/01-journey-and-four-zones.png", "review": "approved-g1-only" },
+    { "file": "models/barramundi-fish.glb", "kind": "animated-fish-and-school", "author": "Microsoft", "license": "CC0-1.0", "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish", "review": "approved" },
+    { "file": "models/orange-coral.glb", "kind": "pbr-foreground-coral", "author": "Device Lab", "license": "CC-BY", "source": "https://poly.pizza/m/3HEc6LvqCJd", "review": "approved-attribution-required" },
+    { "file": "models/coral-google.glb", "kind": "pbr-foreground-coral", "author": "Poly by Google", "license": "CC-BY", "source": "https://poly.pizza/m/4KUXdtDdgHR", "review": "approved-attribution-required" },
+    { "file": "ktx2/gate-texture.ktx2", "kind": "ktx2-regression", "author": "three.js contributors", "license": "MIT", "source": "three.js r185 examples/textures/ktx2/2d_etc1s.ktx2", "review": "approved" }
+  ]
+}

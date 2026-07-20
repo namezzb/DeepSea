@@ -63,6 +63,48 @@
           "minBytes": 50000
         }
       }
+    },
+    "F-003": {
+      "title": "竖屏浅海电影级黄金切片（G1）",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-g0-native-status",
+        "deepsea-g0-native-probe"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "86m",
+          "触碰经过的鱼",
+          "G0 载荷全部通过",
+          "G1 黄金切片已就绪",
+          "原生反向调用已通过"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "THREE.GLTFLoader: Couldn't load texture",
+          "Refused to connect to 'blob:",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

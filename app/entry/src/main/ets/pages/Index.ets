@@ -2,8 +2,8 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const DOMAIN: number = 0x0000;
-const TAG: string = 'DeepSeaG0';
-const G0_ENTRY_URL: string = 'https://deepsea.local/g0/index.html';
+const TAG: string = 'DeepSeaG1';
+const G1_ENTRY_URL: string = 'https://deepsea.local/g1/index.html';
 
 class DeepSeaNativeBridge {
   private sequence: number = 0;
@@ -40,7 +40,7 @@ class DeepSeaNativeBridge {
 @Entry
 @Component
 struct Index {
-  private controller: webview.WebviewController = new webview.WebviewController('deepsea-g0');
+  private controller: webview.WebviewController = new webview.WebviewController('deepsea-g1');
   private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
   @State private nativeStatus: string = '正在绑定 ArkWeb';
   @State private pageReady: boolean = false;
@@ -60,26 +60,44 @@ struct Index {
   }
 
   private interceptLocalResource(url: string): WebResourceResponse | null {
-    if (url === G0_ENTRY_URL) {
-      return this.createLocalResponse($rawfile('g0/index.html'), 'text/html');
+    if (url === G1_ENTRY_URL) {
+      return this.createLocalResponse($rawfile('g1/index.html'), 'text/html');
     }
-    if (url.endsWith('/g0/app.js')) {
-      return this.createLocalResponse($rawfile('g0/app.js'), 'application/javascript');
+    if (url.endsWith('/g1/app.js')) {
+      return this.createLocalResponse($rawfile('g1/app.js'), 'application/javascript');
     }
-    if (url.endsWith('/g0/app.css')) {
-      return this.createLocalResponse($rawfile('g0/app.css'), 'text/css');
+    if (url.endsWith('/g1/app.css')) {
+      return this.createLocalResponse($rawfile('g1/app.css'), 'text/css');
     }
-    if (url.endsWith('/g0/assets/barramundi-fish.glb')) {
-      return this.createLocalResponse($rawfile('g0/assets/barramundi-fish.glb'), 'model/gltf-binary');
+    if (url.endsWith('/g1/assets/models/barramundi-fish.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/barramundi-fish.glb'), 'model/gltf-binary');
     }
-    if (url.endsWith('/g0/assets/gate-texture.ktx2')) {
-      return this.createLocalResponse($rawfile('g0/assets/gate-texture.ktx2'), 'image/ktx2');
+    if (url.endsWith('/g1/assets/models/orange-coral.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/orange-coral.glb'), 'model/gltf-binary');
     }
-    if (url.endsWith('/g0/assets/basis_transcoder.js')) {
-      return this.createLocalResponse($rawfile('g0/assets/basis_transcoder.js'), 'application/javascript');
+    if (url.endsWith('/g1/assets/models/coral-google.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/coral-google.glb'), 'model/gltf-binary');
     }
-    if (url.endsWith('/g0/assets/basis_transcoder.wasm')) {
-      return this.createLocalResponse($rawfile('g0/assets/basis_transcoder.wasm'), 'application/wasm');
+    if (url.endsWith('/g1/assets/visuals/shallows-direction-plate.png')) {
+      return this.createLocalResponse($rawfile('g1/assets/visuals/shallows-direction-plate.png'), 'image/png');
+    }
+    if (url.endsWith('/g1/assets/ktx2/gate-texture.ktx2')) {
+      return this.createLocalResponse($rawfile('g1/assets/ktx2/gate-texture.ktx2'), 'image/ktx2');
+    }
+    if (url.endsWith('/g1/assets/ktx2/basis_transcoder.js')) {
+      return this.createLocalResponse($rawfile('g1/assets/ktx2/basis_transcoder.js'), 'application/javascript');
+    }
+    if (url.endsWith('/g1/assets/ktx2/basis_transcoder.wasm')) {
+      return this.createLocalResponse($rawfile('g1/assets/ktx2/basis_transcoder.wasm'), 'application/wasm');
+    }
+    if (url.endsWith('/g1/assets/manifest.json')) {
+      return this.createLocalResponse($rawfile('g1/assets/manifest.json'), 'application/json');
+    }
+    if (url.startsWith('https://deepsea.local/')) {
+      const response: WebResourceResponse = this.createLocalResponse($rawfile('g1/blocked.txt'), 'text/plain');
+      response.setResponseCode(404);
+      response.setReasonMessage('Not Found');
+      return response;
     }
     return null;
   }
@@ -111,7 +129,7 @@ struct Index {
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Web({
-        src: G0_ENTRY_URL,
+        src: G1_ENTRY_URL,
         controller: this.controller
       })
         .id('deepsea-g0-web')
@@ -119,7 +137,7 @@ struct Index {
         .height('100%')
         .javaScriptAccess(true)
         .fileAccess(false)
-        .onlineImageAccess(false)
+        .onlineImageAccess(true)
         .zoomAccess(false)
         .javaScriptProxy({
           object: this.bridge,
@@ -210,6 +228,7 @@ struct Index {
       .margin({ top: 8, left: 16 })
       .borderRadius(18)
       .backgroundColor('#99031624')
+      .opacity(0.001)
     }
     .id('deepsea-app-root')
     .height('100%')
