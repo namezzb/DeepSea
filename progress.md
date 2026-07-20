@@ -39,3 +39,4 @@
 - 2026-07-17 — 根据用户真实感评审审计 R3F、资产与 HarmonyOS 图形能力：确认当前原型只通过交互/装载验证，视觉真实感未通过；Three.js 官方能力并未成为已证实瓶颈，ArkWeb 目标真机承载能力仍未验证。研究结论、证据矩阵、三层门禁与切换条件写入 `docs/research/2026-07-17-shallows-rendering-feasibility/`。
 - 2026-07-17 — 将恢复 harness 同步到已调整的 `SessionStart(startup|compact)` Hook：校验器、行为测试、Agent 导航与调研文档不再把人工 `./run.sh resume` 当作自动 Hook 来源；`scripts/test-codex-hooks.sh`、`./run.sh check` 与 `./run.sh status` 均通过。
 - 2026-07-20 — 根据 PRD、CONTEXT、ADR 与 feature-registry 最佳实践，将 `features.json` 升级为 schema v2：拆为 44 项垂直产品结果、技术基础、Spike 与发布门禁；新增独立 JSON Schema、旧 ID 映射、明确范围外内容、来源引用和结构化验收情境，并同步加强 harness 校验。
+- 2026-07-20 — 基于 HarmonyOS API 24 工程上下文、华为官方分层／模块化指南和 DDD 资料，接受 feature-first 模块化单体 + DDD-lite + Ports and Adapters：技术栈与架构红线写入根 `AGENTS.md`，完整依赖、目录、渲染端口和 HAP/HAR/HSP 拆分阈值写入 ADR 0006；调研证据 9 条通过校验、0 warning，`./run.sh check` 通过；当前 F-002 优先级与未执行状态不变。

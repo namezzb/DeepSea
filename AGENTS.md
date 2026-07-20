@@ -20,6 +20,7 @@
 - `docs/design/bioluminescent-editorial-ui-review/深境-PRD-v1.0.md`：产品范围、用户故事、验收 seam 与明确的范围外内容；同目录 `README.md` 与界面图仅用于视觉评审，不替代 PRD。
 - `CONTEXT.md`：产品术语的唯一口径。不得悄悄重新定义其中的词。
 - `docs/adr/`：已接受、且难以或不应轻易反转的关键决策。
+- `docs/adr/0006-feature-first-ddd-lite-mobile-architecture.md`：鸿蒙移动端的 DDD-lite 分层、依赖方向、模块拆分阈值与渲染适配边界。
 - `features.json`：机器可读的功能状态、依赖与验收条件。字段名、状态和验证枚举使用英文；功能标题、验收条件与状态释义使用中文。
 - `features.schema.json`：`features.json` 的机器契约，定义必填字段、枚举、结构和版本；不承载产品内容。
 - `progress.md`：当前任务、已验证基线、阻塞原因与下一步。
@@ -28,6 +29,14 @@
 - `prototypes/`：可随时删除的实验性原型区，用于验证单个交互、视觉或技术假设；结论确认后必须回写正式文档，原型不替代产品或实现规范。
 
 若这些文件与用户的直接指令冲突，以用户指令为准；其他情况不得未经说明就改变产品决策。
+
+## 技术栈与代码架构
+
+- 当前技术栈：HarmonyOS Stage 模型（target API 24／compatible API 23）+ ArkTS／ArkUI 原生产品外壳；首版 3D 有条件采用 ArkWeb + Three.js／WebGL2 与离线 GLB／glTF、KTX2／Meshopt 资产，ArkGraphics 3D 为真机门禁失败后的可替换回退。
+- 代码架构采用 feature-first 模块化单体 + DDD-lite + Ports and Adapters；业务模块内部依赖方向固定为 `presentation -> application -> domain`，`infrastructure` 只实现向内层声明的端口，由 `app/composition` 组装。
+- `domain` 必须保持纯 ArkTS，不得依赖 ArkUI、UIAbility、ArkWeb、Three.js、存储 SDK 或设备 API；渲染器、数据库、文件、AI 与系统 Kit 都是外部适配器。
+- 跨 feature 只能依赖对方公开的 application contract、稳定 ID 或明确事件，不得导入内部目录；禁止全局 Service Locator、万能事件总线、`utils` 杂物箱和按表／接口机械生成 Repository。
+- 当前先在单一 Entry HAP 内保持目录边界；只有复用、独立 Ability、按需加载或独立部署证据成立时，才拆 HAR、HSP 或 Feature HAP，不为模仿服务端微服务而分包。
 
 ## 工作约定
 

@@ -1,0 +1,31 @@
+topic: "HarmonyOS 移动端 DDD 架构最佳实践"
+question: "DeepSea 应如何在 HarmonyOS Stage/ArkTS/ArkUI 工程中采用 DDD，而不照搬服务端微服务与过度分层？"
+goal: "形成与官方分层、模块化和程序包模型兼容的 DeepSea 代码架构、目录、依赖规则和拆包阈值。"
+scope:
+  technologies:
+    - "HarmonyOS Stage / ArkTS / ArkUI"
+    - "Entry HAP / Feature HAP / HAR / HSP"
+    - "ArkWeb / Three.js / ArkGraphics 3D"
+    - "Domain-Driven Design / Ports and Adapters"
+  versions:
+    - "HarmonyOS target API 24 / compatible API 23"
+    - "installed ETS SDK 6.1.1.125"
+    - "official architecture guide updated 2026-06-30"
+  platform: "HarmonyOS 手机端，当前为单 Entry HAP"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "保留可替换渲染层"
+    - "核心探索离线可完成"
+    - "代码边界清晰、可测试、不过度设计"
+    - "不把服务端微服务结构机械搬到移动端"
+time_range: "current as of 2026-07-20"
+mode: "deep"
+output:
+  include:
+    - recommendation
+    - architecture-mapping
+    - directory-example
+    - dependency-rules
+    - pitfalls
+    - sources
+    - verification
