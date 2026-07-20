@@ -6,12 +6,12 @@
 ## 当前焦点
 
 - 当前功能：`F-003` — 竖屏浅海电影级黄金切片（G1）。
-- 状态：F-003/G1 已完成高分辨率真实摄影底板的 Mate 60 Pro A/B、设计深度导轨恢复与主角鱼构图收敛，并通过自动门禁；当前是 `implemented/partial`。全屏沉浸式 NPS Public Domain `Seafan` 2.5D 底板、OceanViz 摄影式 Grouper 主角鱼、三组暖色 Barramundi 实例鱼群、Smithsonian CC0 摄影测量 PBR 珊瑚、粒子/光柱和观察点选已在真机成立。设计色彩叠层、低分辨率 NOAA 竖幅与双摄影合成因重影、柔化或拼贴感已由真机淘汰；95% 美学仍等用户对照截图签字，不能标为 verified。
-- 最近验证：2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 报告 Hypium/ArkXTest 2/2 通过；1800×2700 NPS 摄影底板、3 个 GLB、Grouper baseColor/normal/roughness、Corallium baseColor/normal/AO、KTX2、桥接、点选、前后台恢复、运行契约与禁止日志门禁通过，运动探针 `7 -> 141`；1260×2720 沉浸式真机截图 275941 bytes，证据目录 `artifacts/test-runs/20260720-230440-feature-F-003`。
+- 状态：F-003/G1 已完成 Mate 60 Pro 多底板 A/B、设计导演构图恢复与真实 PBR 主鱼收敛，并通过自动门禁；当前是 `implemented/partial`。默认画面使用项目自产设计底板锁定深蓝留白、右侧橙色海扇密度和内嵌深度导轨，实时层使用 OceanViz Grouper、三组 Barramundi 鱼群和 Smithsonian CC0 摄影测量珊瑚；NPS Public Domain `Seafan` 保留为 `plate=seafan` 真实性基准。设计色彩叠层、低分辨率 NOAA 竖幅、双摄影合成以及新增 CSIRO/NOAA 横幅候选均因重影、柔化、拼贴或构图不符退出；95% 美学仍等用户对照截图签字，不能标为 verified。
+- 最近验证：2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 报告 Hypium/ArkXTest 2/2 通过；设计导演底板、3 个 GLB、Grouper baseColor/normal/roughness、Corallium baseColor/normal/AO、KTX2、桥接、点选、前后台恢复、运行契约与禁止日志门禁通过，运动探针 `26 -> 211`；1260×2720 沉浸式真机截图归档在 `artifacts/test-runs/20260720-232115-feature-F-003`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。G0 实体目标为 HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）；`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：用户对照设计 01 浅海主画面评审 `artifacts/test-runs/20260720-230440-feature-F-003/screenshot.jpeg`；通过则把 F-003 标为 verified 后进入 F-004/G2，未通过则只按最多三个具体差异继续收敛 G1，不提前扩展完整生态量。
+- 下一步：用户对照设计 01 浅海主画面评审 `artifacts/test-runs/20260720-232115-feature-F-003/screenshot.jpeg`；通过则把 F-003 标为 verified 后进入 F-004/G2，未通过则只按最多三个具体差异继续收敛 G1，不提前扩展完整生态量。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -48,3 +48,4 @@
 - 2026-07-20 — F-003/G1 高分辨率真实底板收敛：以 NPS Public Domain `Seafan` 的 4912×7360 原图生成 1800×2700 WebP，真机 A/B 淘汰居中裁切和 `Coral Wall` 候选，最终采用左对齐构图；同时收窄并放大三组暖色实例鱼，把 Smithsonian 摄影测量珊瑚移到右下前景。最终真机门禁 2/2、运动探针 `7 -> 142`、截图与全部离线载荷通过，仍待用户 95% 美学签字。
 - 2026-07-20 — F-003/G1 设计语言收敛：只在 NPS 实拍底板启用设计稿右侧深度导轨，避免 `plate=design` A/B 出现双轨；实拍底板轻量压暗并叠加深海蓝和局部暖珊瑚分级，保持摄影纹理。最终真机门禁 2/2、运动探针 `90 -> 276`、1260×2720 截图通过，仍待用户 95% 美学签字。
 - 2026-07-20 — F-003/G1 多源资产与构图收敛：补检 NOAA、Florida Keys NMS 与 Wikimedia Commons，并用三轮 Mate 60 Pro A/B 淘汰设计色彩叠层、低分辨率 NOAA 全屏图和 NPS/NOAA 合成图；最终保留单张 NPS 高分辨率实拍，放大并向画内移动 Grouper 主角鱼。真机门禁 2/2、运动探针 `7 -> 141`、1260×2720 截图通过，仍待用户 95% 美学签字。
+- 2026-07-20 — F-003/G1 设计优先默认镜头：新增 CSIRO、NOAA Portal、Wikimedia 与 Smithsonian 检索仍无合格单张实拍后，将项目自产设计底板设为默认以恢复深蓝/橙色主视觉，保留 NPS 实拍为 A/B；OceanViz PBR 主鱼提高不透明度与粗糙度并压为青灰。真机门禁 2/2、运动探针 `26 -> 211`、1260×2720 截图通过，仍待用户 95% 美学签字。

@@ -50,6 +50,10 @@ body {
   animation: plate-breathe 14s ease-in-out infinite alternate;
 }
 
+.reef-plate[data-variant="design-reference"] {
+  filter: saturate(1.08) contrast(1.1) brightness(0.86);
+}
+
 .reef-plate[data-variant="nps-seafan-photo"] {
   background-position: 0% center;
   filter: saturate(1) contrast(1.11) brightness(0.62);

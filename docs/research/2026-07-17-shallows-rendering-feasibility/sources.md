@@ -44,6 +44,8 @@
 - [NOAA Ocean Exploration 橙色柳珊瑚原始摄影](https://oceanexplorer.noaa.gov/multimedia/explorations-24pr-usvi-biotech-gallery-media-orange-gorgonian/)
 - [Florida Keys NMS Deep Water Sea Fan 竖幅摄影](https://sanctuaries.noaa.gov/pgallery/pgflorida/living/living_11.html)
 - [NOAA National Ocean Service 图像使用与署名政策](https://oceanservice.noaa.gov/about/faq.html)
+- [CSIRO ScienceImage 3490 Gorgonians 原图与 CC BY 3.0](https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_3490_Gorgonians.jpg)
+- [NOAA Deep-Sea Coral Portal Northeast 橙色海扇](https://deepseacoraldata.noaa.gov/regions/Northeast)
 - [Smithsonian 3D Coral Collection](https://3d.si.edu/corals)
 - [Smithsonian 3D API](https://3d-api.si.edu/api-docs/)
 - 本机 ETS SDK `6.1.1.125`：`@ohos.window.d.ts` 的 `setImmersiveModeEnabledState`、`setWindowSystemBarEnable` 与 `getMainWindowSync`

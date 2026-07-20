@@ -10,7 +10,7 @@ const DIRECTION_PLATES = Object.freeze({
   design: {
     variant: 'design-reference',
     path: './assets/visuals/shallows-direction-plate.png',
-    description: '项目自产 2.5D 构图参考底板'
+    description: '项目自产 2.5D 默认导演底板'
   },
   seafan: {
     variant: 'nps-seafan-photo',
@@ -21,7 +21,7 @@ const DIRECTION_PLATES = Object.freeze({
 const requestedPlate = pageParams.get('plate');
 const directionPlate = requestedPlate && Object.hasOwn(DIRECTION_PLATES, requestedPlate)
   ? DIRECTION_PLATES[requestedPlate]
-  : DIRECTION_PLATES.seafan;
+  : DIRECTION_PLATES.design;
 const state = {
   startedAt: Date.now(),
   checks: Object.fromEntries(CHECK_KEYS.map((key) => [key, 'pending'])),
@@ -301,18 +301,17 @@ function normalizeFishGeometry(sourceGeometry) {
 
 function makeDeformingFishMaterial(sourceMaterial, mode) {
   const material = sourceMaterial.clone();
-  material.roughness = mode === 'hero' ? 0.62 : 0.64;
+  material.roughness = mode === 'hero' ? 0.7 : 0.64;
   material.metalness = mode === 'hero' ? 0.01 : 0;
-  material.emissive = new THREE.Color(mode === 'hero' ? 0x080503 : 0x081217);
-  material.emissiveIntensity = mode === 'hero' ? 0.05 : 0.15;
-  material.envMapIntensity = mode === 'hero' ? 0.46 : 0.36;
+  material.emissive = new THREE.Color(mode === 'hero' ? 0x02090b : 0x081217);
+  material.emissiveIntensity = mode === 'hero' ? 0.035 : 0.15;
+  material.envMapIntensity = mode === 'hero' ? 0.38 : 0.36;
   material.transparent = true;
-  material.opacity = mode === 'hero' ? 0.8 : 0.82;
+  material.opacity = mode === 'hero' ? 0.94 : 0.82;
   material.depthWrite = false;
-  // Preserve the authored albedo instead of suppressing it with a grey-green multiplier.
-  // A restrained warm factor matches the plate's shallow-water grade while PBR maps
-  // continue to provide the fish's scales, fins and wet highlights.
-  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x958d86 : 0xf1b09f));
+  // Keep the photographed scales, but grade the hero into the design's subdued teal
+  // instead of letting the shallow-water key light wash its pale belly to flat grey.
+  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x647d79 : 0xf1b09f));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
     shader.vertexShader = shader.vertexShader
