@@ -177,7 +177,7 @@ run_device_ui() {
   STAGE="设备 UI 测试"
   echo "[$STAGE] ArkXTest/UiTest"
   "$HDC" -t "$HDC_TARGET" shell \
-    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner" \
+    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000" \
     2>&1 | tee "$RUN_DIR/ui-test.log"
   if ! grep -Eq 'OHOS_REPORT_RESULT: stream=Tests run: [1-9][0-9]*, Failure: 0, Error: 0, Pass: [1-9][0-9]*' "$RUN_DIR/ui-test.log" || \
      ! grep -q 'TestFinished-ResultCode: 0' "$RUN_DIR/ui-test.log"; then

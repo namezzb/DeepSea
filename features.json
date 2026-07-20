@@ -127,7 +127,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 20,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-001"],
       "scope": [
         "WebGL2、离线 GLB 与 KTX2／代表性纹理、ArkTS 异步桥接、前后台恢复和进程稳定性。",
@@ -167,9 +167,16 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-20",
+        "evidence": [
+          "2026-07-20 — HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）成功创建 WebGL 2.0 / OpenGL ES 3.0 Chromium 上下文。",
+          "2026-07-20 — 应用私有 HTTPS 同源地址的全部请求均由 ArkTS `onInterceptRequest` 返回随包 `$rawfile`；GLB 解码为 24 条实例鱼，40×40 KTX2 由 Basis JS/WASM 转码，无网络兜底。",
+          "2026-07-20 — 三次页面到 ArkTS 异步请求获得连续结构化回执 1、2、3；两次鱼群点选获得回执 4、5，ArkTS `runJavaScript` 反向探针通过。",
+          "2026-07-20 — 手工退到桌面再恢复时应用 PID 保持 9089；恢复后场景继续渲染、selection-2 回执与 manual-button 原生反向调用均成功，未出现资源丢失或 render exit。",
+          "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-002` 全量通过：Hypium/ArkXTest Tests run 2、Error 0、Pass 2；运行契约、禁止日志与截图门禁通过，运动探针 185 -> 372。证据目录 `artifacts/test-runs/20260720-125928-feature-F-002`。",
+          "2026-07-20 — 深度调研账本 `docs/research/2026-07-20-arkweb-g0/evidence.jsonl` 共 9 条证据通过校验、0 warning；决策为继续 ArkWeb/Three.js 并进入 F-003，G0 不外推设计稿美学或持续性能。"
+        ]
       }
     },
     {

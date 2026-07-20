@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>深境 · ArkWeb G0</title>
+  </head>
+  <body>
+    <main id="gate-root">
+      <canvas id="ocean-canvas" aria-label="ArkWeb 三维兼容性场景"></canvas>
+      <div class="water-haze" aria-hidden="true"></div>
+
+      <header class="title-block">
+        <p class="eyebrow">DEEPSEA · DEVICE GATE</p>
+        <h1>光之浅海</h1>
+        <p>ArkWeb / WebGL2 离线载荷</p>
+      </header>
+
+      <section class="gate-panel" aria-live="polite">
+        <div class="gate-heading">
+          <div>
+            <span class="gate-kicker">G0</span>
+            <strong id="gate-summary">正在建立三维上下文</strong>
+          </div>
+          <span id="fps-badge">-- fps</span>
+        </div>
+        <ol class="checks">
+          <li data-check="webgl2"><span></span>WebGL2</li>
+          <li data-check="glb"><span></span>离线 GLB</li>
+          <li data-check="ktx2"><span></span>KTX2</li>
+          <li data-check="bridge"><span></span>ArkTS 异步桥接</li>
+          <li data-check="nativeProbe"><span></span>原生反向调用</li>
+        </ol>
+        <p id="gate-detail">所有资源必须来自应用包内，不允许网络兜底。</p>
+      </section>
+
+      <button id="fish-hotspot" type="button">触碰鱼群 · 验证点选</button>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

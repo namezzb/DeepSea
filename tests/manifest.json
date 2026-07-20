@@ -24,6 +24,45 @@
           "minBytes": 50000
         }
       }
+    },
+    "F-002": {
+      "title": "ArkWeb 三维渲染目标真机兼容门禁（G0）",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-g0-native-status",
+        "deepsea-g0-native-probe"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "G0 载荷全部通过",
+          "WebGL2",
+          "离线 GLB",
+          "KTX2",
+          "ArkTS 异步桥接",
+          "原生反向调用已通过"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 50000
+        }
+      }
     }
   }
 }

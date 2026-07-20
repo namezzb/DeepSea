@@ -1,6 +1,6 @@
 import { UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
+import { abilityDelegatorRegistry, Component, Driver, MatchPattern, ON } from '@kit.TestKit';
 import { describe, expect, it } from '@ohos/hypium';
 
 const delegator: abilityDelegatorRegistry.AbilityDelegator = abilityDelegatorRegistry.getAbilityDelegator();
@@ -15,7 +15,8 @@ export default function abilityTest() {
         abilityName: 'EntryAbility'
       };
       await delegator.startAbility(want);
-      await driver.waitForIdle(1200, 5000);
+      // The Three.js scene animates continuously, so this page can never become UI-idle.
+      await driver.delayMs(500);
 
       const ability: UIAbility = await delegator.getCurrentTopAbility();
       expect(ability.context.abilityInfo.name).assertEqual('EntryAbility');
@@ -26,6 +27,43 @@ export default function abilityTest() {
       expect(await title.getText()).assertEqual('深境');
       expect(await subtitle.getText()).assertContain('世界正在苏醒');
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_UI_ASSERTIONS_PASSED');
+      done();
+    });
+
+    it('passes the offline ArkWeb gate and survives foreground recovery', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const want: Want = {
+        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
+        moduleName: 'entry',
+        abilityName: 'EntryAbility'
+      };
+      await delegator.startAbility(want);
+      await driver.delayMs(2200);
+
+      const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
+      const status: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-status'), 5000);
+      const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
+      expect(web !== undefined).assertTrue();
+      expect(await status.getText()).assertEqual('原生反向调用已通过');
+
+      await hotspot.click();
+      const selectionAck: Component = await driver.waitForComponent(
+        ON.text('ArkTS 回执 #', MatchPattern.CONTAINS),
+        5000
+      );
+      expect(selectionAck !== undefined).assertTrue();
+
+      await driver.pressHome();
+      await driver.delayMs(600);
+      await delegator.startAbility(want);
+      await driver.delayMs(1000);
+
+      const resumedStatus: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-status'), 5000);
+      const probe: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-probe'), 5000);
+      await probe.click();
+      await driver.delayMs(500);
+      expect(await resumedStatus.getText()).assertEqual('原生反向调用已通过');
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_G0_UI_ASSERTIONS_PASSED');
       done();
     });
   });

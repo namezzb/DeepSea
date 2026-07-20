@@ -1,0 +1,29 @@
+topic: "ArkWeb 离线 Three.js 目标真机兼容门禁"
+question: "HarmonyOS API 24/23 的 ArkWeb 能否在 Mate 60 Pro 稳定承载离线 Three.js、GLB、KTX2/WASM 与 ArkTS 双向异步交互？"
+goal: "用可重复的目标真机证据决定继续 ArkWeb/Three.js，还是触发 ArkGraphics 3D 回退。"
+scope:
+  technologies:
+    - "HarmonyOS Stage / ArkTS / ArkUI / ArkWeb"
+    - "Three.js WebGL2"
+    - "glTF/GLB"
+    - "KTX2/Basis WASM"
+  versions:
+    - "HarmonyOS target API 24 / compatible API 23"
+    - "installed ETS SDK 6.1.1.125"
+    - "three 0.185.0"
+  platform: "HUAWEI Mate 60 Pro ALN-AL80, HarmonyOS 6.1.0.115, Maleoon 910"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "所有核心资源随 HAP 提供，不允许网络兜底"
+    - "必须验证双向调用、点选回执与前后台恢复"
+    - "G0 只判断兼容性，不替代 G1 美学和 G2 持续性能门禁"
+time_range: "current as of 2026-07-20"
+mode: "deep"
+output:
+  include:
+    - recommendation
+    - implementation
+    - physical-device-evidence
+    - failure-reproduction
+    - sources
+    - open-questions

@@ -1,85 +1,219 @@
+import { webview } from '@kit.ArkWeb';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const DOMAIN: number = 0x0000;
+const TAG: string = 'DeepSeaG0';
+const G0_ENTRY_URL: string = 'https://deepsea.local/g0/index.html';
+
+class DeepSeaNativeBridge {
+  private sequence: number = 0;
+  private controller: webview.WebviewController;
+
+  constructor(controller: webview.WebviewController) {
+    this.controller = controller;
+  }
+
+  reportEvent(payload: string): string {
+    hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_WEB_EVENT %{public}s', payload);
+    return JSON.stringify({ accepted: true, source: 'ArkTS' });
+  }
+
+  async handshake(payload: string): Promise<void> {
+    this.sequence += 1;
+    const sequence: number = this.sequence;
+    const responseJson: string = JSON.stringify({
+      sequence,
+      request: payload,
+      receivedAt: Date.now(),
+      source: 'ArkTS'
+    });
+    hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_HANDSHAKE sequence=%{public}d payload=%{public}s', sequence, payload);
+    try {
+      await this.controller.runJavaScript(`window.deepSeaGate && window.deepSeaGate.nativeAck(${responseJson})`);
+      hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_HANDSHAKE_ACK sequence=%{public}d', sequence);
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_G0_HANDSHAKE_ACK_FAILED %{public}s', JSON.stringify(error));
+    }
+  }
+}
+
 @Entry
 @Component
 struct Index {
+  private controller: webview.WebviewController = new webview.WebviewController('deepsea-g0');
+  private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
+  @State private nativeStatus: string = '正在绑定 ArkWeb';
+  @State private pageReady: boolean = false;
+
+  private createLocalResponse(resource: Resource, mimeType: string): WebResourceResponse {
+    const response: WebResourceResponse = new WebResourceResponse();
+    response.setResponseData(resource);
+    response.setResponseEncoding('utf-8');
+    response.setResponseMimeType(mimeType);
+    response.setResponseCode(200);
+    response.setReasonMessage('OK');
+    response.setResponseHeader([
+      { headerKey: 'Access-Control-Allow-Origin', headerValue: '*' },
+      { headerKey: 'Cache-Control', headerValue: 'no-store' }
+    ]);
+    return response;
+  }
+
+  private interceptLocalResource(url: string): WebResourceResponse | null {
+    if (url === G0_ENTRY_URL) {
+      return this.createLocalResponse($rawfile('g0/index.html'), 'text/html');
+    }
+    if (url.endsWith('/g0/app.js')) {
+      return this.createLocalResponse($rawfile('g0/app.js'), 'application/javascript');
+    }
+    if (url.endsWith('/g0/app.css')) {
+      return this.createLocalResponse($rawfile('g0/app.css'), 'text/css');
+    }
+    if (url.endsWith('/g0/assets/barramundi-fish.glb')) {
+      return this.createLocalResponse($rawfile('g0/assets/barramundi-fish.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g0/assets/gate-texture.ktx2')) {
+      return this.createLocalResponse($rawfile('g0/assets/gate-texture.ktx2'), 'image/ktx2');
+    }
+    if (url.endsWith('/g0/assets/basis_transcoder.js')) {
+      return this.createLocalResponse($rawfile('g0/assets/basis_transcoder.js'), 'application/javascript');
+    }
+    if (url.endsWith('/g0/assets/basis_transcoder.wasm')) {
+      return this.createLocalResponse($rawfile('g0/assets/basis_transcoder.wasm'), 'application/wasm');
+    }
+    return null;
+  }
+
+  private async runNativeProbe(reason: string): Promise<void> {
+    if (!this.pageReady) {
+      this.nativeStatus = 'Web 页面尚未完成加载';
+      return;
+    }
+    try {
+      const script: string = `window.deepSeaGate ? window.deepSeaGate.nativeProbe('${reason}') : 'gate-not-ready'`;
+      const result: string = await this.controller.runJavaScript(script);
+      this.nativeStatus = result === 'gate-not-ready' ? '三维载荷仍在初始化' : '原生反向调用已通过';
+      hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_NATIVE_PROBE %{public}s', result);
+    } catch (error) {
+      this.nativeStatus = '原生反向调用失败';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_G0_NATIVE_PROBE_FAILED %{public}s', JSON.stringify(error));
+    }
+  }
+
+  aboutToDisappear(): void {
+    try {
+      this.controller.deleteJavaScriptRegister('deepSeaNative');
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, 'DEEPSEA_G0_PROXY_CLEANUP %{public}s', JSON.stringify(error));
+    }
+  }
+
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      // 这是工程基线的静态入海序章：后续由真实三维海洋场景替换。
-      Column()
+      Web({
+        src: G0_ENTRY_URL,
+        controller: this.controller
+      })
+        .id('deepsea-g0-web')
         .width('100%')
         .height('100%')
-        .backgroundColor('#071F37')
+        .javaScriptAccess(true)
+        .fileAccess(false)
+        .onlineImageAccess(false)
+        .zoomAccess(false)
+        .javaScriptProxy({
+          object: this.bridge,
+          name: 'deepSeaNative',
+          methodList: ['reportEvent'],
+          asyncMethodList: ['handshake'],
+          controller: this.controller
+        })
+        .onInterceptRequest((event) => {
+          const url: string = event.request.getRequestUrl();
+          const response: WebResourceResponse | null = this.interceptLocalResource(url);
+          if (response) {
+            hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_LOCAL_RESOURCE %{public}s', url);
+          }
+          return response;
+        })
+        .onControllerAttached(() => {
+          this.nativeStatus = 'ArkWeb 已绑定';
+          hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_G0_CONTROLLER_ATTACHED');
+        })
+        .onPageEnd((event) => {
+          this.pageReady = true;
+          this.nativeStatus = '页面已加载，等待三维载荷';
+          hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_PAGE_END %{public}s', event.url);
+          setTimeout(() => {
+            this.runNativeProbe('page-end');
+          }, 1200);
+        })
+        .onConsole((event) => {
+          hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_CONSOLE %{public}s', event.message.getMessage());
+          return false;
+        })
+        .onErrorReceive((event) => {
+          this.nativeStatus = 'Web 资源加载失败';
+          hilog.error(
+            DOMAIN,
+            TAG,
+            'DEEPSEA_G0_RESOURCE_ERROR code=%{public}d url=%{public}s info=%{public}s',
+            event.error.getErrorCode(),
+            event.request.getRequestUrl(),
+            event.error.getErrorInfo()
+          );
+        })
+        .onRenderExited((event) => {
+          this.nativeStatus = 'ArkWeb 渲染进程异常退出';
+          hilog.error(DOMAIN, TAG, 'DEEPSEA_G0_RENDER_EXIT reason=%{public}d', event.renderExitReason);
+        })
 
-      Column()
-        .width('100%')
-        .height('46%')
-        .backgroundColor('#49B8C7')
+      Row({ space: 8 }) {
+        Column({ space: 2 }) {
+          Row({ space: 7 }) {
+            Text('深境')
+              .id('app-title')
+              .fontSize(11)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#EAFDFC')
+              .letterSpacing(1.6)
+            Text('F-002 · G0')
+              .fontSize(9)
+              .fontColor('#F0A36E')
+              .letterSpacing(1.4)
+          }
+          Text('海面之下，世界正在苏醒')
+            .id('app-subtitle')
+            .fontSize(9)
+            .fontColor('#A9D8D8')
+          Text(this.nativeStatus)
+            .id('deepsea-g0-native-status')
+            .fontSize(10)
+            .fontColor('#D9F9F7')
+            .maxLines(1)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
 
-      Column()
-        .width('100%')
-        .height('28%')
-        .backgroundColor('#1D7F99')
-        .opacity(0.72)
-        .align(Alignment.Top)
-
-      Column({ space: 8 }) {
-        Text('深境')
-          .id('app-title')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#E5FBFF')
-          .letterSpacing(3)
-        Text('海面之下，世界正在苏醒')
-          .id('app-subtitle')
-          .fontSize(13)
-          .fontColor('#D5F4F6')
-          .opacity(0.86)
+        Button('重跑桥接')
+          .id('deepsea-g0-native-probe')
+          .height(28)
+          .fontSize(10)
+          .fontColor('#EAFDFC')
+          .backgroundColor('#55314B')
+          .onClick(() => {
+            this.runNativeProbe('manual-button');
+          })
       }
-      .align(Alignment.TopStart)
-      .margin({ top: 58, left: 26 })
-
-      Column({ space: 12 }) {
-        Text('沿光线，向更深处')
-          .fontSize(28)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#F4FFFF')
-        Text('一次安静的入海，正在开始')
-          .fontSize(15)
-          .fontColor('#D7F5F7')
-          .opacity(0.88)
-      }
-      .align(Alignment.Center)
-
-      Column({ space: 7 }) {
-        Text('0 m')
-          .fontSize(11)
-          .fontColor('#E0F9FC')
-        Column()
-          .width(1)
-          .height(132)
-          .backgroundColor('#D7F8FA')
-          .opacity(0.62)
-        Text('10 m')
-          .fontSize(11)
-          .fontColor('#D0EEF2')
-          .opacity(0.8)
-      }
-      .align(Alignment.TopEnd)
-      .margin({ top: 138, right: 20 })
-
-      Column({ space: 8 }) {
-        Text('浅海 · 光仍能抵达')
-          .fontSize(14)
-          .fontColor('#E4FAFC')
-        Text('沿着向下延伸的光，开始第一次下潜')
-          .fontSize(13)
-          .fontColor('#C2E5EA')
-          .opacity(0.82)
-      }
-      .align(Alignment.BottomStart)
-      .margin({ left: 26, right: 42, bottom: 54 })
+      .width('calc(100% - 32vp)')
+      .padding({ left: 12, right: 6, top: 6, bottom: 6 })
+      .margin({ top: 8, left: 16 })
+      .borderRadius(18)
+      .backgroundColor('#99031624')
     }
     .id('deepsea-app-root')
     .height('100%')
     .width('100%')
+    .backgroundColor('#03101C')
   }
 }

@@ -28,6 +28,8 @@
 - 症状：未签名 HAP 可在模拟器安装，但 HUAWEI Mate 60 Pro 返回 `9568320 no signature file`。原因：模拟器与真机的签名门槛不同。规则：真机验证必须使用 DevEco 本机自动签名，并由脚本优先选择 `*-signed.hap`；签名配置、证书和密码不得提交或写入测试证据。证据：2026-07-16 真机首次拒绝未签名包，随后 signed 应用与 ohosTest HAP 均安装成功。
 - 症状：ArkTS 单元断言失败时，Hvigor 外层仍可能显示任务完成或成功退出。原因：命令退出状态不足以表达 Hypium 断言结果。规则：宿主单测必须解析 `test_result.txt`，要求测试数与通过数大于零且 Failure/Error 都为零。证据：2026-07-16 隔离闭环的受控失败，以及主仓 `scripts/test.sh` 真实报告验证。
 - 症状：`aa test` 的 shell 命令可能返回成功，但测试 Ability 已异常退出。原因：HDC/命令层成功不等于测试运行器成功。规则：设备测试必须同时解析 `OHOS_REPORT_RESULT` 的计数和 `TestFinished-ResultCode: 0`，再继续检查运行证据。证据：2026-07-16 隔离闭环受控失败；主仓真机 ArkXTest 1/1 报告通过。
+- 症状：ArkWeb 用 `$rawfile(index.html)` 打开 Vite 页面时，HTML 可见但 `resource://rawfile` 下的 module script 与 CSS 被 `origin null` CORS 拒绝，且拦截回调收不到请求。原因：Chromium 在请求分发前拒绝不受支持的 scheme。规则：离线多资源 Web 应使用应用私有 HTTPS 同源地址，并由 `onInterceptRequest` 对入口及全部子资源返回 `$rawfile`、正确 MIME 和 CORS 响应；不得用真实网络兜底。证据：2026-07-20 Mate 60 Pro 的 F-002 首轮失败与 `20260720-125928-feature-F-002` 通过记录。
+- 症状：持续动画页面的 ArkXTest 调用 `waitForIdle` 会耗尽超时，随后下一用例报 UiTest Driver 并发调用。原因：Three.js animation loop 使页面永远不进入 UI-idle。规则：动画页面改用有界 `delayMs` 加稳定语义锚点；设备测试 runner 为真实 UI 操作配置足够的单例超时，并仍解析完整报告。证据：2026-07-20 F-002 两次受控失败后，2/2 UiTest 与运动探针通过。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验
