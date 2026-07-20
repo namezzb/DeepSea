@@ -49,3 +49,4 @@
 - [Smithsonian 3D Coral Collection](https://3d.si.edu/corals)
 - [Smithsonian 3D API](https://3d-api.si.edu/api-docs/)
 - 本机 ETS SDK `6.1.1.125`：`@ohos.window.d.ts` 的 `setImmersiveModeEnabledState`、`setWindowSystemBarEnable` 与 `getMainWindowSync`
+- OpenAI 内置 imagegen：以仓内设计 01 右上浅海分镜为参考生成项目自产 `864×1821` 写实底板；Generation ID、最终提示词和 SHA-256 记录在 `app/web/arkweb-g1/ASSETS.md`

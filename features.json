@@ -236,6 +236,8 @@
           "2026-07-20 — 该轮继续使用 1800×2700 NPS 单一摄影底板，并把 OceanViz Grouper 主角鱼放大至 0.74、向画内移动且保留左侧裁切，以接近设计 01 的主角体量和导演式构图。`DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、全部离线载荷、点选、前后台恢复、运行契约与禁止日志通过，运动探针 7 -> 141；1260×2720 截图 275941 bytes，证据目录 `artifacts/test-runs/20260720-230440-feature-F-003`。",
           "2026-07-20 — 继续检索 CSIRO、NOAA Deep-Sea Coral Portal、Wikimedia 与 Smithsonian 后仍没有找到同时满足竖屏、深蓝留白、右侧高密度橙色海扇、足够源像素和明确许可的单张实拍；因此根据用户的设计美学优先级，让项目自产设计底板成为默认导演构图，NPS Seafan 仅保留为 `plate=seafan` 真实性 A/B。实时层仍全部使用可追溯 PBR/摄影测量资产，主鱼材质收敛为更不透、更粗糙的低饱和青灰。",
           "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以设计优先默认底板全量通过：Hypium/ArkXTest 2/2、3 个离线 GLB、Grouper baseColor/normal/roughness、Corallium baseColor/normal/AO、KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 26 -> 211；1260×2720 最终截图归档在 `artifacts/test-runs/20260720-232115-feature-F-003`。",
+          "2026-07-20 — 针对旧设计裁切只有 218×493 有效源像素、许可实拍又无法同时命中目标构图的问题，以设计 01 右上浅海分镜为构图和色彩参考，通过 OpenAI 内置 imagegen 生成 864×1821 项目自产写实底板，并离线转换为 487 KB WebP；原图/派生图哈希、Generation ID、最终提示词和审核边界写入 `app/web/arkweb-g1/ASSETS.md`。新底板成为默认，原设计和 NPS Seafan 分别保留为 `plate=design`、`plate=seafan` A/B 回退。",
+          "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以高分辨率写实底板全量通过：Hypium/ArkXTest 2/2、3 个离线 GLB、PBR/KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 29 -> 216；1260×2720 真机截图归档在 `artifacts/test-runs/20260720-234233-feature-F-003`。生成底板不证明生物学结构或自由镜头全三维生态。",
           "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。"
         ]
       }

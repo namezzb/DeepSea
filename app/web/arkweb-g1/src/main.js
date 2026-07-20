@@ -7,6 +7,11 @@ import './style.css';
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
 const pageParams = new URLSearchParams(window.location.search);
 const DIRECTION_PLATES = Object.freeze({
+  photoreal: {
+    variant: 'generated-photoreal-v1',
+    path: './assets/visuals/shallows-photoreal-v1.webp',
+    description: '项目自产高分辨率写实浅海导演底板'
+  },
   design: {
     variant: 'design-reference',
     path: './assets/visuals/shallows-direction-plate.png',
@@ -21,7 +26,7 @@ const DIRECTION_PLATES = Object.freeze({
 const requestedPlate = pageParams.get('plate');
 const directionPlate = requestedPlate && Object.hasOwn(DIRECTION_PLATES, requestedPlate)
   ? DIRECTION_PLATES[requestedPlate]
-  : DIRECTION_PLATES.design;
+  : DIRECTION_PLATES.photoreal;
 const state = {
   startedAt: Date.now(),
   checks: Object.fromEntries(CHECK_KEYS.map((key) => [key, 'pending'])),

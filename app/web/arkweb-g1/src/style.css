@@ -54,6 +54,11 @@ body {
   filter: saturate(1.08) contrast(1.1) brightness(0.86);
 }
 
+.reef-plate[data-variant="generated-photoreal-v1"] {
+  background-position: 50% center;
+  filter: saturate(0.98) contrast(1.05) brightness(0.84);
+}
+
 .reef-plate[data-variant="nps-seafan-photo"] {
   background-position: 0% center;
   filter: saturate(1) contrast(1.11) brightness(0.62);
@@ -143,6 +148,7 @@ body {
   transition: opacity 0.8s ease;
 }
 
+#shallows-root[data-plate-variant="generated-photoreal-v1"] .depth-rail,
 #shallows-root[data-plate-variant="nps-seafan-photo"] .depth-rail {
   opacity: 0.62;
 }
