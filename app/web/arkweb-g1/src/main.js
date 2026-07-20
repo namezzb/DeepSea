@@ -478,8 +478,8 @@ async function loadSceneAssets() {
 
   heroMaterial = makeDeformingFishMaterial(heroSourceMaterial, 'hero');
   heroFish = new THREE.Mesh(heroFishGeometry, heroMaterial);
-  heroFish.scale.setScalar(0.6);
-  heroFish.position.set(-1.36, 0.62, -0.12);
+  heroFish.scale.setScalar(0.74);
+  heroFish.position.set(-1.16, 0.62, -0.12);
   heroFish.renderOrder = 2;
   scene.add(heroFish);
 
@@ -625,12 +625,12 @@ function updateFish(time) {
 function updateHero(time) {
   if (!heroFish) return;
   const progress = (time * 0.018 + 0.2) % 1;
-  heroFish.position.x = -1.34 - progress * 0.1;
+  heroFish.position.x = -1.14 - progress * 0.06;
   heroFish.position.y = 0.62 + Math.sin(time * 0.48) * 0.11;
   heroFish.position.z = -0.12 + Math.cos(time * 0.27) * 0.06;
   heroFish.rotation.z = Math.sin(time * 0.46) * 0.045;
   heroFish.rotation.y = Math.sin(time * 0.29) * 0.035;
-  heroFish.scale.setScalar(0.6 + pointerPulse * 0.04);
+  heroFish.scale.setScalar(0.74 + pointerPulse * 0.04);
   if (heroMaterial?.userData.shader) heroMaterial.userData.shader.uniforms.uDeepSeaTime.value = time;
 
   const projected = heroFish.position.clone().project(camera);
