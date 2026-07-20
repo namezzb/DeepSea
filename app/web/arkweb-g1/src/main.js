@@ -311,12 +311,12 @@ function makeDeformingFishMaterial(sourceMaterial, mode) {
   material.emissive = new THREE.Color(mode === 'hero' ? 0x02090b : 0x081217);
   material.emissiveIntensity = mode === 'hero' ? 0.035 : 0.15;
   material.envMapIntensity = mode === 'hero' ? 0.38 : 0.36;
-  material.transparent = true;
-  material.opacity = mode === 'hero' ? 0.94 : 0.82;
-  material.depthWrite = false;
-  // Keep the photographed scales, but grade the hero into the design's subdued teal
-  // instead of letting the shallow-water key light wash its pale belly to flat grey.
-  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x647d79 : 0xf1b09f));
+  material.transparent = mode !== 'hero';
+  material.opacity = mode === 'hero' ? 1 : 0.82;
+  material.depthWrite = mode === 'hero';
+  // Preserve the photographed scales while grading the hero into the design's deep
+  // underwater teal. An opaque depth-writing hero avoids the previous ghosted belly.
+  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x3f5f62 : 0xf1b09f));
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
     shader.vertexShader = shader.vertexShader
@@ -332,7 +332,7 @@ function makeDeformingFishMaterial(sourceMaterial, mode) {
       `);
     material.userData.shader = shader;
   };
-  material.customProgramCacheKey = () => `deepsea-g1-fish-${mode}-v2`;
+  material.customProgramCacheKey = () => `deepsea-g1-fish-${mode}-v3`;
   return material;
 }
 

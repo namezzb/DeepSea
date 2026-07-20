@@ -238,6 +238,8 @@
           "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以设计优先默认底板全量通过：Hypium/ArkXTest 2/2、3 个离线 GLB、Grouper baseColor/normal/roughness、Corallium baseColor/normal/AO、KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 26 -> 211；1260×2720 最终截图归档在 `artifacts/test-runs/20260720-232115-feature-F-003`。",
           "2026-07-20 — 针对旧设计裁切只有 218×493 有效源像素、许可实拍又无法同时命中目标构图的问题，以设计 01 右上浅海分镜为构图和色彩参考，通过 OpenAI 内置 imagegen 生成 864×1821 项目自产写实底板，并离线转换为 487 KB WebP；原图/派生图哈希、Generation ID、最终提示词和审核边界写入 `app/web/arkweb-g1/ASSETS.md`。新底板成为默认，原设计和 NPS Seafan 分别保留为 `plate=design`、`plate=seafan` A/B 回退。",
           "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以高分辨率写实底板全量通过：Hypium/ArkXTest 2/2、3 个离线 GLB、PBR/KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 29 -> 216；1260×2720 真机截图归档在 `artifacts/test-runs/20260720-234233-feature-F-003`。生成底板不证明生物学结构或自由镜头全三维生态。",
+          "2026-07-20 — 检查 OceanViz 同一 EUPL-1.2 源库中的 Damselfish、Mahi Mahi 与 Mediterranean Parrotfish 后，因 Damselfish 仅 346 三角形、512×256 底色且法线接近平面，Mahi Mahi 物种轮廓和黄绿色与设计不符，均未替换当前具有完整 2K baseColor/normal 与 1K roughness 的 Grouper；候选只进入临时审查目录。",
+          "2026-07-20 — Grouper 主角由 opacity 0.94、透明混合且关闭深度写入改为完全不透明、启用深度写入并压成深水青灰；Mate 60 Pro `artifacts/test-runs/20260720-235442-feature-F-003` 对照截图中背景不再透过鱼腹，眼、鳃盖、鳍与体表边界更清楚。`./run.sh test feature F-003` 全量通过，UiTest 2/2、运行契约和禁止日志通过，运动探针 25 -> 212。",
           "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。"
         ]
       }
