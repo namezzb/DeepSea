@@ -231,6 +231,7 @@
           "2026-07-20 — 沉浸式 1260×2720 真机截图（230514 bytes）已归档为 `artifacts/test-runs/20260720-144515-feature-F-003/screenshot.jpeg`；系统栏、重复深度轨、常显热点和低模块状珊瑚已移除，主角鱼保持在左侧可见边缘且观察点选仍由真机 UiTest 验证。",
           "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以最终 Grouper 主角鱼全量通过：Hypium/ArkXTest 2/2，3 个离线 GLB、Grouper baseColor/normal/roughness、Corallium PBR、KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 26 -> 273；运行日志记录 Maleoon 910、21 条实例鱼，1260×2720 截图 229351 bytes，证据目录 `artifacts/test-runs/20260720-213219-feature-F-003`。",
           "2026-07-20 — 以 218×493 设计裁切、NPS `Seafan` 与 `Coral Wall` 进行 Mate 60 Pro A/B 后，最终选择 `Seafan` 左对齐：左侧开阔水域、右侧海扇/礁壁、暖色鱼群与右下摄影测量珊瑚同时保留；落选 `Coral Wall` 未进入随包资源。最终 `./run.sh test feature F-003` 全量通过，UiTest 2/2、3 GLB/PBR/KTX2/桥接/点选/前后台恢复和禁止日志门禁通过，运动探针 7 -> 142；1260×2720 截图 295202 bytes，证据目录 `artifacts/test-runs/20260720-221203-feature-F-003`。",
+          "2026-07-20 — 按设计 01 恢复右侧全高深度导轨，并通过底板变体状态保证仅 NPS 实拍模式显示；实拍层做轻量深海蓝与局部暖珊瑚分级，不替换或生成真实海扇纹理。`DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、前后台恢复、运行契约和禁止日志通过，运动探针 90 -> 276；1260×2720 截图 275582 bytes，证据目录 `artifacts/test-runs/20260720-223139-feature-F-003`。",
           "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。"
         ]
       }

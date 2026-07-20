@@ -43,6 +43,7 @@ const observationCard = document.querySelector('#observation-card');
 const cardClose = document.querySelector('#card-close');
 const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
+const shallowsRoot = document.querySelector('#shallows-root');
 
 let renderer;
 let scene;
@@ -379,6 +380,7 @@ function loadDirectionPlate() {
     const image = new Image();
     image.onload = () => {
       reefPlate.dataset.variant = directionPlate.variant;
+      shallowsRoot.dataset.plateVariant = directionPlate.variant;
       reefPlate.style.backgroundImage = `url('${image.src}')`;
       state.details.directionPlate = `${image.naturalWidth}×${image.naturalHeight} ${directionPlate.description}`;
       addEvent('direction-plate-ready', {

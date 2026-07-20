@@ -52,13 +52,14 @@ body {
 
 .reef-plate[data-variant="nps-seafan-photo"] {
   background-position: 0% center;
-  filter: saturate(0.96) contrast(1.09) brightness(0.65);
+  filter: saturate(1) contrast(1.11) brightness(0.62);
 }
 
 .reef-plate[data-variant="nps-seafan-photo"]::after {
   background:
     linear-gradient(180deg, rgba(2, 18, 39, 0.02) 0%, rgba(1, 13, 30, 0.08) 42%, rgba(0, 5, 16, 0.44) 100%),
-    radial-gradient(ellipse at 84% 48%, rgba(225, 103, 67, 0.13), transparent 48%),
+    linear-gradient(90deg, rgba(0, 22, 59, 0.18) 0%, rgba(0, 13, 39, 0.05) 48%, rgba(8, 8, 25, 0.14) 100%),
+    radial-gradient(ellipse at 86% 48%, rgba(225, 103, 67, 0.19), transparent 44%),
     radial-gradient(ellipse at 32% 12%, rgba(115, 221, 244, 0.13), transparent 38%),
     radial-gradient(ellipse at 96% 62%, transparent 40%, rgba(0, 5, 16, 0.22) 82%);
 }
@@ -129,12 +130,17 @@ body {
 .depth-rail {
   position: absolute;
   z-index: 5;
-  top: 9.5%;
-  right: 16px;
+  top: 6.5%;
+  right: 14px;
   width: 13px;
-  height: 76%;
+  height: 85%;
   pointer-events: none;
   opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+#shallows-root[data-plate-variant="nps-seafan-photo"] .depth-rail {
+  opacity: 0.62;
 }
 
 .rail-line {
