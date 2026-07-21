@@ -8,21 +8,24 @@ const ASSET_ROOT = './assets/models';
  */
 export const SHALLOW_SPECIES = Object.freeze([
   {
-    id: 'grouper',
-    name: '石斑鱼',
-    scientificName: 'Epinephelinae',
+    id: 'barramundi',
+    name: '尖吻鲈',
+    scientificName: 'Lates calcarifer',
     kind: 'fish',
     locomotion: 'subcarangiform',
     hero: true,
     count: 1,
-    model: `${ASSET_ROOT}/oceanviz-grouper.glb`,
-    textures: {
-      baseColor: `${ASSET_ROOT}/oceanviz-grouper-base-color.png`,
-      normal: `${ASSET_ROOT}/oceanviz-grouper-normal.png`,
-      roughness: `${ASSET_ROOT}/oceanviz-grouper-roughness.png`
+    model: `${ASSET_ROOT}/barramundi-fish.glb`,
+    textures: {},
+    useEmbeddedPbr: true,
+    swim: {
+      tailBeatsPerSecond: 1.22,
+      amplitude: 0.048,
+      bodyWave: 0.013,
+      pectoralAmplitude: 0.024,
+      tailSign: 1
     },
-    swim: { tailBeatsPerSecond: 1.15, amplitude: 0.052, bodyWave: 0.014, tailSign: -1 },
-    route: { center: [-0.94, 0.62, 0.12], span: [0.24, 0.12, 0.12], speed: 0.035, phase: 2.75, scale: 0.72 }
+    route: { center: [-0.88, 0.62, 0.12], span: [0.28, 0.12, 0.12], speed: 0.038, phase: 2.75, scale: 0.76 }
   },
   {
     id: 'common-dentex',

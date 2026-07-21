@@ -58,32 +58,48 @@ async function loadTextureSet(textureLoader, definition) {
   return Object.fromEntries(entries);
 }
 
-function makePbrMaterial(textures, options = {}) {
-  return new THREE.MeshStandardMaterial({
-    map: textures.baseColor ?? null,
-    normalMap: textures.normal ?? null,
-    roughnessMap: textures.roughness ?? null,
-    color: options.color ?? 0xd6e2df,
-    roughness: options.roughness ?? 0.62,
-    metalness: 0,
-    envMapIntensity: options.envMapIntensity ?? 0.58,
-    emissive: new THREE.Color(0x010709),
-    emissiveIntensity: 0.03,
-    transparent: false,
-    alphaTest: 0.018,
-    depthWrite: true,
-    side: THREE.DoubleSide
-  });
+function makePbrMaterial(textures, options = {}, sourceMaterial = null) {
+  const material = sourceMaterial?.isMeshStandardMaterial
+    ? sourceMaterial.clone()
+    : new THREE.MeshStandardMaterial();
+  if (textures.baseColor) material.map = textures.baseColor;
+  if (textures.normal) material.normalMap = textures.normal;
+  if (textures.roughness) material.roughnessMap = textures.roughness;
+  if (!sourceMaterial) material.color.set(options.color ?? 0xd6e2df);
+  if (sourceMaterial && options.tint) material.color.multiply(new THREE.Color(options.tint));
+  material.roughness = options.roughness ?? material.roughness ?? 0.62;
+  material.metalness = 0;
+  material.envMapIntensity = options.envMapIntensity ?? 0.58;
+  material.emissive = new THREE.Color(options.emissive ?? 0x010709);
+  material.emissiveIntensity = options.emissiveIntensity ?? 0.03;
+  if (options.emissiveFromBaseColor && material.map) material.emissiveMap = material.map;
+  material.transparent = false;
+  material.opacity = 1;
+  material.alphaTest = 0.018;
+  material.depthWrite = true;
+  material.side = THREE.DoubleSide;
+  material.needsUpdate = true;
+  return material;
 }
 
-function makeSwimmingMaterial(textures, species, phase) {
+function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
   const material = makePbrMaterial(textures, {
     color: species.hero ? 0x718b89 : 0xc9d7d4,
-    roughness: species.hero ? 0.64 : 0.58,
-    envMapIntensity: species.hero ? 0.5 : 0.62
-  });
+    tint: species.hero ? 0xd7e2df : null,
+    roughness: species.hero ? 0.65 : 0.58,
+    envMapIntensity: species.hero ? 0.82 : 0.62,
+    // Shallow-water backscatter keeps the hero readable when it turns away
+    // from the sun. The source albedo still drives the lift, so this reveals
+    // real scale/fin detail without adding a flat white studio reflection.
+    emissive: species.hero ? 0x244f54 : 0x010709,
+    emissiveIntensity: species.hero ? 0.22 : 0.03,
+    emissiveFromBaseColor: species.hero
+  }, sourceMaterial);
   material.name = `species:${species.id}:swim`;
   const { tailBeatsPerSecond, amplitude, bodyWave, tailSign } = species.swim;
+  const pectoralAmplitude = species.swim.pectoralAmplitude ?? (
+    species.locomotion === 'labriform' ? 0.028 : species.locomotion === 'clupeiform' ? 0.008 : 0.014
+  );
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
     shader.uniforms.uTailBeatsPerSecond = { value: tailBeatsPerSecond };
@@ -91,6 +107,7 @@ function makeSwimmingMaterial(textures, species, phase) {
     shader.uniforms.uBodyWave = { value: bodyWave };
     shader.uniforms.uSwimPhase = { value: phase };
     shader.uniforms.uTailSign = { value: tailSign };
+    shader.uniforms.uPectoralAmplitude = { value: pectoralAmplitude };
     const uniforms = `
       uniform float uDeepSeaTime;
       uniform float uTailBeatsPerSecond;
@@ -98,6 +115,7 @@ function makeSwimmingMaterial(textures, species, phase) {
       uniform float uBodyWave;
       uniform float uSwimPhase;
       uniform float uTailSign;
+      uniform float uPectoralAmplitude;
     `;
     // Maleoon's GLSL linker rejects a standard-material program when the normal
     // chunk is rewritten through an xz l-value swizzle. Keep the proven standard
@@ -117,10 +135,16 @@ function makeSwimmingMaterial(textures, species, phase) {
           * uBodyWave * smoothstep(-0.48, 0.42, deepSeaAxial);
         transformed.y += cos(deepSeaBeat * 0.48 + uSwimPhase + deepSeaAxial * 4.2)
           * uSwimAmplitude * 0.1 * deepSeaTailWeight;
+        float deepSeaPectoralMask = smoothstep(0.055, 0.105, abs(position.z));
+        deepSeaPectoralMask *= 1.0 - smoothstep(-0.08, 0.18, deepSeaAxial);
+        float deepSeaPectoralBeat = sin(deepSeaBeat * 0.46 + uSwimPhase + sign(position.z) * 0.72);
+        transformed.y += deepSeaPectoralBeat * uPectoralAmplitude * deepSeaPectoralMask;
+        transformed.z += sign(position.z) * cos(deepSeaBeat * 0.46 + uSwimPhase)
+          * uPectoralAmplitude * 0.22 * deepSeaPectoralMask;
       `);
     material.userData.shader = shader;
   };
-  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v1`;
+  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v2`;
   return material;
 }
 
@@ -156,6 +180,9 @@ function makeEntity(species, index, visual, material, mixer) {
     tangent: new THREE.Vector3(),
     baseQuaternion: new THREE.Quaternion(),
     bankQuaternion: new THREE.Quaternion(),
+    targetQuaternion: new THREE.Quaternion(),
+    orientationInitialized: false,
+    triangleCount: 0,
     distanceTravelled: 0,
     visibleFrames: 0
   };
@@ -218,11 +245,19 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         action.play();
       } else {
         const geometry = normalizeGeometry(source.geometry);
-        material = makeSwimmingMaterial(textures, species, index * 1.73 + species.id.length);
+        material = makeSwimmingMaterial(
+          textures,
+          species,
+          index * 1.73 + species.id.length,
+          species.useEmbeddedPbr ? source.material : null
+        );
         visual = new THREE.Mesh(geometry, material);
       }
 
       const entity = makeEntity(species, index, visual, material, mixer);
+      entity.triangleCount = source.geometry.index
+        ? source.geometry.index.count / 3
+        : source.geometry.attributes.position.count / 3;
       entity.node.scale.setScalar(species.route.scale * (0.94 + index * 0.045));
       entity.node.traverse((child) => {
         if (child.isMesh || child.isSkinnedMesh) intersectables.push(child);
@@ -265,12 +300,15 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         entity.baseQuaternion.setFromUnitVectors(X_AXIS, entity.tangent);
         const bank = THREE.MathUtils.clamp(entity.tangent.y * -0.65, -0.22, 0.22);
         entity.bankQuaternion.setFromAxisAngle(X_AXIS, bank);
+        entity.targetQuaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
         entity.node.position.copy(entity.position);
-        entity.node.quaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
-        if (entity.species.locomotion === 'labriform') {
-          entity.node.rotateX(Math.sin(time * entity.species.swim.tailBeatsPerSecond * Math.PI * 2 + entity.phase) * 0.025);
+        if (!entity.orientationInitialized) {
+          entity.node.quaternion.copy(entity.targetQuaternion);
+          entity.orientationInitialized = true;
+        } else {
+          const turnResponse = entity.species.hero ? 2.8 : 3.8;
+          entity.node.quaternion.slerp(entity.targetQuaternion, 1 - Math.exp(-delta * turnResponse));
         }
-        entity.node.scale.setScalar(entity.species.route.scale * (0.985 + Math.sin(time * 0.7 + entity.phase) * 0.015));
         const projected = entity.node.position.clone().project(camera);
         if (Math.abs(projected.x) <= 0.94 && Math.abs(projected.y) <= 0.94 && projected.z >= -1 && projected.z <= 1) {
           entity.visibleFrames += 1;
@@ -292,6 +330,12 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           id, name, scientificName, locomotion, count
         })),
         skinnedSpecies: SHALLOW_SPECIES.filter((species) => species.kind !== 'fish').map((species) => species.id),
+        heroSpeciesId: hero?.species.id ?? null,
+        heroTriangleCount: hero?.triangleCount ?? 0,
+        embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
+        proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+        smoothedSteering: true,
+        fixedBodyScale: true,
         movingSpeciesCount: movingSpecies.size,
         visibleSpeciesCount: visibleSpecies.size,
         schoolDirectionPolicy: 'coherent-per-species',

@@ -261,6 +261,9 @@
           "2026-07-21 — 最终 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、运动探针 141 -> 266；`motion-settled` 为 46 fps、movingSpeciesCount=10、visibleSpeciesCount=10，shader/WebGL/资源/网络禁止日志无命中。1260×2720 截图 302759 bytes 与约 10–15 秒内采集的 12 张连续真机帧（12 个唯一哈希）归档在 `artifacts/test-runs/20260721-120007-feature-F-003`。",
           "2026-07-21 — 真机运行报告新增 CSS 视口、设备/渲染 DPR、drawing buffer 与物理像素覆盖率。Mate 60 Pro 实测 CSS 388×837、设备 DPR 3.25；2.0× drawing buffer 776×1674、1.85× 为 717×1548，连续阶段约 20–24 fps，故均淘汰并恢复 1.7×。连续背靠背压力复测产生的热态降频只作为 F-004/G2 风险，不覆盖 `20260721-120007` 的冷态 G1 基线，也不据此声明长期性能通过。",
           "2026-07-21 — 最终 1.7× 仓库状态在 Mate 60 Pro 的 `artifacts/test-runs/20260721-122318-feature-F-003` 再次全量通过：Hypium/ArkXTest 2/2、运动探针 115 -> 190、movingSpeciesCount=10、visibleSpeciesCount=10、12/12 连续帧唯一且禁止日志无命中；报告记录 drawing buffer 659×1422。压力 A/B 后的热态 fps 为 25–26，只作为 F-004 风险，不声明 G2 通过。",
+          "2026-07-21 — 为解决 660 面 Grouper 的轮廓粗糙与机械漂移感，主角改为 CC0 BarramundiFish：3864 triangles 并保留 GLB 内嵌 baseColor、normal、metallicRoughness、occlusion WebP；8 种鱼均加入尾部体波与程序化胸鳍运动，转向改为四元数平滑插值并移除整体缩放脉冲。运行契约明确记录 heroSpeciesId、heroTriangleCount、embeddedPbrHero、8 种鱼鳍动画、平滑转向和固定体型。",
+          "2026-07-21 — 删除会产生白色棚拍条纹的 RoomEnvironment，改为项目自产蓝绿水面/深蓝下半球 PMREM 辐照环境，并用源底色驱动的低强度水下后向散射保持主角在背光转向时可读。首次冷启动在后台状态暴露固定 1.8 秒运动断言会误报 0/10，门禁已改为按真实帧进度重试，只有 10/10 位移且入镜才发布 motion-settled。",
+          "2026-07-21 — 最终 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 Mate 60 Pro 全量通过，证据目录 `artifacts/test-runs/20260721-131813-feature-F-003`：Hypium/ArkXTest 2/2、运动探针 336 -> 561、motion-settled 46 fps、10/10 种位移与入镜、12/12 连续帧唯一、3864 面 PBR 主角和 8 种程序化鱼鳍动画均进入报告，shader/WebGL/资源/网络禁止日志无命中；1260×2720 截图为 280255 bytes。此前背靠背热态 24–25 fps 仍只归入 F-004/G2。",
           "2026-07-21 — 机器验收已通过，但 AC-01/AC-02 中‘游动符合真实场景、电影级写实幻想’仍需用户查看真机连续画面签字，因此保持 implemented/partial，不标记 verified。"
         ]
       }

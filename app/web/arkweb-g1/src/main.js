@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -142,6 +141,38 @@ function rasterizationReport() {
   };
 }
 
+function createUnderwaterEnvironment() {
+  const width = 128;
+  const height = 64;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const v = y / (height - 1);
+    const surface = Math.pow(1 - v, 1.7);
+    for (let x = 0; x < width; x += 1) {
+      const u = x / (width - 1);
+      const wrappedSunX = Math.min(Math.abs(u - 0.27), 1 - Math.abs(u - 0.27));
+      const sun = Math.exp(-(
+        Math.pow(wrappedSunX / 0.075, 2) + Math.pow((v - 0.075) / 0.055, 2)
+      ));
+      const caustic = Math.max(0, Math.sin(u * Math.PI * 18 + v * 9)) * surface * 0.08;
+      const offset = (y * width + x) * 4;
+      pixels[offset] = Math.round(5 + surface * 68 + sun * 86 + caustic * 38);
+      pixels[offset + 1] = Math.round(21 + surface * 137 + sun * 92 + caustic * 66);
+      pixels[offset + 2] = Math.round(39 + surface * 149 + sun * 84 + caustic * 72);
+      pixels[offset + 3] = 255;
+    }
+  }
+  const source = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+  source.colorSpace = THREE.SRGBColorSpace;
+  source.mapping = THREE.EquirectangularReflectionMapping;
+  source.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const environment = pmrem.fromEquirectangular(source).texture;
+  source.dispose();
+  pmrem.dispose();
+  return environment;
+}
+
 function snapshot() {
   return {
     gate: 'F-003/G1',
@@ -159,6 +190,7 @@ function snapshot() {
       pbrCorals: Number(Boolean(heroCoral)),
       directionPlate: directionPlate.variant,
       antialiasing: 'FXAA + high-DPR',
+      environmentLighting: 'procedural-underwater-pmrem-v1',
       rasterization: rasterizationReport(),
       ecosystem: speciesSystem?.report() ?? null,
       habitat: habitat?.report() ?? null
@@ -271,9 +303,9 @@ function initRenderer() {
   );
   composer.addPass(fxaaPass);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  scene.environment = createUnderwaterEnvironment();
+  state.details.environment = '项目自产水下辐照环境 · 蓝绿水面/深蓝下半球';
+  addEvent('underwater-environment-ready', { width: 128, height: 64 });
 
   scene.add(new THREE.HemisphereLight(0xa9ecff, 0x020713, 1.75));
   sunlight = new THREE.DirectionalLight(0xc8f5ff, 3.8);
@@ -389,17 +421,25 @@ async function loadSceneAssets() {
   const ecosystemReport = speciesSystem.report();
   const habitatReport = habitat.report();
   if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
+  if (ecosystemReport.heroTriangleCount < 3000 || ecosystemReport.proceduralFinMotionSpeciesCount < 8) {
+    throw new Error('主角鱼精细度或鱼鳍动画没有达到 G1 契约');
+  }
   if (habitatReport.parallaxLayers < 3 || !habitatReport.dynamicCaustics || !habitatReport.dynamicBackdropFlow) {
     throw new Error('动态三维栖息地没有完成视差、水流或焦散契约');
   }
   reefPlate.classList.add('realtime-3d-ready');
-  ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ${ecosystemReport.locomotionProfiles.length} 类真实运动`;
+  ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ` +
+    `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
+    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画`;
   habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · 水流焦散与珊瑚摆动`;
   setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
   addEvent('g1-assets-ready', {
     speciesCount: ecosystemReport.speciesCount,
     individualCount: ecosystemReport.individualCount,
     skinnedSpecies: ecosystemReport.skinnedSpecies,
+    heroSpeciesId: ecosystemReport.heroSpeciesId,
+    heroTriangleCount: ecosystemReport.heroTriangleCount,
+    proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
     locomotionProfiles: ecosystemReport.locomotionProfiles,
     habitat: habitatReport
   });
@@ -442,6 +482,35 @@ async function verifyBridge() {
   window.deepSeaNative.reportEvent(JSON.stringify({ type: 'g1-bridge-ready', report: snapshot() }));
   setCheck('bridge', 'passed', 'ArkWeb → ArkTS 三次异步握手顺序正确');
   addEvent('bridge-ready', { sequences });
+}
+
+function verifyMotionContract(attempt = 0) {
+  if (!state.g1Ready || !speciesSystem) return;
+  const ecosystemReport = speciesSystem.report();
+  const motionReady = ecosystemReport.movingSpeciesCount === ecosystemReport.speciesCount &&
+    ecosystemReport.visibleSpeciesCount === ecosystemReport.speciesCount;
+  if (motionReady) {
+    motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动 · ` +
+      `${ecosystemReport.speciesCount} 种均进入真机镜头`;
+    addEvent('g1-motion-contract-passed', { ecosystem: ecosystemReport, attempt });
+    publishReport('motion-settled');
+    return;
+  }
+  if (attempt < 18) {
+    motionContract.textContent = `正在等待真实渲染进度 · ` +
+      `${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移`;
+    if (attempt % 4 === 0) addEvent('g1-motion-contract-pending', { ecosystem: ecosystemReport, attempt });
+    window.setTimeout(() => verifyMotionContract(attempt + 1), 500);
+    return;
+  }
+  const message = `真机采样：${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移，` +
+    `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头`;
+  console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
+  motionContract.textContent = message;
+  state.g1Ready = false;
+  setCheck('glb', 'failed', message);
+  addEvent('g1-motion-contract-failed', { ecosystem: ecosystemReport, attempt });
+  publishReport('motion-failed');
 }
 
 function openObservationCard() {
@@ -617,25 +686,7 @@ async function boot() {
     state.g1Ready = results.every((result) => result.status === 'fulfilled');
     updateSummary();
     publishReport('initial-g1-finished');
-    window.setTimeout(() => {
-      if (!state.g1Ready || !speciesSystem) return;
-      const ecosystemReport = speciesSystem.report();
-      if (ecosystemReport.movingSpeciesCount !== ecosystemReport.speciesCount ||
-          ecosystemReport.visibleSpeciesCount !== ecosystemReport.speciesCount) {
-        const message = `真机采样：${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移，` +
-          `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头`;
-        console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
-        motionContract.textContent = message;
-        state.g1Ready = false;
-        setCheck('glb', 'failed', message);
-        addEvent('g1-motion-contract-failed', { ecosystem: ecosystemReport });
-      } else {
-        motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动 · ` +
-          `${ecosystemReport.speciesCount} 种均进入真机镜头`;
-        addEvent('g1-motion-contract-passed', { ecosystem: ecosystemReport });
-      }
-      publishReport('motion-settled');
-    }, 1800);
+    window.setTimeout(() => verifyMotionContract(), 1800);
   } catch (error) {
     const message = serializeError(error);
     setCheck('webgl2', 'failed', message);
