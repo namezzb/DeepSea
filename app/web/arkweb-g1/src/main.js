@@ -420,8 +420,9 @@ async function loadSceneAssets() {
   const ecosystemReport = speciesSystem.report();
   const habitatReport = habitat.report();
   if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
-  if (ecosystemReport.heroTriangleCount < 3000 || ecosystemReport.proceduralFinMotionSpeciesCount < 8) {
-    throw new Error('主角鱼精细度或鱼鳍动画没有达到 G1 契约');
+  if (ecosystemReport.heroTriangleCount < 3000 || ecosystemReport.proceduralFinMotionSpeciesCount < 8 ||
+      ecosystemReport.baseColorBackscatterSpeciesCount < 8) {
+    throw new Error('主角鱼精细度、鱼鳍动画或鱼体散射没有达到 G1 契约');
   }
   if (!ecosystemReport.speedCoupledTailCadence || !ecosystemReport.fixedBodyScale) {
     throw new Error('鱼群仍存在固定尾频或整体缩放动画');
@@ -445,6 +446,7 @@ async function loadSceneAssets() {
     heroSpeciesId: ecosystemReport.heroSpeciesId,
     heroTriangleCount: ecosystemReport.heroTriangleCount,
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
+    baseColorBackscatterSpeciesCount: ecosystemReport.baseColorBackscatterSpeciesCount,
     speedCoupledTailCadence: ecosystemReport.speedCoupledTailCadence,
     locomotionProfiles: ecosystemReport.locomotionProfiles,
     habitat: habitatReport

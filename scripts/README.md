@@ -10,10 +10,12 @@
 | `dev.sh` | 构建 HAP，再委托设备脚本部署并启动。 |
 | `device.sh` | 等待本地 HDC 目标，按需启动模拟器，安装并启动应用。 |
 | `test.sh` | 运行宿主单测、设备 UI 测试和运行证据门禁，并归档结果。 |
+| `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏，归档 F-003 的 10–15 秒连续评审视频。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |
 | `verify-frame-motion.mjs` | 对齐真机连续帧并校验开放水域背景动态，拒绝仅靠鱼群变化冒充水体变化。 |
 | `test-test-harness.sh` | 用可控失败验证运行证据门禁确实会拒绝错误。 |
+| `test-device-review.sh` | 验证真机评审会拒绝错误功能、隐式目标、模拟器与越界时长。 |
 | `launchd/com.zzb.deepsea.emulator.plist` | 本地模拟器的一次性 macOS LaunchAgent 定义。 |
 | `check-harness.sh` | 供 `./run.sh check` 校验仓库 harness。 |
 | `harness-status.mjs` | 供 `status` 和 `resume` 输出恢复上下文。 |

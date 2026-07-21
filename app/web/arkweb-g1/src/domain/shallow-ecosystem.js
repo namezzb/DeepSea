@@ -48,11 +48,11 @@ export const SHALLOW_SPECIES = Object.freeze([
     scientificName: 'Pomacentridae',
     kind: 'fish',
     locomotion: 'labriform',
-    count: 3,
+    count: 4,
     model: `${ASSET_ROOT}/shallow-species/damselfish.glb`,
     textures: { baseColor: `${ASSET_ROOT}/shallow-species/damselfish-base.webp` },
     swim: { tailBeatsPerSecond: 3.2, amplitude: 0.024, bodyWave: 0.006, tailSign: -1 },
-    route: { center: [0.54, 1.06, -0.18], span: [0.42, 0.27, 0.16], speed: 0.068, phase: 1.1, scale: 0.15 }
+    route: { center: [0.54, 1.06, -0.18], span: [0.42, 0.27, 0.16], speed: 0.068, phase: 1.1, scale: 0.17 }
   },
   {
     id: 'european-anchovy',
@@ -60,14 +60,14 @@ export const SHALLOW_SPECIES = Object.freeze([
     scientificName: 'Engraulis encrasicolus',
     kind: 'fish',
     locomotion: 'clupeiform',
-    count: 4,
+    count: 6,
     model: `${ASSET_ROOT}/shallow-species/european-anchovy.glb`,
     textures: {
       baseColor: `${ASSET_ROOT}/shallow-species/european-anchovy-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-anchovy-normal.webp`
     },
     swim: { tailBeatsPerSecond: 3.8, amplitude: 0.058, bodyWave: 0.02, tailSign: -1 },
-    route: { center: [-0.18, 1.48, -0.62], span: [1.02, 0.2, 0.18], speed: 0.092, phase: 2.0, scale: 0.12 }
+    route: { center: [-0.18, 1.48, -0.62], span: [1.02, 0.2, 0.18], speed: 0.092, phase: 2.0, scale: 0.14 }
   },
   {
     id: 'european-pilchard',
@@ -75,14 +75,14 @@ export const SHALLOW_SPECIES = Object.freeze([
     scientificName: 'Sardina pilchardus',
     kind: 'fish',
     locomotion: 'clupeiform',
-    count: 4,
+    count: 6,
     model: `${ASSET_ROOT}/shallow-species/european-pilchard.glb`,
     textures: {
       baseColor: `${ASSET_ROOT}/shallow-species/european-pilchard-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-pilchard-normal.webp`
     },
     swim: { tailBeatsPerSecond: 3.5, amplitude: 0.054, bodyWave: 0.018, tailSign: -1 },
-    route: { center: [-0.04, -0.38, -0.32], span: [1.04, 0.22, 0.18], speed: 0.084, phase: 3.4, scale: 0.125 }
+    route: { center: [-0.04, -0.38, -0.32], span: [1.04, 0.22, 0.18], speed: 0.084, phase: 3.4, scale: 0.145 }
   },
   {
     id: 'mediterranean-parrotfish',

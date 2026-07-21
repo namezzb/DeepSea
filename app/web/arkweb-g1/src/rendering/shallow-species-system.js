@@ -84,16 +84,16 @@ function makePbrMaterial(textures, options = {}, sourceMaterial = null) {
 
 function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
   const material = makePbrMaterial(textures, {
-    color: species.hero ? 0x718b89 : 0xc9d7d4,
-    tint: species.hero ? 0xd7e2df : null,
-    roughness: species.hero ? 0.65 : 0.58,
-    envMapIntensity: species.hero ? 0.82 : 0.62,
-    // Shallow-water backscatter keeps the hero readable when it turns away
-    // from the sun. The source albedo still drives the lift, so this reveals
-    // real scale/fin detail without adding a flat white studio reflection.
-    emissive: species.hero ? 0x244f54 : 0x010709,
-    emissiveIntensity: species.hero ? 0.22 : 0.03,
-    emissiveFromBaseColor: species.hero
+    color: species.hero ? 0x718b89 : 0xe8efeb,
+    tint: species.hero ? 0xe8efeb : null,
+    roughness: species.hero ? 0.58 : 0.54,
+    envMapIntensity: species.hero ? 0.95 : 0.78,
+    // Shallow-water backscatter keeps every fish readable when it turns away
+    // from the sun. Real source albedo drives a restrained lift, so texture,
+    // fin and scale detail survives without a flat white studio reflection.
+    emissive: species.hero ? 0x2c5d61 : 0x16383d,
+    emissiveIntensity: species.hero ? 0.29 : 0.1,
+    emissiveFromBaseColor: true
   }, sourceMaterial);
   material.name = `species:${species.id}:swim`;
   const { tailBeatsPerSecond, amplitude, bodyWave, tailSign } = species.swim;
@@ -204,7 +204,7 @@ function sampleRoute(entity, time, offset, target) {
   const t = cruise + phase + offset;
   const rank = entity.index - (species.count - 1) * 0.5;
   const schoolX = Math.sin(rank * 1.7 + phase) * 0.045;
-  const schoolY = rank * 0.045;
+  const schoolY = rank * 0.055;
   const schoolZ = Math.cos(rank * 1.3 + phase) * 0.045;
   if (species.hero) {
     target.set(
@@ -368,6 +368,7 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         heroTriangleCount: hero?.triangleCount ?? 0,
         embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
         proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+        baseColorBackscatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
         smoothedSteering: true,
         speedCoupledTailCadence: true,
         tailCadenceMultiplierRange: [0.62, 1.35],
