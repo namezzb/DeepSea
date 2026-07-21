@@ -19,20 +19,20 @@
 
 | 物种 | 上游源目录 | 运行时模型 | 几何/骨骼 | 运动实现 |
 | --- | --- | --- | --- | --- |
-| 尖吻鲈 `Lates calcarifer` | Khronos `BarramundiFish` | `barramundi-fish.glb` | 3864 triangles、内嵌 PBR WebP | subcarangiform 鱼体/尾鳍形变、程序化胸鳍摆动与平滑转向 |
-| 欧洲金头鲷 `Dentex dentex` | `DYNAMIC/Common Dentex` | `shallow-species/common-dentex.glb` | 602 triangles | subcarangiform 顶点形变 |
-| 雀鲷 `Pomacentridae` | `DYNAMIC/Damselfish` | `shallow-species/damselfish.glb` | 346 triangles | labriform 顶点形变 |
-| 欧洲鳀鱼 `Engraulis encrasicolus` | `DYNAMIC/European Anchovy` | `shallow-species/european-anchovy.glb` | 582 triangles | clupeiform 顶点形变与群游路径 |
-| 欧洲沙丁鱼 `Sardina pilchardus` | `DYNAMIC/European Pilchard` | `shallow-species/european-pilchard.glb` | 539 triangles | clupeiform 顶点形变与群游路径 |
-| 地中海鹦嘴鱼 `Sparisoma cretense` | `DYNAMIC/Mediterranean Parrotfish/v2` | `shallow-species/mediterranean-parrotfish.glb` | 346 triangles | labriform 顶点形变 |
-| 红鲻鱼 `Mullus barbatus` | `DYNAMIC/Red Mullet` | `shallow-species/red-mullet.glb` | 787 triangles | subcarangiform 顶点形变 |
-| 欧洲海鲈 `Dicentrarchus labrax` | `DYNAMIC/Sea Bass` | `shallow-species/sea-bass.glb` | 450 triangles | subcarangiform 顶点形变 |
+| 尖吻鲈 `Lates calcarifer` | Khronos `BarramundiFish` | `barramundi-fish.glb` | 3864 triangles、内嵌 PBR WebP | body-caudal 后向传播体波、尾部主推进、胸鳍辅助、burst–coast 与转向侧倾 |
+| 欧洲金头鲷 `Dentex dentex` | `DYNAMIC/Common Dentex` | `shallow-species/common-dentex.glb` | 602 triangles | body-caudal 后向传播体波、尾部主推进与 burst–coast |
+| 雀鲷 `Pomacentridae` | `DYNAMIC/Damselfish` | `shallow-species/damselfish.glb` | 346 triangles | labriform 胸鳍主推进、尾部辅助与 burst–coast |
+| 欧洲鳀鱼 `Engraulis encrasicolus` | `DYNAMIC/European Anchovy` | `shallow-species/european-anchovy.glb` | 582 triangles | body-caudal 后向传播体波、burst–coast 与群游路径 |
+| 欧洲沙丁鱼 `Sardina pilchardus` | `DYNAMIC/European Pilchard` | `shallow-species/european-pilchard.glb` | 539 triangles | body-caudal 后向传播体波、burst–coast 与群游路径 |
+| 地中海鹦嘴鱼 `Sparisoma cretense` | `DYNAMIC/Mediterranean Parrotfish/v2` | `shallow-species/mediterranean-parrotfish.glb` | 346 triangles | labriform 胸鳍主推进、尾部辅助与 burst–coast |
+| 红鲻鱼 `Mullus barbatus` | `DYNAMIC/Red Mullet` | `shallow-species/red-mullet.glb` | 787 triangles | body-caudal 后向传播体波、尾部主推进与 burst–coast |
+| 欧洲海鲈 `Dicentrarchus labrax` | `DYNAMIC/Sea Bass` | `shallow-species/sea-bass.glb` | 450 triangles | body-caudal 后向传播体波、尾部主推进与 burst–coast |
 | 欧洲乌贼 `Sepia officinalis` | `DYNAMIC/Common Cuttlefish` | `shallow-species/common-cuttlefish.glb` | 1260 triangles、9 joints、2 clips | 上游 SkinnedMesh 鳍波动画 |
 | 赤蠵龟 `Caretta caretta` | `DYNAMIC/Loggerhead Sea Turtle` | `shallow-species/loggerhead-sea-turtle.glb` | 3154 triangles、10 joints、4 clips | 上游 SkinnedMesh 鳍肢飞行动画 |
 
 尖吻鲈和 9 个 OceanViz GLB 的 SHA-256、每张运行时纹理的 SHA-256、转换方式和精确源入口记录在 `public/assets/manifest.json`。OceanViz GLB 均与固定上游 commit 字节一致；7 种非主角鱼只在运行时对归一化后的共享几何做一次 Loop 细分，原始 GLB 与 UV 不改写。大尺寸骨骼物种只随包 1024px base-color，未加载的 normal/roughness 派生物已移除，避免无效增加 HAP 体积。
 
-Mate 60 Pro 真机报告 `artifacts/test-runs/20260721-155112-feature-F-003` 记录 7 种鱼的源网格合计 3652 triangles、细分后每物种共享网格合计 22560 triangles、全实例绘制 78592 triangles、最小单物种 1752 triangles，准备耗时 1562.4 ms；运行时对象比较确认每物种实例确实共享几何，细分前后 UV 属性均存在，motion-settled 为 39 fps。细分改善轮廓连续性，但不会产生源模型没有的鳞片、鳍条或物种解剖结构。
+当前目标 Mate 60 Pro（ALN-AL00）真机报告 `artifacts/test-runs/20260721-164020-feature-F-003` 记录 7 种鱼的源网格合计 3652 triangles、细分后每物种共享网格合计 22560 triangles、全实例绘制 78592 triangles、最小单物种 1752 triangles，准备耗时 1211.4 ms；运行时对象比较确认每物种实例确实共享几何，细分前后 UV 属性均存在。8 种鱼均使用后向传播体波，其中 6 种以 body-caudal 推进、2 种以胸鳍推进；真机采样发生 42 次 burst–coast 状态切换，最大实测侧倾 16.04°，尾部推进力度范围 0.227–1.008、胸鳍推进力度范围 0.261–1.079，motion-settled 为 42 fps。细分改善轮廓连续性，但不会产生源模型没有的鳞片、鳍条或物种解剖结构。
 
 ## 三维边界
 

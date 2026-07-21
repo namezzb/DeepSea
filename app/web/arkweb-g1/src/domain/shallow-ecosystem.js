@@ -23,7 +23,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       amplitude: 0.048,
       bodyWave: 0.013,
       pectoralAmplitude: 0.024,
-      tailSign: 1
+      tailSign: 1,
+      gait: { propulsion: 'body-caudal', posteriorStart: -0.12, dutyCycle: 0.74, burstFrequencyHz: 0.18 }
     },
     route: { center: [-0.88, 0.62, 0.12], span: [0.28, 0.12, 0.12], speed: 0.038, phase: 2.75, scale: 0.76 }
   },
@@ -39,7 +40,13 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/common-dentex-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/common-dentex-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 1.7, amplitude: 0.046, bodyWave: 0.012, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 1.7,
+      amplitude: 0.046,
+      bodyWave: 0.012,
+      tailSign: -1,
+      gait: { propulsion: 'body-caudal', posteriorStart: -0.1, dutyCycle: 0.78, burstFrequencyHz: 0.21 }
+    },
     route: { center: [-0.18, 0.16, 0.05], span: [0.92, 0.25, 0.2], speed: 0.046, phase: 0.35, scale: 0.25 }
   },
   {
@@ -51,7 +58,14 @@ export const SHALLOW_SPECIES = Object.freeze([
     count: 4,
     model: `${ASSET_ROOT}/shallow-species/damselfish.glb`,
     textures: { baseColor: `${ASSET_ROOT}/shallow-species/damselfish-base.webp` },
-    swim: { tailBeatsPerSecond: 3.2, amplitude: 0.024, bodyWave: 0.006, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 3.2,
+      amplitude: 0.024,
+      bodyWave: 0.006,
+      pectoralAmplitude: 0.034,
+      tailSign: -1,
+      gait: { propulsion: 'pectoral', posteriorStart: 0.18, dutyCycle: 0.62, burstFrequencyHz: 0.29 }
+    },
     route: { center: [0.54, 1.06, -0.18], span: [0.42, 0.27, 0.16], speed: 0.068, phase: 1.1, scale: 0.17 }
   },
   {
@@ -66,7 +80,13 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/european-anchovy-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-anchovy-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 3.8, amplitude: 0.058, bodyWave: 0.02, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 3.8,
+      amplitude: 0.058,
+      bodyWave: 0.02,
+      tailSign: -1,
+      gait: { propulsion: 'body-caudal', posteriorStart: 0.04, dutyCycle: 0.93, burstFrequencyHz: 0.34 }
+    },
     route: { center: [-0.18, 1.48, -0.62], span: [1.02, 0.2, 0.18], speed: 0.092, phase: 2.0, scale: 0.14 }
   },
   {
@@ -81,7 +101,13 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/european-pilchard-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-pilchard-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 3.5, amplitude: 0.054, bodyWave: 0.018, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 3.5,
+      amplitude: 0.054,
+      bodyWave: 0.018,
+      tailSign: -1,
+      gait: { propulsion: 'body-caudal', posteriorStart: 0.02, dutyCycle: 0.91, burstFrequencyHz: 0.31 }
+    },
     route: { center: [-0.04, -0.38, -0.32], span: [1.04, 0.22, 0.18], speed: 0.084, phase: 3.4, scale: 0.145 }
   },
   {
@@ -96,7 +122,14 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 1.6, amplitude: 0.026, bodyWave: 0.007, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 1.6,
+      amplitude: 0.026,
+      bodyWave: 0.007,
+      pectoralAmplitude: 0.036,
+      tailSign: -1,
+      gait: { propulsion: 'pectoral', posteriorStart: 0.2, dutyCycle: 0.66, burstFrequencyHz: 0.24 }
+    },
     route: { center: [0.42, -1.12, 0.12], span: [0.62, 0.24, 0.16], speed: 0.038, phase: 4.4, scale: 0.22 }
   },
   {
@@ -111,7 +144,13 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/red-mullet-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/red-mullet-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 2.0, amplitude: 0.044, bodyWave: 0.011, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 2.0,
+      amplitude: 0.044,
+      bodyWave: 0.011,
+      tailSign: -1,
+      gait: { propulsion: 'body-caudal', posteriorStart: -0.08, dutyCycle: 0.72, burstFrequencyHz: 0.23 }
+    },
     route: { center: [-0.3, -1.68, 0.62], span: [0.68, 0.12, 0.16], speed: 0.048, phase: 5.2, scale: 0.2 }
   },
   {
@@ -126,7 +165,13 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/sea-bass-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/sea-bass-normal.webp`
     },
-    swim: { tailBeatsPerSecond: 1.5, amplitude: 0.045, bodyWave: 0.012, tailSign: -1 },
+    swim: {
+      tailBeatsPerSecond: 1.5,
+      amplitude: 0.045,
+      bodyWave: 0.012,
+      tailSign: -1,
+      gait: { propulsion: 'body-caudal', posteriorStart: -0.12, dutyCycle: 0.76, burstFrequencyHz: 0.2 }
+    },
     route: { center: [-0.28, 0.8, -0.22], span: [0.88, 0.3, 0.2], speed: 0.044, phase: 0.8, scale: 0.24 }
   },
   {
@@ -163,8 +208,18 @@ export function validateShallowSpeciesCatalog(catalog = SHALLOW_SPECIES) {
   const ids = new Set(catalog.map((species) => species.id));
   const locomotionProfiles = new Set(catalog.map((species) => species.locomotion));
   const invalid = catalog.filter((species) => !species.name || !species.scientificName || !species.model || species.count < 1);
-  if (catalog.length < 10 || ids.size !== catalog.length || invalid.length > 0) {
-    throw new Error(`浅海物种目录无效：species=${catalog.length}, unique=${ids.size}, invalid=${invalid.length}`);
+  const invalidFishGaits = catalog.filter((species) => species.kind === 'fish' && (
+    !species.swim?.gait ||
+    !['body-caudal', 'pectoral'].includes(species.swim.gait.propulsion) ||
+    species.swim.gait.posteriorStart < -0.5 || species.swim.gait.posteriorStart > 0.35 ||
+    species.swim.gait.dutyCycle <= 0 || species.swim.gait.dutyCycle > 1 ||
+    species.swim.gait.burstFrequencyHz <= 0
+  ));
+  if (catalog.length < 10 || ids.size !== catalog.length || invalid.length > 0 || invalidFishGaits.length > 0) {
+    throw new Error(
+      `浅海物种目录无效：species=${catalog.length}, unique=${ids.size}, ` +
+      `invalid=${invalid.length}, invalidFishGaits=${invalidFishGaits.length}`
+    );
   }
   return {
     speciesCount: catalog.length,

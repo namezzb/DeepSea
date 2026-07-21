@@ -433,6 +433,14 @@ async function loadSceneAssets() {
   if (!ecosystemReport.speedCoupledTailCadence || !ecosystemReport.fixedBodyScale) {
     throw new Error('鱼群仍存在固定尾频或整体缩放动画');
   }
+  if (ecosystemReport.biomechanicalGait.travelingWaveSpeciesCount < 8 ||
+      ecosystemReport.biomechanicalGait.bodyCaudalSpeciesCount < 6 ||
+      ecosystemReport.biomechanicalGait.pectoralPropulsionSpeciesCount < 2 ||
+      ecosystemReport.biomechanicalGait.burstCoastSpeciesCount < 8 ||
+      !ecosystemReport.biomechanicalGait.lengthPreservingCrossSectionBend ||
+      !ecosystemReport.biomechanicalGait.normalAwareBend) {
+    throw new Error('鱼群的后传体波、胸鳍推进或截面弯曲没有达到 G1 契约');
+  }
   if (habitatReport.parallaxLayers < 3 || !habitatReport.dynamicCaustics ||
       !habitatReport.dynamicBackdropFlow || habitatReport.backgroundRefractionOctaves < 2 ||
       !habitatReport.movingIrradianceField) {
@@ -442,7 +450,8 @@ async function loadSceneAssets() {
   ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ` +
     `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
     `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · ` +
-    `${ecosystemReport.geometryRefinement.refinedFishSpeciesCount} 种低模鱼已平滑细分 · 变速尾频`;
+    `${ecosystemReport.geometryRefinement.refinedFishSpeciesCount} 种低模鱼已平滑细分 · ` +
+    `${ecosystemReport.biomechanicalGait.travelingWaveSpeciesCount} 种生物力学游姿 · burst–coast`;
   habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · ` +
     `水体折射、移动辐照与珊瑚摆动`;
   setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
@@ -455,6 +464,7 @@ async function loadSceneAssets() {
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
     baseColorBackscatterSpeciesCount: ecosystemReport.baseColorBackscatterSpeciesCount,
     geometryRefinement: ecosystemReport.geometryRefinement,
+    biomechanicalGait: ecosystemReport.biomechanicalGait,
     speedCoupledTailCadence: ecosystemReport.speedCoupledTailCadence,
     locomotionProfiles: ecosystemReport.locomotionProfiles,
     habitat: habitatReport
@@ -504,7 +514,9 @@ function verifyMotionContract(attempt = 0) {
   if (!state.g1Ready || !speciesSystem) return;
   const ecosystemReport = speciesSystem.report();
   const motionReady = ecosystemReport.movingSpeciesCount === ecosystemReport.speciesCount &&
-    ecosystemReport.visibleSpeciesCount === ecosystemReport.speciesCount;
+    ecosystemReport.visibleSpeciesCount === ecosystemReport.speciesCount &&
+    ecosystemReport.biomechanicalGait.burstCoastTransitionCount >= 2 &&
+    ecosystemReport.biomechanicalGait.maximumObservedBankDegrees >= 0.05;
   if (motionReady) {
     motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动 · ` +
       `${ecosystemReport.speciesCount} 种均进入真机镜头`;
@@ -514,13 +526,16 @@ function verifyMotionContract(attempt = 0) {
   }
   if (attempt < 18) {
     motionContract.textContent = `正在等待真实渲染进度 · ` +
-      `${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移`;
+      `${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移 · ` +
+      `${ecosystemReport.biomechanicalGait.burstCoastTransitionCount} 次节律切换`;
     if (attempt % 4 === 0) addEvent('g1-motion-contract-pending', { ecosystem: ecosystemReport, attempt });
     window.setTimeout(() => verifyMotionContract(attempt + 1), 500);
     return;
   }
   const message = `真机采样：${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移，` +
-    `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头`;
+    `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头，` +
+    `${ecosystemReport.biomechanicalGait.burstCoastTransitionCount} 次节律切换，` +
+    `最大侧倾 ${ecosystemReport.biomechanicalGait.maximumObservedBankDegrees}°`;
   console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
   motionContract.textContent = message;
   state.g1Ready = false;

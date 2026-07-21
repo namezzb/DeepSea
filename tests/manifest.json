@@ -87,7 +87,8 @@
           "高精度主角鱼 3864 面",
           "8 种鱼鳍动画",
           "7 种低模鱼已平滑细分",
-          "变速尾频",
+          "8 种生物力学游姿",
+          "burst–coast",
           "动态三维栖息地已就绪",
           "水体折射、移动辐照与珊瑚摆动",
           "10 种生物均已产生可测三维运动",
@@ -109,6 +110,13 @@
           {
             "label": "实测变速尾频",
             "pattern": "\\\"observedTailCadenceMultiplierRange\\\":\\[([0-9.]+),([0-9.]+)\\]",
+            "lowerGroup": 1,
+            "upperGroup": 2,
+            "minimumSpread": 0.15
+          },
+          {
+            "label": "实测胸鳍推进",
+            "pattern": "\\\"observedPectoralEffortRange\\\":\\[([0-9.]+),([0-9.]+)\\]",
             "lowerGroup": 1,
             "upperGroup": 2,
             "minimumSpread": 0.15

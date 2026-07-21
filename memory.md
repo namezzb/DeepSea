@@ -43,6 +43,7 @@
 - 症状：包含静态标题的所谓“开放水域”ROI 会稀释真实变化，而标题上方纯水域回放又暴露旧背景最高仅 3.88% 变化。原因：测量区域没有隔离被声称的视觉层，且旧 shader 的折射与辐照幅度确实偏弱。规则：视觉运动门禁必须把静态 UI 和主要生物排除在 ROI 外；发现纯目标区域不足时修实现而不是降低阈值。证据：2026-07-21 `20260721-141721-feature-F-003` 失败，增强双尺度折射与移动辐照后 `20260721-142405-feature-F-003` 在纯水域 4/5 组通过。
 - 症状：从 HarmonyOS 媒体库导出的真机 MP4 可以正常播放，但紧接着用 `mdls` 读取时长和分辨率全部得到 null。原因：新导出文件尚未经过 Spotlight 元数据导入，不能据此判定录屏损坏。规则：macOS 侧的视频证据校验先执行 `mdimport`，再有界重试 `mdls`；仍无数值时才失败。证据：`artifacts/device-reviews/20260721-1450-f003/metadata.txt` 的首次 null 与脚本化复跑 `20260721-150454-f003` 的 13.866 秒、890×1920 有效元数据。
 - 症状：鱼体细分在浏览器构建中通过，但 Mate 60 Pro 加载 GLB 时抛出 `TypeError: Cannot add property flatOnly, object is not extensible`。原因：`three-subdivide` 会向参数对象补默认字段，而调用方把冻结的事实配置直接传给了它。规则：调用可能补默认值或规范化参数的第三方函数时，保留冻结配置作为内部事实源，但必须传展开后的可变副本；以完整真机功能回归验证契约，而不是只凭构建通过。证据：`artifacts/test-runs/20260721-152936-feature-F-003` 失败，改传副本后 `artifacts/test-runs/20260721-153851-feature-F-003` 全量通过。
+- 症状：更换为另一台可被 HDC 正常识别的 Mate 60 Pro 后，signed HAP 仍以 `9568423 device is unauthorized` 拒绝安装。原因：USB 调试/HDC 授权与签名 Profile 的设备授权是两条独立链路；旧自动签名 Profile 没有包含新机 UDID。规则：每次更换实体目标先用 `bm get --udid` 与 DevEco/AGC 重新注册调试设备并刷新 Profile，再运行完整功能测试；不得把 HDC connected 当作 HAP 可部署，也不得用旧设备通过结果代表新机。证据：`artifacts/test-runs/20260721-162534-feature-F-003`、`artifacts/test-runs/20260721-163006-feature-F-003` 均在设备部署阶段失败。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验
