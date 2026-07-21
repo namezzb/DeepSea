@@ -187,7 +187,8 @@ function makeSwayMaterial(textures) {
       .replace('#include <begin_vertex>', `
         #include <begin_vertex>
         float deepSeaHeight = smoothstep(-0.48, 0.52, position.y);
-        float deepSeaPhase = position.x * 4.7 + position.z * 3.1;
+        float deepSeaObjectPhase = dot(modelMatrix[3].xyz, vec3(0.73, 0.41, 0.29));
+        float deepSeaPhase = position.x * 4.7 + position.z * 3.1 + deepSeaObjectPhase;
         transformed.x += sin(uDeepSeaTime * 0.66 + deepSeaPhase) * deepSeaHeight * deepSeaHeight * 0.045;
         transformed.z += cos(uDeepSeaTime * 0.51 + deepSeaPhase) * deepSeaHeight * deepSeaHeight * 0.022;
       `);
@@ -238,7 +239,9 @@ function makeSeagrass(scene) {
       .replace('#include <begin_vertex>', `
         #include <begin_vertex>
         float deepSeaBlade = smoothstep(0.0, 1.0, uv.y);
-        transformed.x += sin(uDeepSeaTime * 0.82 + position.y * 2.7 + position.x * 8.0) * deepSeaBlade * deepSeaBlade * 0.11;
+        float deepSeaObjectPhase = dot(modelMatrix[3].xyz, vec3(0.91, 0.37, 0.53));
+        transformed.x += sin(uDeepSeaTime * 0.82 + position.y * 2.7 + position.x * 8.0 + deepSeaObjectPhase)
+          * deepSeaBlade * deepSeaBlade * 0.11;
       `);
     material.userData.shader = shader;
   };
@@ -347,7 +350,6 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
       surface.material.uniforms.uTime.value = time;
       gorgonianMaterial.userData.shader && (gorgonianMaterial.userData.shader.uniforms.uDeepSeaTime.value = time);
       seagrass.material.userData.shader && (seagrass.material.userData.shader.uniforms.uDeepSeaTime.value = time);
-      heroCoral.holder.rotation.z = 0.025 + Math.sin(time * 0.22) * 0.003;
     },
     report() {
       return {

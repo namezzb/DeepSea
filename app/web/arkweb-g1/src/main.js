@@ -208,7 +208,7 @@ function initRenderer() {
       vertexLog: gl.getShaderInfoLog(vertexShader) ?? '',
       fragmentLog: gl.getShaderInfoLog(fragmentShader) ?? '',
       tags: {
-        speciesSwim: vertexSource.includes('uSwimFrequency'),
+        speciesSwim: vertexSource.includes('uTailBeatsPerSecond'),
         gorgonianSway: vertexSource.includes('deepSeaHeight'),
         seagrassCurrent: vertexSource.includes('deepSeaBlade'),
         skinnedMesh: vertexSource.includes('#define USE_SKINNING'),
@@ -361,7 +361,7 @@ async function loadSceneAssets() {
   const textureLoader = new THREE.TextureLoader();
   const directionImage = await loadDirectionPlate();
   [speciesSystem, habitat] = await Promise.all([
-    loadShallowSpeciesSystem({ scene, loader, textureLoader }),
+    loadShallowSpeciesSystem({ scene, camera, loader, textureLoader }),
     loadShallowHabitat({ scene, loader, textureLoader, directionImage })
   ]);
   heroFish = speciesSystem.hero?.node ?? null;
@@ -600,15 +600,18 @@ async function boot() {
     window.setTimeout(() => {
       if (!state.g1Ready || !speciesSystem) return;
       const ecosystemReport = speciesSystem.report();
-      if (ecosystemReport.movingSpeciesCount !== ecosystemReport.speciesCount) {
-        const message = `真机运动采样只有 ${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移`;
+      if (ecosystemReport.movingSpeciesCount !== ecosystemReport.speciesCount ||
+          ecosystemReport.visibleSpeciesCount !== ecosystemReport.speciesCount) {
+        const message = `真机采样：${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移，` +
+          `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头`;
         console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
         motionContract.textContent = message;
         state.g1Ready = false;
         setCheck('glb', 'failed', message);
         addEvent('g1-motion-contract-failed', { ecosystem: ecosystemReport });
       } else {
-        motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动`;
+        motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动 · ` +
+          `${ecosystemReport.speciesCount} 种均进入真机镜头`;
         addEvent('g1-motion-contract-passed', { ecosystem: ecosystemReport });
       }
       publishReport('motion-settled');

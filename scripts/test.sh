@@ -127,6 +127,30 @@ capture_screenshot() {
   "$HDC" -t "$HDC_TARGET" shell "rm -f $remote" >/dev/null 2>&1 || true
 }
 
+capture_motion_frames() {
+  [[ "$FEATURE_ID" == "F-003" ]] || return 0
+  local frame_dir="$RUN_DIR/motion-frames"
+  local capture_log="$frame_dir/capture.log"
+  local sample frame index remote
+  mkdir -p "$frame_dir"
+  : > "$capture_log"
+  # Six moments over roughly 10–15 seconds, with a close pair at each moment:
+  # wide spacing exposes route and lighting movement, while close pairs expose
+  # fast tail/fin deformation without relying on unavailable screen recording.
+  for sample in 1 2 3 4 5 6; do
+    for frame in 1 2; do
+      index=$(( (sample - 1) * 2 + frame ))
+      remote="/data/local/tmp/deepsea-${RUN_ID}-motion-${index}.jpeg"
+      "$HDC" -t "$HDC_TARGET" shell "snapshot_display -f $remote" >> "$capture_log" 2>&1
+      "$HDC" -t "$HDC_TARGET" file recv "$remote" "$frame_dir/frame-${index}.jpeg" >> "$capture_log" 2>&1
+      "$HDC" -t "$HDC_TARGET" shell "rm -f $remote" >/dev/null 2>&1 || true
+      [[ "$frame" == "1" ]] && sleep 0.12
+    done
+    [[ "$sample" != "6" ]] && sleep 1.45
+  done
+  shasum -a 256 "$frame_dir"/frame-*.jpeg > "$frame_dir/sha256.txt"
+}
+
 wait_for_ui_text() {
   local expected="$1"
   local timeout_seconds="$2"
@@ -153,6 +177,7 @@ collect_device_evidence() {
   sleep 2
   capture_ui after || true
   capture_screenshot || true
+  capture_motion_frames || true
   "$HDC" -t "$HDC_TARGET" shell "hilog -x" 2>/dev/null | \
     grep -E 'com\.zzb\.deepsea|DeepSea|DEEPSEA_|APP_CRASH|cppcrash|fatal signal|SIGSEGV' \
     > "$RUN_DIR/hilog-filtered.log" || true
@@ -167,6 +192,16 @@ validate_screenshot() {
   printf 'width=%s\nheight=%s\nbytes=%s\n' "$width" "$height" "$bytes" > "$RUN_DIR/screenshot-metadata.txt"
   [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$bytes" =~ ^[0-9]+$ ]] || return 1
   (( width >= min_width && height >= min_height && bytes >= min_bytes ))
+}
+
+validate_motion_frames() {
+  [[ "$FEATURE_ID" == "F-003" ]] || return 0
+  local frame_dir="$RUN_DIR/motion-frames"
+  local frame_count unique_count
+  frame_count="$(find "$frame_dir" -type f -name 'frame-*.jpeg' -size +0c | wc -l | tr -d ' ')"
+  unique_count="$(awk '{print $1}' "$frame_dir/sha256.txt" | sort -u | wc -l | tr -d ' ')"
+  printf 'frames=%s\nunique_hashes=%s\n' "$frame_count" "$unique_count" > "$frame_dir/summary.txt"
+  (( frame_count == 12 && unique_count >= 6 ))
 }
 
 run_device_ui() {
@@ -224,6 +259,10 @@ run_device_ui() {
     | tee "$RUN_DIR/runtime-verification.log"
   if ! validate_screenshot; then
     echo "截图尺寸或文件大小未满足测试清单。" >&2
+    return 1
+  fi
+  if ! validate_motion_frames; then
+    echo "F-003 真机连续帧数量或动态唯一性不足。" >&2
     return 1
   fi
 }

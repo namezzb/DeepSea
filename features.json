@@ -257,6 +257,8 @@
           "2026-07-21 — F-003 扩展为 10 种/22 个浅海生物和 5 类运动：8 种鱼使用 OceanViz 纹理 GLB 与物种参数化鱼体/尾鳍形变，欧洲乌贼和赤蠵龟保留上游 SkinnedMesh 动画；所有模型固定于 OceanViz commit `80bcff2be7d9b617139631cc228fa5901bdc0883`，来源、三角面、骨骼/clip、纹理派生、SHA-256 与 EUPL-1.2 边界已写入 `app/web/arkweb-g1/ASSETS.md` 和资产 manifest。",
           "2026-07-21 — 浅海正式场景改为实时三维基座：最远导演图映射到动态 shader 平面，前方包含位移海床、独立焦散、水面、13 个摆动海扇、42 株海草、摄影测量 PBR coral、动态光照和四层视差；生成图不再被表述为完整三维海洋。真机视觉复核后降低霓虹暖光、海草片宽度和焦散强度。",
           "2026-07-21 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 最终全量通过：运行器先刷新 ArkWeb bundle，Hypium/ArkXTest 2/2，双 UI 快照包含 10 种生态、5 类运动、动态栖息地和 10/10 位移契约，运动探针 268 -> 391；`motion-settled` 记录 Maleoon 910、45 fps、movingSpeciesCount=10、totalDistance=1.739，且未出现 shader 编译、WebGL 非法操作、网络或资源错误。1260×2720 截图 303003 bytes 与 5 张连续真机帧归档在 `artifacts/test-runs/20260721-111209-feature-F-003`。",
+          "2026-07-21 — 对 8 个 OceanViz 鱼类 GLB 逐一检查最长轴两端顶点截面，确认原始 `-Z`／归一化后 `-X` 为尾鳍；据此把错误作用于鱼头侧的形变权重改到尾鳍，修复骨骼模型缩放后的中心偏移，并把鱼群改为同向紧相位巡游、1.15–3.8 Hz 物种化尾频和约 18° 最大常规俯仰。海扇与海草 shader 同时加入逐对象错相，硬珊瑚不再整体摇摆。",
+          "2026-07-21 — 最终 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、运动探针 141 -> 266；`motion-settled` 为 46 fps、movingSpeciesCount=10、visibleSpeciesCount=10，shader/WebGL/资源/网络禁止日志无命中。1260×2720 截图 302759 bytes 与约 10–15 秒内采集的 12 张连续真机帧（12 个唯一哈希）归档在 `artifacts/test-runs/20260721-120007-feature-F-003`。",
           "2026-07-21 — 机器验收已通过，但 AC-01/AC-02 中‘游动符合真实场景、电影级写实幻想’仍需用户查看真机连续画面签字，因此保持 implemented/partial，不标记 verified。"
         ]
       }

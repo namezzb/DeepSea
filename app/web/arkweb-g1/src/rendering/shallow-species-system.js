@@ -3,6 +3,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { SHALLOW_SPECIES, validateShallowSpeciesCatalog } from '../domain/shallow-ecosystem.js';
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
+const MAX_CRUISE_VERTICAL_SLOPE = 0.325;
 
 function firstMesh(root) {
   let source;
@@ -31,12 +32,17 @@ function normalizeAnimatedModel(root) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
   const longest = Math.max(size.x, size.y, size.z);
-  root.position.sub(center);
   root.scale.setScalar(1 / Math.max(longest, 0.001));
   if (size.z >= size.x && size.z >= size.y) root.rotation.y = Math.PI / 2;
   if (size.y >= size.x && size.y >= size.z) root.rotation.z = Math.PI / 2;
+  // Center only after scale and axis normalization. Translating by the source
+  // center first leaves the translation unscaled in Object3D's T*R*S matrix,
+  // which can put a correctly routed SkinnedMesh visibly outside its entity.
+  root.updateMatrixWorld(true);
+  const normalizedCenter = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
+  root.position.sub(normalizedCenter);
+  root.updateMatrixWorld(true);
 }
 
 async function loadTextureSet(textureLoader, definition) {
@@ -77,17 +83,17 @@ function makeSwimmingMaterial(textures, species, phase) {
     envMapIntensity: species.hero ? 0.5 : 0.62
   });
   material.name = `species:${species.id}:swim`;
-  const { frequency, amplitude, bodyWave, tailSign } = species.swim;
+  const { tailBeatsPerSecond, amplitude, bodyWave, tailSign } = species.swim;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDeepSeaTime = { value: 0 };
-    shader.uniforms.uSwimFrequency = { value: frequency };
+    shader.uniforms.uTailBeatsPerSecond = { value: tailBeatsPerSecond };
     shader.uniforms.uSwimAmplitude = { value: amplitude };
     shader.uniforms.uBodyWave = { value: bodyWave };
     shader.uniforms.uSwimPhase = { value: phase };
     shader.uniforms.uTailSign = { value: tailSign };
     const uniforms = `
       uniform float uDeepSeaTime;
-      uniform float uSwimFrequency;
+      uniform float uTailBeatsPerSecond;
       uniform float uSwimAmplitude;
       uniform float uBodyWave;
       uniform float uSwimPhase;
@@ -104,11 +110,12 @@ function makeSwimmingMaterial(textures, species, phase) {
         float deepSeaAxial = position.x * uTailSign;
         float deepSeaTailWeight = smoothstep(-0.16, 0.5, deepSeaAxial);
         deepSeaTailWeight *= deepSeaTailWeight;
-        float deepSeaWave = sin(uDeepSeaTime * uSwimFrequency + uSwimPhase + deepSeaAxial * 8.4);
+        float deepSeaBeat = uDeepSeaTime * uTailBeatsPerSecond * 6.28318530718;
+        float deepSeaWave = sin(deepSeaBeat + uSwimPhase + deepSeaAxial * 8.4);
         transformed.z += deepSeaWave * uSwimAmplitude * deepSeaTailWeight;
-        transformed.z += sin(uDeepSeaTime * uSwimFrequency * 0.34 + uSwimPhase + deepSeaAxial * 3.1)
+        transformed.z += sin(deepSeaBeat * 0.34 + uSwimPhase + deepSeaAxial * 3.1)
           * uBodyWave * smoothstep(-0.48, 0.42, deepSeaAxial);
-        transformed.y += cos(uDeepSeaTime * uSwimFrequency * 0.48 + uSwimPhase + deepSeaAxial * 4.2)
+        transformed.y += cos(deepSeaBeat * 0.48 + uSwimPhase + deepSeaAxial * 4.2)
           * uSwimAmplitude * 0.1 * deepSeaTailWeight;
       `);
     material.userData.shader = shader;
@@ -134,7 +141,7 @@ function makeEntity(species, index, visual, material, mixer) {
   node.userData.speciesId = species.id;
   node.userData.speciesName = species.name;
   node.add(visual);
-  const phase = (index / Math.max(species.count, 1)) * Math.PI * 2 + species.id.length * 0.41;
+  const phase = species.route.phase + index * 0.16;
   return {
     species,
     index,
@@ -149,32 +156,39 @@ function makeEntity(species, index, visual, material, mixer) {
     tangent: new THREE.Vector3(),
     baseQuaternion: new THREE.Quaternion(),
     bankQuaternion: new THREE.Quaternion(),
-    distanceTravelled: 0
+    distanceTravelled: 0,
+    visibleFrames: 0
   };
 }
 
 function sampleRoute(entity, time, offset, target) {
   const { species, phase } = entity;
   const { center, span, speed } = species.route;
-  const direction = entity.index % 2 === 0 ? 1 : -1;
-  const t = time * speed * direction + phase + offset;
+  // A school shares one direction and a tight phase window. The slow secondary
+  // term gives natural cruise/coast variation without reversing the route.
+  const cruise = time * speed + Math.sin(time * speed * 3 + phase) * 0.11;
+  const t = cruise + phase + offset;
+  const rank = entity.index - (species.count - 1) * 0.5;
+  const schoolX = Math.sin(rank * 1.7 + phase) * 0.045;
+  const schoolY = rank * 0.045;
+  const schoolZ = Math.cos(rank * 1.3 + phase) * 0.045;
   if (species.hero) {
     target.set(
-      center[0] + Math.sin(t * 2.0) * span[0],
-      center[1] + Math.sin(t * 1.37 + 0.6) * span[1],
-      center[2] + Math.cos(t * 1.11) * span[2]
+      center[0] + Math.sin(t * 2.0) * span[0] + schoolX,
+      center[1] + Math.sin(t * 1.37 + 0.6) * span[1] + schoolY,
+      center[2] + Math.cos(t * 1.11) * span[2] + schoolZ
     );
     return target;
   }
   target.set(
-    center[0] + Math.sin(t) * span[0],
-    center[1] + Math.sin(t * 1.91 + phase * 0.23) * span[1],
-    center[2] + Math.cos(t * 1.33 + phase * 0.17) * span[2]
+    center[0] + Math.sin(t) * span[0] + schoolX,
+    center[1] + Math.sin(t * 1.91 + phase * 0.23) * span[1] + schoolY,
+    center[2] + Math.cos(t * 1.33 + phase * 0.17) * span[2] + schoolZ
   );
   return target;
 }
 
-export async function loadShallowSpeciesSystem({ scene, loader, textureLoader }) {
+export async function loadShallowSpeciesSystem({ scene, camera, loader, textureLoader }) {
   const catalogReport = validateShallowSpeciesCatalog();
   const entities = [];
   const intersectables = [];
@@ -237,12 +251,30 @@ export async function loadShallowSpeciesSystem({ scene, loader, textureLoader })
         sampleRoute(entity, time, 0, entity.position);
         sampleRoute(entity, time, 0.018, entity.nextPosition);
         entity.tangent.subVectors(entity.nextPosition, entity.position).normalize();
+        if (entity.species.kind === 'fish') {
+          const horizontal = Math.hypot(entity.tangent.x, entity.tangent.z);
+          if (horizontal > 0.0001) {
+            entity.tangent.y = THREE.MathUtils.clamp(
+              entity.tangent.y,
+              -horizontal * MAX_CRUISE_VERTICAL_SLOPE,
+              horizontal * MAX_CRUISE_VERTICAL_SLOPE
+            );
+            entity.tangent.normalize();
+          }
+        }
         entity.baseQuaternion.setFromUnitVectors(X_AXIS, entity.tangent);
         const bank = THREE.MathUtils.clamp(entity.tangent.y * -0.65, -0.22, 0.22);
         entity.bankQuaternion.setFromAxisAngle(X_AXIS, bank);
         entity.node.position.copy(entity.position);
         entity.node.quaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
+        if (entity.species.locomotion === 'labriform') {
+          entity.node.rotateX(Math.sin(time * entity.species.swim.tailBeatsPerSecond * Math.PI * 2 + entity.phase) * 0.025);
+        }
         entity.node.scale.setScalar(entity.species.route.scale * (0.985 + Math.sin(time * 0.7 + entity.phase) * 0.015));
+        const projected = entity.node.position.clone().project(camera);
+        if (Math.abs(projected.x) <= 0.94 && Math.abs(projected.y) <= 0.94 && projected.z >= -1 && projected.z <= 1) {
+          entity.visibleFrames += 1;
+        }
         if (entity.previous.lengthSq() > 0) entity.distanceTravelled += entity.position.distanceTo(entity.previous);
         entity.previous.copy(entity.position);
         if (entity.material?.userData.shader) {
@@ -253,6 +285,7 @@ export async function loadShallowSpeciesSystem({ scene, loader, textureLoader })
     },
     report() {
       const movingSpecies = new Set(entities.filter((entity) => entity.distanceTravelled > 0.002).map((entity) => entity.species.id));
+      const visibleSpecies = new Set(entities.filter((entity) => entity.visibleFrames > 0).map((entity) => entity.species.id));
       return {
         ...catalogReport,
         species: SHALLOW_SPECIES.map(({ id, name, scientificName, locomotion, count }) => ({
@@ -260,6 +293,15 @@ export async function loadShallowSpeciesSystem({ scene, loader, textureLoader })
         })),
         skinnedSpecies: SHALLOW_SPECIES.filter((species) => species.kind !== 'fish').map((species) => species.id),
         movingSpeciesCount: movingSpecies.size,
+        visibleSpeciesCount: visibleSpecies.size,
+        schoolDirectionPolicy: 'coherent-per-species',
+        maxFishCruisePitchDegrees: Number(
+          THREE.MathUtils.radToDeg(Math.atan(MAX_CRUISE_VERTICAL_SLOPE)).toFixed(1)
+        ),
+        tailBeatRangeHz: [
+          Math.min(...SHALLOW_SPECIES.filter((species) => species.swim).map((species) => species.swim.tailBeatsPerSecond)),
+          Math.max(...SHALLOW_SPECIES.filter((species) => species.swim).map((species) => species.swim.tailBeatsPerSecond))
+        ],
         totalDistance: Number(entities.reduce((sum, entity) => sum + entity.distanceTravelled, 0).toFixed(3))
       };
     }

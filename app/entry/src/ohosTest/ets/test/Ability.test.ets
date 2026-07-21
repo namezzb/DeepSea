@@ -38,12 +38,14 @@ export default function abilityTest() {
         abilityName: 'EntryAbility'
       };
       await delegator.startAbility(want);
-      await driver.delayMs(2200);
+      await driver.delayMs(500);
 
       const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
+      const ready: Component = await driver.waitForComponent(ON.text('原生反向调用已通过'), 10000);
       const status: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-status'), 5000);
       const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
       expect(web !== undefined).assertTrue();
+      expect(ready !== undefined).assertTrue();
       expect(await status.getText()).assertEqual('原生反向调用已通过');
 
       await hotspot.click();

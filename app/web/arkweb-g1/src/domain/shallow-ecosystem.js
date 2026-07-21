@@ -21,8 +21,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       normal: `${ASSET_ROOT}/oceanviz-grouper-normal.png`,
       roughness: `${ASSET_ROOT}/oceanviz-grouper-roughness.png`
     },
-    swim: { frequency: 2.35, amplitude: 0.052, bodyWave: 0.014, tailSign: 1 },
-    route: { center: [-0.94, 0.62, 0.02], span: [0.22, 0.12, 0.12], speed: 0.018, scale: 0.72 }
+    swim: { tailBeatsPerSecond: 1.15, amplitude: 0.052, bodyWave: 0.014, tailSign: -1 },
+    route: { center: [-0.94, 0.62, 0.12], span: [0.24, 0.12, 0.12], speed: 0.035, phase: 2.75, scale: 0.72 }
   },
   {
     id: 'common-dentex',
@@ -36,8 +36,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/common-dentex-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/common-dentex-normal.webp`
     },
-    swim: { frequency: 3.0, amplitude: 0.046, bodyWave: 0.012, tailSign: 1 },
-    route: { center: [0.2, 0.18, -0.72], span: [1.34, 0.28, 0.25], speed: 0.026, scale: 0.24 }
+    swim: { tailBeatsPerSecond: 1.7, amplitude: 0.046, bodyWave: 0.012, tailSign: -1 },
+    route: { center: [-0.18, 0.16, 0.05], span: [0.92, 0.25, 0.2], speed: 0.046, phase: 0.35, scale: 0.25 }
   },
   {
     id: 'damselfish',
@@ -48,8 +48,8 @@ export const SHALLOW_SPECIES = Object.freeze([
     count: 3,
     model: `${ASSET_ROOT}/shallow-species/damselfish.glb`,
     textures: { baseColor: `${ASSET_ROOT}/shallow-species/damselfish-base.webp` },
-    swim: { frequency: 4.8, amplitude: 0.024, bodyWave: 0.006, tailSign: 1 },
-    route: { center: [0.82, 1.08, -1.02], span: [0.46, 0.3, 0.2], speed: 0.044, scale: 0.13 }
+    swim: { tailBeatsPerSecond: 3.2, amplitude: 0.024, bodyWave: 0.006, tailSign: -1 },
+    route: { center: [0.54, 1.06, -0.18], span: [0.42, 0.27, 0.16], speed: 0.068, phase: 1.1, scale: 0.15 }
   },
   {
     id: 'european-anchovy',
@@ -63,8 +63,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/european-anchovy-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-anchovy-normal.webp`
     },
-    swim: { frequency: 6.2, amplitude: 0.058, bodyWave: 0.02, tailSign: 1 },
-    route: { center: [-0.12, 1.42, -1.68], span: [1.5, 0.22, 0.24], speed: 0.052, scale: 0.105 }
+    swim: { tailBeatsPerSecond: 3.8, amplitude: 0.058, bodyWave: 0.02, tailSign: -1 },
+    route: { center: [-0.18, 1.48, -0.62], span: [1.02, 0.2, 0.18], speed: 0.092, phase: 2.0, scale: 0.12 }
   },
   {
     id: 'european-pilchard',
@@ -78,8 +78,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/european-pilchard-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/european-pilchard-normal.webp`
     },
-    swim: { frequency: 5.8, amplitude: 0.054, bodyWave: 0.018, tailSign: 1 },
-    route: { center: [0.08, -0.42, -1.42], span: [1.52, 0.24, 0.2], speed: 0.048, scale: 0.11 }
+    swim: { tailBeatsPerSecond: 3.5, amplitude: 0.054, bodyWave: 0.018, tailSign: -1 },
+    route: { center: [-0.04, -0.38, -0.32], span: [1.04, 0.22, 0.18], speed: 0.084, phase: 3.4, scale: 0.125 }
   },
   {
     id: 'mediterranean-parrotfish',
@@ -93,8 +93,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-normal.webp`
     },
-    swim: { frequency: 2.7, amplitude: 0.026, bodyWave: 0.007, tailSign: 1 },
-    route: { center: [0.58, -1.18, -0.48], span: [0.7, 0.28, 0.18], speed: 0.021, scale: 0.2 }
+    swim: { tailBeatsPerSecond: 1.6, amplitude: 0.026, bodyWave: 0.007, tailSign: -1 },
+    route: { center: [0.42, -1.12, 0.12], span: [0.62, 0.24, 0.16], speed: 0.038, phase: 4.4, scale: 0.22 }
   },
   {
     id: 'red-mullet',
@@ -108,8 +108,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/red-mullet-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/red-mullet-normal.webp`
     },
-    swim: { frequency: 3.4, amplitude: 0.044, bodyWave: 0.011, tailSign: 1 },
-    route: { center: [-0.22, -1.72, 0.16], span: [0.82, 0.12, 0.18], speed: 0.024, scale: 0.18 }
+    swim: { tailBeatsPerSecond: 2.0, amplitude: 0.044, bodyWave: 0.011, tailSign: -1 },
+    route: { center: [-0.3, -1.68, 0.62], span: [0.68, 0.12, 0.16], speed: 0.048, phase: 5.2, scale: 0.2 }
   },
   {
     id: 'sea-bass',
@@ -123,8 +123,8 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/sea-bass-base.webp`,
       normal: `${ASSET_ROOT}/shallow-species/sea-bass-normal.webp`
     },
-    swim: { frequency: 2.9, amplitude: 0.045, bodyWave: 0.012, tailSign: 1 },
-    route: { center: [-0.3, 0.82, -1.06], span: [1.06, 0.35, 0.26], speed: 0.025, scale: 0.22 }
+    swim: { tailBeatsPerSecond: 1.5, amplitude: 0.045, bodyWave: 0.012, tailSign: -1 },
+    route: { center: [-0.28, 0.8, -0.22], span: [0.88, 0.3, 0.2], speed: 0.044, phase: 0.8, scale: 0.24 }
   },
   {
     id: 'common-cuttlefish',
@@ -138,7 +138,7 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/common-cuttlefish-base.webp`
     },
     clipIndex: 0,
-    route: { center: [0.72, 0.02, -0.2], span: [0.52, 0.22, 0.2], speed: 0.015, scale: 0.27 }
+    route: { center: [0.58, 0.02, 0.34], span: [0.46, 0.2, 0.16], speed: 0.026, phase: 3.8, scale: 0.29 }
   },
   {
     id: 'loggerhead-sea-turtle',
@@ -152,7 +152,7 @@ export const SHALLOW_SPECIES = Object.freeze([
       baseColor: `${ASSET_ROOT}/shallow-species/loggerhead-sea-turtle-base.webp`
     },
     clipIndex: 3,
-    route: { center: [0.28, 1.92, -2.34], span: [1.02, 0.22, 0.3], speed: 0.009, scale: 0.38 }
+    route: { center: [0.18, 1.88, -0.92], span: [0.86, 0.2, 0.24], speed: 0.016, phase: 1.7, scale: 0.38 }
   }
 ]);
 
