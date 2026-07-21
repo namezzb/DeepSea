@@ -11,6 +11,7 @@ import { loadShallowHabitat } from './rendering/shallow-habitat.js';
 import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
+const MAX_RENDER_PIXEL_RATIO = 1.7;
 const pageParams = new URLSearchParams(window.location.search);
 const DIRECTION_PLATES = Object.freeze({
   photoreal: {
@@ -123,6 +124,24 @@ function updateSummary() {
   }
 }
 
+function rasterizationReport() {
+  if (!renderer) return null;
+  const drawingBuffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const devicePixelRatio = window.devicePixelRatio || 1;
+  const expectedWidth = window.innerWidth * devicePixelRatio;
+  const expectedHeight = window.innerHeight * devicePixelRatio;
+  return {
+    cssViewport: [window.innerWidth, window.innerHeight],
+    devicePixelRatio,
+    rendererPixelRatio: renderer.getPixelRatio(),
+    drawingBuffer: [drawingBuffer.x, drawingBuffer.y],
+    physicalCoverage: [
+      Number((drawingBuffer.x / expectedWidth).toFixed(3)),
+      Number((drawingBuffer.y / expectedHeight).toFixed(3))
+    ]
+  };
+}
+
 function snapshot() {
   return {
     gate: 'F-003/G1',
@@ -140,6 +159,7 @@ function snapshot() {
       pbrCorals: Number(Boolean(heroCoral)),
       directionPlate: directionPlate.variant,
       antialiasing: 'FXAA + high-DPR',
+      rasterization: rasterizationReport(),
       ecosystem: speciesSystem?.report() ?? null,
       habitat: habitat?.report() ?? null
     },
@@ -220,7 +240,7 @@ function initRenderer() {
   const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
   if (!isWebGL2) throw new Error(`需要 WebGL2，实际上下文为 ${gl?.constructor?.name ?? 'unknown'}`);
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_RENDER_PIXEL_RATIO));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setClearColor(0x031824, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

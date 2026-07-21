@@ -6,12 +6,12 @@
 ## 当前焦点
 
 - 当前功能：`F-003` — 竖屏浅海电影级黄金切片（G1）。
-- 状态：`implemented/partial`。当前是可扩展的实时三维浅海基座，不再是 2.5D 场景：10 种/22 个 OceanViz 生物、5 类运动、位移海床、动态焦散/水面、13 个海扇、42 株海草、摄影测量 PBR 珊瑚、动态光照和四层视差均已接入；高分辨率导演图只作为最远动态 shader 层。鱼群已改为同向聚群与物种化尾频，8 种鱼的形变已由误作用于鱼头修正为真实尾鳍侧，常规巡游俯仰限制为约 18°。机器验收已通过，仍需用户查看真机连续画面确认“游动与整体真实感”，因此不得标为 verified。
-- 最近验证：2026-07-21 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2，运动探针 `141 -> 266`；`motion-settled` 记录 46 fps、10/10 种产生位移且进入真机镜头、物种化尾频 1.15–3.8 Hz，shader/WebGL/资源/网络禁止日志无命中。1260×2720 截图和约 10–15 秒内采集的 12 张真机连续帧（12 个唯一哈希）在 `artifacts/test-runs/20260721-120007-feature-F-003/`。
+- 状态：`implemented/partial`。当前是可扩展的实时三维浅海基座，不再是 2.5D 场景：10 种/22 个 OceanViz 生物、5 类运动、位移海床、动态焦散/水面、13 个海扇、42 株海草、摄影测量 PBR 珊瑚、动态光照和四层视差均已接入；高分辨率导演图只作为最远动态 shader 层。鱼群已改为同向聚群与物种化尾频，8 种鱼的形变已由误作用于鱼头修正为真实尾鳍侧，常规巡游俯仰限制为约 18°。运行报告现会记录 CSS 视口、设备/渲染 DPR、drawing buffer 和物理像素覆盖率。机器验收已通过，仍需用户查看真机连续画面确认“游动与整体真实感”，因此不得标为 verified。
+- 最近验证：2026-07-21 — 最终仓库状态以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、运动探针 `115 -> 190`、10/10 种产生位移且入镜、12 张连续帧为 12 个唯一哈希，shader/WebGL/资源/网络禁止日志无命中；报告确认 CSS `388×837`、设备 DPR 3.25、渲染 DPR 1.7、drawing buffer `659×1422`。由于本轮发生在多轮 A/B 压力测试后，热态记录为 25–26 fps，仅作为 F-004 风险；同日独立冷态基线仍为 `artifacts/test-runs/20260721-120007-feature-F-003/` 的 40–46 fps。最终回归证据在 `artifacts/test-runs/20260721-122318-feature-F-003/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。G0 实体目标为 HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）；`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=2MM0223A26000093`。运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：用户在 Mate 60 Pro 上评审最终连续画面，或对照 `artifacts/test-runs/20260721-120007-feature-F-003/screenshot.jpeg` 与 `motion-frames/` 提出最多三个具体差异；通过后才把 F-003 标为 verified 并进入 F-004/G2。
+- 下一步：用户在 Mate 60 Pro 上评审最终连续画面，或对照 `artifacts/test-runs/20260721-120007-feature-F-003/screenshot.jpeg` 与 `motion-frames/` 提出最多三个具体差异；通过后才把 F-003 标为 verified。随后由 F-004/G2 单独验证 10–15 分钟热稳定和动态分辨率预算，不把本轮短切片或连续压力复测外推为 G2 结论。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -53,3 +53,4 @@
 - 2026-07-20 — F-003/G1 主角鱼材质收敛：审查 OceanViz 同库 Damselfish、Mahi Mahi 和 Parrotfish 后保留完整 2K PBR Grouper，把主角改为完全不透明、启用深度写入并压成深水青灰，消除旧版透底白腹；Mate 60 Pro 真机门禁 2/2、运动探针 `25 -> 212`、1260×2720 截图通过，仍待用户 95% 美学签字。
 - 2026-07-21 — F-003/G1 从单主鱼/实例鱼/远景底板升级为实时三维生态基座：固定 OceanViz EUPL-1.2 commit 扩展到 10 种/22 个生物，加入物种化形变与两类骨骼动画、位移海床、动态水面/焦散、海扇和海草；明确 `img2threejs` 不是图生 3D 引擎，只采用其分阶段视觉门禁。运行器同步固化 Vite 先构建和语义就绪等待，最终 Mate 60 Pro 全量通过、运动探针 `268 -> 391`、10/10 位移、稳定阶段 45 fps；仍待用户连续画面签字。
 - 2026-07-21 — F-003/G1 游姿与真机评审证据收敛：修正 SkinnedMesh 缩放前平移导致的骨骼模型偏心，8 个鱼类 GLB 的顶点端面共同证明尾鳍位于归一化后的 `-X`，据此把 shader 形变从鱼头改回尾鳍；鱼群改为同向紧相位巡游、尾频按物种分布为 1.15–3.8 Hz、常规鱼俯仰限制约 18°，软珊瑚与海草按对象错相摆动。runner 新增约 10–15 秒的 12 帧真机序列并拒绝低于 6 个唯一哈希；最终 Mate 60 Pro 2/2、运动探针 `141 -> 266`、46 fps、10/10 位移与入镜，仍待用户视觉签字。
+- 2026-07-21 — F-003/G1 真机栅格预算审计：运行报告新增 CSS 视口、设备/渲染 DPR、drawing buffer 与物理像素覆盖率。Mate 60 Pro 实测 CSS `388×837`、设备 DPR 3.25；2.0× 为 `776×1674`、1.85× 为 `717×1548`，连续阶段约 20–24 fps，均被淘汰；恢复 1.7× 安全基线。连续多轮压力复测同时暴露热态降频，归入 F-004/G2，不把短时或热态单点 fps 当长期预算。
