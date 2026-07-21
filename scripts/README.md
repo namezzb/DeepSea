@@ -4,7 +4,8 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `build.sh` | 用 DevEco Studio 内置 Hvigor 构建应用 HAP。 |
+| `build-web.sh` | 将 ArkWeb G1 源码与离线资产构建到 HAP 的 rawfile 目录；缺少依赖时失败关闭。 |
+| `build.sh` | 先构建 ArkWeb 离线包，再用 DevEco Studio 内置 Hvigor 构建应用 HAP。 |
 | `find-hap.sh` | 定位应用或 ohosTest HAP；优先选择签名产物。 |
 | `dev.sh` | 构建 HAP，再委托设备脚本部署并启动。 |
 | `device.sh` | 等待本地 HDC 目标，按需启动模拟器，安装并启动应用。 |

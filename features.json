@@ -184,18 +184,20 @@
       "kind": "spike",
       "area": "rendering",
       "title": "竖屏浅海电影级黄金切片（G1）",
-      "description": "评审者能在目标竖屏画幅中观看一段 10–15 秒的浅海黄金切片，用真实动画、PBR 主珊瑚、水体与光柱判断 Three.js 路线是否具备电影级写实幻想潜力。",
+      "description": "评审者能在目标 Mate 60 Pro 竖屏观看一段 10–15 秒的实时三维浅海黄金切片，以至少 10 种可辨识生物、物种化游动、动态水体/光照/珊瑚和设计稿构图判断 Three.js 路线是否具备电影级写实幻想潜力。",
       "release": "v1",
       "priority": "P0",
       "order": 30,
       "status": "implemented",
       "dependsOn": ["F-002"],
       "scope": [
-        "一条具有骨骼或可信形变动画的主角鱼、一个 PBR hero coral cluster、代表性水体、光柱和竖屏构图。",
-        "使用发布许可明确或自制的离线载荷，并保留可点击测试热点。"
+        "至少 10 种浅海鱼类及其他生物；每种具有可测三维路线，并按骨骼动画或物种化可信形变产生游动。",
+        "实时三维位移海床、水面、焦散、海扇、海草、PBR hero coral、动态光照和至少三层视差；高分辨率导演图只允许作为最远背景层。",
+        "使用发布许可明确或自制的完全离线载荷，记录来源、固定版本、派生关系与审核状态，并保留可点击测试热点。",
+        "构建、自动化验收、截图和连续画面评审始终以指定 HUAWEI Mate 60 Pro 真机为准。"
       ],
       "outOfScope": [
-        "完整珊瑚花园、四带内容量和最终低端设备降级。"
+        "四个主生态带的完整内容量、任意自由镜头下的无限海洋、最终低端设备降级和发布级全物种资产精修。"
       ],
       "sourceRefs": [
         {
@@ -205,6 +207,10 @@
         {
           "path": "CONTEXT.md",
           "sections": ["电影级写实幻想", "竖屏深潜"]
+        },
+        {
+          "path": "docs/research/2026-07-21-img2threejs-shallows-3d-pipeline/decision.md",
+          "sections": ["采用", "不采用", "可替换边界"]
         }
       ],
       "acceptanceScenarios": [
@@ -219,11 +225,17 @@
           "given": "目标真机录屏、截图和资源清单已经归档",
           "when": "用户进行电影级写实幻想视觉评审",
           "then": "评审结论明确为通过或列出具体未通过项；未通过时状态不得标为 verified"
+        },
+        {
+          "id": "AC-03",
+          "given": "10 种生物和动态三维栖息地已经在指定 Mate 60 Pro 加载",
+          "when": "自动化采集连续帧、三维位移、shader 与 WebGL 运行日志",
+          "then": "10/10 种均产生可测三维运动，焦散、水面、珊瑚和海草持续更新，且没有 shader 编译失败、WebGL 非法操作、网络回退或资源缺失"
         }
       ],
       "verification": {
         "state": "partial",
-        "checkedAt": "2026-07-20",
+        "checkedAt": "2026-07-21",
         "evidence": [
           "2026-07-20 — G1 曾使用 NPS Public Domain `Seafan` 真实摄影的 1800×2700 WebP 作为 2.5D 构图底板，并保留仓内设计裁切作为 `plate=design` A/B 基准；实时层为 1 条仅尾部高频形变、低频脊柱弯曲且沿头部方向游动的 OceanViz Grouper PBR 主角鱼、21 条分三组独立路径的 Barramundi 实例鱼、1 株 Smithsonian 摄影测量 PBR 珊瑚、水下粒子与光柱；底板不是自由镜头实时珊瑚花园，来源、哈希和边界写入 `app/web/arkweb-g1/ASSETS.md`。",
           "2026-07-20 — 所有视觉与模型载荷随包离线；私有 HTTPS 同源只允许已知 `$rawfile` 路径，未知路径返回 404，CSP 限制为 self/data/blob；Grouper 的 baseColor/normal/roughness、Barramundi 的 baseColor/normal 和 Corallium sp. 的 baseColor/normal/AO 均被设为实际加载条件。OceanViz Grouper 固定于 commit `80bcff2be7d9b617139631cc228fa5901bdc0883`，以 EUPL-1.2 随包保留许可与源文件入口；Smithsonian Corallium sp. 为 CC0、100k 三角面、2K 贴图标准 GLB，文件 SHA-256 为 `aa97bd6d3821299203a7ee0ea2a944cdf5b1dba30a473729d06fa01d5da62407`。",
@@ -240,7 +252,12 @@
           "2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 以高分辨率写实底板全量通过：Hypium/ArkXTest 2/2、3 个离线 GLB、PBR/KTX2、桥接、点选、前后台恢复、运行契约与禁止日志通过，运动探针 29 -> 216；1260×2720 真机截图归档在 `artifacts/test-runs/20260720-234233-feature-F-003`。生成底板不证明生物学结构或自由镜头全三维生态。",
           "2026-07-20 — 检查 OceanViz 同一 EUPL-1.2 源库中的 Damselfish、Mahi Mahi 与 Mediterranean Parrotfish 后，因 Damselfish 仅 346 三角形、512×256 底色且法线接近平面，Mahi Mahi 物种轮廓和黄绿色与设计不符，均未替换当前具有完整 2K baseColor/normal 与 1K roughness 的 Grouper；候选只进入临时审查目录。",
           "2026-07-20 — Grouper 主角由 opacity 0.94、透明混合且关闭深度写入改为完全不透明、启用深度写入并压成深水青灰；Mate 60 Pro `artifacts/test-runs/20260720-235442-feature-F-003` 对照截图中背景不再透过鱼腹，眼、鳃盖、鳍与体表边界更清楚。`./run.sh test feature F-003` 全量通过，UiTest 2/2、运行契约和禁止日志通过，运动探针 25 -> 212。",
-          "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。"
+          "2026-07-20 — AC-02 的用户视觉评审尚未签字，因此只记 implemented/partial，不声明 95% 美学通过，也不把 F-003 标为 verified。",
+          "2026-07-21 — 深检 `img2threejs` 固定提交 `a2907eb5b0d00d6792150948f904eb901dc202c4`：它是 reference-to-code 重建工作流，不是摄影测量或网格提取器；SkinnedMesh、Morph Target 与 glTF 导出仍是 v1.4 planned。决策是不把它接成高清鱼图自动转 3D 生产线，只复用分阶段并排对比门禁；证据账本 `docs/research/2026-07-21-img2threejs-shallows-3d-pipeline/evidence.jsonl` 8 条通过、0 warning。",
+          "2026-07-21 — F-003 扩展为 10 种/22 个浅海生物和 5 类运动：8 种鱼使用 OceanViz 纹理 GLB 与物种参数化鱼体/尾鳍形变，欧洲乌贼和赤蠵龟保留上游 SkinnedMesh 动画；所有模型固定于 OceanViz commit `80bcff2be7d9b617139631cc228fa5901bdc0883`，来源、三角面、骨骼/clip、纹理派生、SHA-256 与 EUPL-1.2 边界已写入 `app/web/arkweb-g1/ASSETS.md` 和资产 manifest。",
+          "2026-07-21 — 浅海正式场景改为实时三维基座：最远导演图映射到动态 shader 平面，前方包含位移海床、独立焦散、水面、13 个摆动海扇、42 株海草、摄影测量 PBR coral、动态光照和四层视差；生成图不再被表述为完整三维海洋。真机视觉复核后降低霓虹暖光、海草片宽度和焦散强度。",
+          "2026-07-21 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 最终全量通过：运行器先刷新 ArkWeb bundle，Hypium/ArkXTest 2/2，双 UI 快照包含 10 种生态、5 类运动、动态栖息地和 10/10 位移契约，运动探针 268 -> 391；`motion-settled` 记录 Maleoon 910、45 fps、movingSpeciesCount=10、totalDistance=1.739，且未出现 shader 编译、WebGL 非法操作、网络或资源错误。1260×2720 截图 303003 bytes 与 5 张连续真机帧归档在 `artifacts/test-runs/20260721-111209-feature-F-003`。",
+          "2026-07-21 — 机器验收已通过，但 AC-01/AC-02 中‘游动符合真实场景、电影级写实幻想’仍需用户查看真机连续画面签字，因此保持 implemented/partial，不标记 verified。"
         ]
       }
     },

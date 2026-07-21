@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { loadShallowSpeciesSystem } from './rendering/shallow-species-system.js';
+import { loadShallowHabitat } from './rendering/shallow-habitat.js';
 import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
@@ -42,6 +48,9 @@ const nativeAckWaiters = new Map();
 const summary = document.querySelector('#gate-summary');
 const detail = document.querySelector('#gate-detail');
 const fpsBadge = document.querySelector('#fps-badge');
+const ecosystemContract = document.querySelector('#ecosystem-contract');
+const habitatContract = document.querySelector('#habitat-contract');
+const motionContract = document.querySelector('#motion-contract');
 const hotspot = document.querySelector('#fish-hotspot');
 const gestureCopy = document.querySelector('.gesture-copy');
 const observationCard = document.querySelector('#observation-card');
@@ -51,17 +60,21 @@ const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
 
 let renderer;
+let composer;
+let fxaaPass;
 let scene;
 let camera;
-let school;
-let schoolMaterial;
+let speciesSystem;
+let habitat;
 let heroFish;
-let heroMaterial;
 let heroCoral;
 let particles;
+let sunlight;
+let coralBounce;
 let rayMaterials = [];
 let pointerPulse = 0;
 let closeCardTimer;
+let shaderFailureReported = false;
 
 function waitForNativeAck(requestId, timeoutMs = 3000) {
   return new Promise((resolve, reject) => {
@@ -125,8 +138,10 @@ function snapshot() {
     rendering: {
       realtimeHeroFish: Boolean(heroFish),
       pbrCorals: Number(Boolean(heroCoral)),
-      instancedFish: school?.count ?? 0,
-      directionPlate: directionPlate.variant
+      directionPlate: directionPlate.variant,
+      antialiasing: 'FXAA + high-DPR',
+      ecosystem: speciesSystem?.report() ?? null,
+      habitat: habitat?.report() ?? null
     },
     events: [...state.events]
   };
@@ -136,6 +151,25 @@ function publishReport(reason) {
   const report = { reason, ...snapshot() };
   console.info(`[DEEPSEA_G1] ${JSON.stringify(report)}`);
   return report;
+}
+
+function auditShaderPrograms() {
+  if (shaderFailureReported || !renderer?.info?.programs) return;
+  const invalid = renderer.info.programs.filter((program) => program.diagnostics?.runnable === false);
+  if (invalid.length === 0) return;
+  shaderFailureReported = true;
+  state.g1Ready = false;
+  const diagnostics = invalid.map((program) => ({
+    id: program.id,
+    name: program.name || 'unnamed',
+    cacheKey: String(program.cacheKey ?? '').slice(0, 480),
+    programLog: program.diagnostics?.programLog ?? '',
+    vertexLog: program.diagnostics?.vertexShader?.log ?? '',
+    fragmentLog: program.diagnostics?.fragmentShader?.log ?? ''
+  }));
+  console.error(`[DEEPSEA_SHADER_PROGRAM_INVALID] ${JSON.stringify(diagnostics)}`);
+  setCheck('glb', 'failed', `真机 shader 程序无效：${diagnostics.map((item) => item.name).join(', ')}`);
+  addEvent('shader-program-invalid', { diagnostics });
 }
 
 if (pageParams.has('bridgeStub')) {
@@ -166,12 +200,29 @@ function initRenderer() {
     premultipliedAlpha: true,
     powerPreference: 'high-performance'
   });
+  renderer.debug.onShaderError = (gl, program, vertexShader, fragmentShader) => {
+    const vertexSource = gl.getShaderSource(vertexShader) ?? '';
+    const fragmentSource = gl.getShaderSource(fragmentShader) ?? '';
+    console.error(`[DEEPSEA_SHADER_COMPILE_FAILED] ${JSON.stringify({
+      programLog: gl.getProgramInfoLog(program) ?? '',
+      vertexLog: gl.getShaderInfoLog(vertexShader) ?? '',
+      fragmentLog: gl.getShaderInfoLog(fragmentShader) ?? '',
+      tags: {
+        speciesSwim: vertexSource.includes('uSwimFrequency'),
+        gorgonianSway: vertexSource.includes('deepSeaHeight'),
+        seagrassCurrent: vertexSource.includes('deepSeaBlade'),
+        skinnedMesh: vertexSource.includes('#define USE_SKINNING'),
+        normalMap: fragmentSource.includes('#define USE_NORMALMAP')
+      }
+    })}`);
+  };
   const gl = renderer.getContext();
   const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
   if (!isWebGL2) throw new Error(`需要 WebGL2，实际上下文为 ${gl?.constructor?.name ?? 'unknown'}`);
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.55));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.setClearColor(0x031824, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
@@ -188,15 +239,27 @@ function initRenderer() {
   camera.position.set(0, 0.25, 8);
   camera.lookAt(0, -0.25, 0);
 
+  composer = new EffectComposer(renderer);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(window.innerWidth, window.innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  fxaaPass = new ShaderPass(FXAAShader);
+  const pixelRatio = renderer.getPixelRatio();
+  fxaaPass.material.uniforms.resolution.value.set(
+    1 / (window.innerWidth * pixelRatio),
+    1 / (window.innerHeight * pixelRatio)
+  );
+  composer.addPass(fxaaPass);
+
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
   scene.add(new THREE.HemisphereLight(0xa9ecff, 0x020713, 1.75));
-  const sunlight = new THREE.DirectionalLight(0xc8f5ff, 3.8);
+  sunlight = new THREE.DirectionalLight(0xc8f5ff, 3.8);
   sunlight.position.set(-2.8, 7.5, 5);
   scene.add(sunlight);
-  const coralBounce = new THREE.PointLight(0xff8e63, 7.5, 9, 2);
+  coralBounce = new THREE.PointLight(0xf2a17f, 4.2, 9, 2);
   coralBounce.position.set(1.2, -1.2, 2.3);
   scene.add(coralBounce);
 
@@ -272,113 +335,6 @@ function createParticles() {
   scene.add(particles);
 }
 
-function firstMesh(root) {
-  let source;
-  root.traverse((child) => {
-    if (!source && child.isMesh) source = child;
-  });
-  return source;
-}
-
-function countPbrCoralMeshes(root) {
-  let count = 0;
-  root.traverse((child) => {
-    if (child.isMesh && child.material?.map && child.material?.normalMap && child.material?.aoMap) count += 1;
-  });
-  return count;
-}
-
-function normalizeFishGeometry(sourceGeometry) {
-  const geometry = sourceGeometry.clone();
-  geometry.computeBoundingBox();
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  geometry.boundingBox.getSize(size);
-  geometry.boundingBox.getCenter(center);
-  geometry.translate(-center.x, -center.y, -center.z);
-  const longest = Math.max(size.x, size.y, size.z);
-  geometry.scale(1 / longest, 1 / longest, 1 / longest);
-  if (size.z >= size.x && size.z >= size.y) geometry.rotateY(Math.PI / 2);
-  if (size.y >= size.x && size.y >= size.z) geometry.rotateZ(Math.PI / 2);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function makeDeformingFishMaterial(sourceMaterial, mode) {
-  const material = sourceMaterial.clone();
-  material.roughness = mode === 'hero' ? 0.7 : 0.64;
-  material.metalness = mode === 'hero' ? 0.01 : 0;
-  material.emissive = new THREE.Color(mode === 'hero' ? 0x02090b : 0x081217);
-  material.emissiveIntensity = mode === 'hero' ? 0.035 : 0.15;
-  material.envMapIntensity = mode === 'hero' ? 0.38 : 0.36;
-  material.transparent = mode !== 'hero';
-  material.opacity = mode === 'hero' ? 1 : 0.82;
-  material.depthWrite = mode === 'hero';
-  // Preserve the photographed scales while grading the hero into the design's deep
-  // underwater teal. An opaque depth-writing hero avoids the previous ghosted belly.
-  if (material.color) material.color.multiply(new THREE.Color(mode === 'hero' ? 0x3f5f62 : 0xf1b09f));
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uDeepSeaTime = { value: 0 };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uDeepSeaTime;')
-      .replace('#include <begin_vertex>', `
-        #include <begin_vertex>
-        float tailWeight = smoothstep(0.02, 0.48, position.x);
-        float spineWeight = smoothstep(-0.38, 0.48, position.x);
-        float swim = sin(uDeepSeaTime * ${mode === 'hero' ? '3.1' : '2.65'} + position.x * 7.2);
-        transformed.z += swim * tailWeight * ${mode === 'hero' ? '0.058' : '0.042'};
-        transformed.y += cos(uDeepSeaTime * 1.45 + position.x * 4.5) * tailWeight * 0.008;
-        transformed.z += sin(uDeepSeaTime * 0.72) * spineWeight * ${mode === 'hero' ? '0.018' : '0.011'};
-      `);
-    material.userData.shader = shader;
-  };
-  material.customProgramCacheKey = () => `deepsea-g1-fish-${mode}-v3`;
-  return material;
-}
-
-function prepareCoral(gltf, options) {
-  const content = gltf.scene.clone(true);
-  content.traverse((child) => {
-    if (!child.isMesh) return;
-    const source = child.material;
-    child.material = new THREE.MeshPhysicalMaterial({
-      map: source?.map ?? null,
-      normalMap: source?.normalMap ?? null,
-      aoMap: source?.aoMap ?? null,
-      color: options.color,
-      roughness: options.roughness,
-      metalness: 0.01,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.72,
-      sheen: 0.32,
-      sheenColor: new THREE.Color(options.sheen),
-      emissive: new THREE.Color(options.emissive),
-      emissiveIntensity: options.emissiveIntensity,
-      envMapIntensity: 0.9,
-      transparent: true,
-      opacity: options.opacity,
-      depthWrite: false
-    });
-    child.material.map && (child.material.map.colorSpace = THREE.SRGBColorSpace);
-  });
-
-  const initialBox = new THREE.Box3().setFromObject(content);
-  const initialSize = initialBox.getSize(new THREE.Vector3());
-  const scale = options.height / Math.max(initialSize.y, 0.001);
-  content.scale.setScalar(scale);
-  content.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(content);
-  const center = box.getCenter(new THREE.Vector3());
-  content.position.set(-center.x, -box.min.y, -center.z);
-
-  const holder = new THREE.Group();
-  holder.add(content);
-  holder.position.set(...options.position);
-  holder.rotation.set(...options.rotation);
-  scene.add(holder);
-  return holder;
-}
-
 function loadDirectionPlate() {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -400,112 +356,32 @@ function loadDirectionPlate() {
 }
 
 async function loadSceneAssets() {
-  setCheck('glb', 'running', '正在加载形变鱼与 PBR 前景珊瑚');
+  setCheck('glb', 'running', '正在加载 10 种浅海生物与动态三维栖息地');
   const loader = new GLTFLoader();
   const textureLoader = new THREE.TextureLoader();
-  const [fishGltf, heroFishGltf, coralGltf, heroBaseColor, heroNormal, heroRoughness] = await Promise.all([
-    loader.loadAsync('./assets/models/barramundi-fish.glb'),
-    loader.loadAsync('./assets/models/oceanviz-grouper.glb'),
-    loader.loadAsync('./assets/models/smithsonian-corallium.glb'),
-    textureLoader.loadAsync('./assets/models/oceanviz-grouper-base-color.png'),
-    textureLoader.loadAsync('./assets/models/oceanviz-grouper-normal.png'),
-    textureLoader.loadAsync('./assets/models/oceanviz-grouper-roughness.png'),
-    loadDirectionPlate()
+  const directionImage = await loadDirectionPlate();
+  [speciesSystem, habitat] = await Promise.all([
+    loadShallowSpeciesSystem({ scene, loader, textureLoader }),
+    loadShallowHabitat({ scene, loader, textureLoader, directionImage })
   ]);
-
-  const sourceFish = firstMesh(fishGltf.scene);
-  if (!sourceFish) throw new Error('Barramundi GLB 中没有可渲染网格');
-  if (!sourceFish.material?.map || !sourceFish.material?.normalMap) {
-    throw new Error('Barramundi GLB 的 baseColor 或 normal PBR 纹理未完成解码');
+  heroFish = speciesSystem.hero?.node ?? null;
+  heroCoral = habitat.heroCoral;
+  const ecosystemReport = speciesSystem.report();
+  const habitatReport = habitat.report();
+  if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
+  if (habitatReport.parallaxLayers < 3 || !habitatReport.dynamicCaustics || !habitatReport.dynamicBackdropFlow) {
+    throw new Error('动态三维栖息地没有完成视差、水流或焦散契约');
   }
-  const coralPbrMeshes = countPbrCoralMeshes(coralGltf.scene);
-  if (coralPbrMeshes < 1) {
-    throw new Error('Smithsonian Corallium GLB 的 baseColor、normal 或 AO PBR 纹理未完成解码');
-  }
-  const sourceHeroFish = firstMesh(heroFishGltf.scene);
-  if (!sourceHeroFish) throw new Error('OceanViz Grouper GLB 中没有可渲染网格');
-  [heroBaseColor, heroNormal, heroRoughness].forEach((texture) => {
-    texture.flipY = false;
-  });
-  heroBaseColor.colorSpace = THREE.SRGBColorSpace;
-  const heroSourceMaterial = new THREE.MeshStandardMaterial({
-    map: heroBaseColor,
-    normalMap: heroNormal,
-    roughnessMap: heroRoughness,
-    color: 0xffffff,
-    roughness: 0.56,
-    metalness: 0,
-    transparent: true,
-    alphaTest: 0.025
-  });
-  const fishGeometry = normalizeFishGeometry(sourceFish.geometry);
-  const heroFishGeometry = normalizeFishGeometry(sourceHeroFish.geometry);
-
-  schoolMaterial = makeDeformingFishMaterial(sourceFish.material, 'school');
-  const count = 21;
-  school = new THREE.InstancedMesh(fishGeometry, schoolMaterial, count);
-  school.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  school.frustumCulled = false;
-  scene.add(school);
-
-  const random = makeSeededRandom(43003);
-  const palette = [0xe9a188, 0xd87969, 0xeab59d, 0x9fc3c2, 0xf0c2a0].map((value) => new THREE.Color(value));
-  const groupDefinitions = [
-    { direction: -1, phase: 0.35, speed: 0.026, y: 0.76, z: -0.72, spanX: 0.76, spanY: 0.34 },
-    { direction: 1, phase: 0.3, speed: 0.022, y: -0.04, z: -0.46, spanX: 0.68, spanY: 0.38 },
-    { direction: -1, phase: 0.55, speed: 0.019, y: -0.84, z: -0.22, spanX: 0.82, spanY: 0.32 }
-  ];
-  state.fish = Array.from({ length: count }, (_, index) => {
-    const groupIndex = index % groupDefinitions.length;
-    const group = groupDefinitions[groupIndex];
-    return {
-      groupIndex,
-      direction: group.direction,
-      groupPhase: group.phase,
-      groupSpeed: group.speed,
-      phaseOffset: (random() - 0.5) * 0.14,
-      speedScale: 0.88 + random() * 0.24,
-      groupY: group.y,
-      groupZ: group.z,
-      offsetX: (random() - 0.5) * group.spanX,
-      offsetY: (random() - 0.5) * group.spanY,
-      offsetZ: (random() - 0.5) * 0.42,
-      lane: random(),
-      scale: 0.09 + random() * 0.08,
-      sway: random() * Math.PI * 2
-    };
-  });
-  state.fish.forEach((fish, index) => {
-    school.setColorAt(index, palette[Math.floor(fish.lane * palette.length) % palette.length]);
-  });
-  school.instanceColor.needsUpdate = true;
-
-  heroMaterial = makeDeformingFishMaterial(heroSourceMaterial, 'hero');
-  heroFish = new THREE.Mesh(heroFishGeometry, heroMaterial);
-  heroFish.scale.setScalar(0.74);
-  heroFish.position.set(-1.16, 0.62, -0.12);
-  heroFish.renderOrder = 2;
-  scene.add(heroFish);
-
-  heroCoral = prepareCoral(coralGltf, {
-    height: 1.58,
-    position: [1.12, -3.08, 0.12],
-    rotation: [-0.03, -0.34, 0.025],
-    color: 0xd27a5d,
-    roughness: 0.78,
-    sheen: 0xd99a84,
-    emissive: 0x170807,
-    emissiveIntensity: 0.16,
-    opacity: 0.58
-  });
-
-  setCheck('glb', 'passed', `3 个离线 GLB 已解码 · 1 条 OceanViz PBR 主角鱼 · ${count} 条实例鱼 · 1 组摄影测量 PBR 珊瑚`);
+  reefPlate.classList.add('realtime-3d-ready');
+  ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ${ecosystemReport.locomotionProfiles.length} 类真实运动`;
+  habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · 水流焦散与珊瑚摆动`;
+  setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
   addEvent('g1-assets-ready', {
-    animatedHeroFish: 1,
-    heroFishAsset: 'oceanviz-grouper',
-    instancedFish: count,
-    pbrCorals: 1,
-    coralPbrMeshes
+    speciesCount: ecosystemReport.speciesCount,
+    individualCount: ecosystemReport.individualCount,
+    skinnedSpecies: ecosystemReport.skinnedSpecies,
+    locomotionProfiles: ecosystemReport.locomotionProfiles,
+    habitat: habitatReport
   });
 }
 
@@ -588,55 +464,25 @@ function bindInteraction() {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const pick = async (clientX, clientY) => {
-    if (!heroFish || !school) return;
+    if (!speciesSystem) return;
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects([heroFish, school], false);
-    if (hits.length) await reportSelection(hits[0].instanceId ?? 'hero');
+    const hits = raycaster.intersectObjects(speciesSystem.intersectables, false);
+    if (hits.length) {
+      let subject = hits[0].object;
+      while (subject && !subject.userData.speciesId) subject = subject.parent;
+      await reportSelection(subject?.userData.speciesId ?? hits[0].object.name ?? 'marine-life');
+    }
   };
   canvas.addEventListener('pointerup', (event) => pick(event.clientX, event.clientY));
   hotspot.addEventListener('click', () => reportSelection('hero-hotspot'));
   cardClose.addEventListener('click', closeObservationCard);
 }
 
-function updateFish(time) {
-  if (!school || !state.fish) return;
-  const dummy = updateFish.dummy ??= new THREE.Object3D();
-  state.fish.forEach((fish, index) => {
-    const progress = (fish.groupPhase + fish.phaseOffset + time * fish.groupSpeed * fish.speedScale + 1) % 1;
-    const groupX = fish.direction < 0 ? 1.72 - progress * 3.44 : -1.72 + progress * 3.44;
-    const curvePhase = progress * Math.PI * 2 + fish.groupIndex * 1.7;
-    const x = groupX + fish.offsetX + Math.sin(time * 0.34 + fish.sway) * 0.045;
-    const y = fish.groupY + fish.offsetY + Math.sin(curvePhase) * 0.11 + Math.sin(time * 0.58 + fish.sway) * 0.05;
-    const z = fish.groupZ + fish.offsetZ + Math.cos(curvePhase * 0.7) * 0.1 + Math.sin(time * 0.29 + fish.sway) * 0.06;
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(
-      Math.sin(time * 0.41 + fish.sway) * 0.018,
-      fish.direction > 0 ? Math.PI : 0,
-      Math.sin(curvePhase) * 0.032 + Math.sin(time * 0.52 + fish.sway) * 0.018
-    );
-    const pulse = pointerPulse * (0.7 + fish.lane * 0.3);
-    dummy.scale.setScalar(fish.scale * (1 + pulse * 0.12));
-    dummy.updateMatrix();
-    school.setMatrixAt(index, dummy.matrix);
-  });
-  school.instanceMatrix.needsUpdate = true;
-  if (schoolMaterial?.userData.shader) schoolMaterial.userData.shader.uniforms.uDeepSeaTime.value = time;
-}
-
-function updateHero(time) {
+function updateHeroHotspot() {
   if (!heroFish) return;
-  const progress = (time * 0.018 + 0.2) % 1;
-  heroFish.position.x = -1.14 - progress * 0.06;
-  heroFish.position.y = 0.62 + Math.sin(time * 0.48) * 0.11;
-  heroFish.position.z = -0.12 + Math.cos(time * 0.27) * 0.06;
-  heroFish.rotation.z = Math.sin(time * 0.46) * 0.045;
-  heroFish.rotation.y = Math.sin(time * 0.29) * 0.035;
-  heroFish.scale.setScalar(0.74 + pointerPulse * 0.04);
-  if (heroMaterial?.userData.shader) heroMaterial.userData.shader.uniforms.uDeepSeaTime.value = time;
-
   const projected = heroFish.position.clone().project(camera);
   const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
   const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
@@ -654,9 +500,10 @@ function startRenderLoop() {
   renderer.setAnimationLoop((now) => {
     const time = (now - renderStartedAt) / 1000;
     pointerPulse = Math.max(0, pointerPulse - 0.018);
-    updateFish(time);
-    updateHero(time);
-    if (heroCoral) heroCoral.rotation.z = Math.sin(time * 0.24) * 0.004;
+    speciesSystem?.update(time);
+    habitat?.update(time);
+    if (heroFish && pointerPulse > 0) heroFish.scale.multiplyScalar(1 + pointerPulse * 0.05);
+    updateHeroHotspot();
     if (particles) {
       particles.rotation.y = Math.sin(time * 0.08) * 0.06;
       particles.position.y = Math.sin(time * 0.17) * 0.12;
@@ -664,10 +511,15 @@ function startRenderLoop() {
     rayMaterials.forEach((material, index) => {
       material.uniforms.uTime.value = time + index * 1.7;
     });
-    camera.position.x = Math.sin(time * 0.12) * 0.08;
-    camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.06;
-    camera.lookAt(0, -0.26, 0);
-    renderer.render(scene, camera);
+    sunlight.intensity = 3.65 + Math.sin(time * 0.37) * 0.24 + Math.sin(time * 0.11) * 0.13;
+    sunlight.position.x = -2.8 + Math.sin(time * 0.16) * 0.42;
+    coralBounce.intensity = 4 + Math.sin(time * 0.29) * 0.32;
+    camera.position.x = Math.sin(time * 0.12) * 0.13;
+    camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.085;
+    camera.position.z = 8 + Math.sin(time * 0.07) * 0.055;
+    camera.lookAt(Math.sin(time * 0.12) * 0.035, -0.28, -0.3);
+    composer.render();
+    auditShaderPrograms();
 
     frameCount += 1;
     fpsFrames += 1;
@@ -709,6 +561,12 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  const pixelRatio = renderer.getPixelRatio();
+  fxaaPass.material.uniforms.resolution.value.set(
+    1 / (window.innerWidth * pixelRatio),
+    1 / (window.innerHeight * pixelRatio)
+  );
 });
 
 canvas.addEventListener('webglcontextlost', (event) => {
@@ -739,6 +597,22 @@ async function boot() {
     state.g1Ready = results.every((result) => result.status === 'fulfilled');
     updateSummary();
     publishReport('initial-g1-finished');
+    window.setTimeout(() => {
+      if (!state.g1Ready || !speciesSystem) return;
+      const ecosystemReport = speciesSystem.report();
+      if (ecosystemReport.movingSpeciesCount !== ecosystemReport.speciesCount) {
+        const message = `真机运动采样只有 ${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移`;
+        console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
+        motionContract.textContent = message;
+        state.g1Ready = false;
+        setCheck('glb', 'failed', message);
+        addEvent('g1-motion-contract-failed', { ecosystem: ecosystemReport });
+      } else {
+        motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动`;
+        addEvent('g1-motion-contract-passed', { ecosystem: ecosystemReport });
+      }
+      publishReport('motion-settled');
+    }, 1800);
   } catch (error) {
     const message = serializeError(error);
     setCheck('webgl2', 'failed', message);

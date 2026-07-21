@@ -1,0 +1,267 @@
+import * as THREE from 'three';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { SHALLOW_SPECIES, validateShallowSpeciesCatalog } from '../domain/shallow-ecosystem.js';
+
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+function firstMesh(root) {
+  let source;
+  root.traverse((child) => {
+    if (!source && child.isMesh) source = child;
+  });
+  return source;
+}
+
+function normalizeGeometry(sourceGeometry) {
+  const geometry = sourceGeometry.clone();
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox.getSize(new THREE.Vector3());
+  const center = geometry.boundingBox.getCenter(new THREE.Vector3());
+  geometry.translate(-center.x, -center.y, -center.z);
+  const longest = Math.max(size.x, size.y, size.z);
+  geometry.scale(1 / longest, 1 / longest, 1 / longest);
+  if (size.z >= size.x && size.z >= size.y) geometry.rotateY(Math.PI / 2);
+  if (size.y >= size.x && size.y >= size.z) geometry.rotateZ(Math.PI / 2);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function normalizeAnimatedModel(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const longest = Math.max(size.x, size.y, size.z);
+  root.position.sub(center);
+  root.scale.setScalar(1 / Math.max(longest, 0.001));
+  if (size.z >= size.x && size.z >= size.y) root.rotation.y = Math.PI / 2;
+  if (size.y >= size.x && size.y >= size.z) root.rotation.z = Math.PI / 2;
+}
+
+async function loadTextureSet(textureLoader, definition) {
+  const entries = await Promise.all(Object.entries(definition).map(async ([key, url]) => {
+    const texture = await textureLoader.loadAsync(url);
+    texture.flipY = false;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.anisotropy = 4;
+    if (key === 'baseColor') texture.colorSpace = THREE.SRGBColorSpace;
+    return [key, texture];
+  }));
+  return Object.fromEntries(entries);
+}
+
+function makePbrMaterial(textures, options = {}) {
+  return new THREE.MeshStandardMaterial({
+    map: textures.baseColor ?? null,
+    normalMap: textures.normal ?? null,
+    roughnessMap: textures.roughness ?? null,
+    color: options.color ?? 0xd6e2df,
+    roughness: options.roughness ?? 0.62,
+    metalness: 0,
+    envMapIntensity: options.envMapIntensity ?? 0.58,
+    emissive: new THREE.Color(0x010709),
+    emissiveIntensity: 0.03,
+    transparent: false,
+    alphaTest: 0.018,
+    depthWrite: true,
+    side: THREE.DoubleSide
+  });
+}
+
+function makeSwimmingMaterial(textures, species, phase) {
+  const material = makePbrMaterial(textures, {
+    color: species.hero ? 0x718b89 : 0xc9d7d4,
+    roughness: species.hero ? 0.64 : 0.58,
+    envMapIntensity: species.hero ? 0.5 : 0.62
+  });
+  material.name = `species:${species.id}:swim`;
+  const { frequency, amplitude, bodyWave, tailSign } = species.swim;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDeepSeaTime = { value: 0 };
+    shader.uniforms.uSwimFrequency = { value: frequency };
+    shader.uniforms.uSwimAmplitude = { value: amplitude };
+    shader.uniforms.uBodyWave = { value: bodyWave };
+    shader.uniforms.uSwimPhase = { value: phase };
+    shader.uniforms.uTailSign = { value: tailSign };
+    const uniforms = `
+      uniform float uDeepSeaTime;
+      uniform float uSwimFrequency;
+      uniform float uSwimAmplitude;
+      uniform float uBodyWave;
+      uniform float uSwimPhase;
+      uniform float uTailSign;
+    `;
+    // Maleoon's GLSL linker rejects a standard-material program when the normal
+    // chunk is rewritten through an xz l-value swizzle. Keep the proven standard
+    // normal path and deform only positions; smooth source normals plus FXAA retain
+    // a clean silhouette without sacrificing target-device shader portability.
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${uniforms}`)
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        float deepSeaAxial = position.x * uTailSign;
+        float deepSeaTailWeight = smoothstep(-0.16, 0.5, deepSeaAxial);
+        deepSeaTailWeight *= deepSeaTailWeight;
+        float deepSeaWave = sin(uDeepSeaTime * uSwimFrequency + uSwimPhase + deepSeaAxial * 8.4);
+        transformed.z += deepSeaWave * uSwimAmplitude * deepSeaTailWeight;
+        transformed.z += sin(uDeepSeaTime * uSwimFrequency * 0.34 + uSwimPhase + deepSeaAxial * 3.1)
+          * uBodyWave * smoothstep(-0.48, 0.42, deepSeaAxial);
+        transformed.y += cos(uDeepSeaTime * uSwimFrequency * 0.48 + uSwimPhase + deepSeaAxial * 4.2)
+          * uSwimAmplitude * 0.1 * deepSeaTailWeight;
+      `);
+    material.userData.shader = shader;
+  };
+  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v1`;
+  return material;
+}
+
+function applyMaterial(root, material) {
+  root.traverse((child) => {
+    if (child.isMesh || child.isSkinnedMesh) {
+      child.material = material.clone();
+      child.material.skinning = Boolean(child.isSkinnedMesh);
+      child.castShadow = false;
+      child.receiveShadow = false;
+    }
+  });
+}
+
+function makeEntity(species, index, visual, material, mixer) {
+  const node = new THREE.Group();
+  node.name = `${species.id}-${index + 1}`;
+  node.userData.speciesId = species.id;
+  node.userData.speciesName = species.name;
+  node.add(visual);
+  const phase = (index / Math.max(species.count, 1)) * Math.PI * 2 + species.id.length * 0.41;
+  return {
+    species,
+    index,
+    node,
+    visual,
+    material,
+    mixer,
+    phase,
+    previous: new THREE.Vector3(),
+    position: new THREE.Vector3(),
+    nextPosition: new THREE.Vector3(),
+    tangent: new THREE.Vector3(),
+    baseQuaternion: new THREE.Quaternion(),
+    bankQuaternion: new THREE.Quaternion(),
+    distanceTravelled: 0
+  };
+}
+
+function sampleRoute(entity, time, offset, target) {
+  const { species, phase } = entity;
+  const { center, span, speed } = species.route;
+  const direction = entity.index % 2 === 0 ? 1 : -1;
+  const t = time * speed * direction + phase + offset;
+  if (species.hero) {
+    target.set(
+      center[0] + Math.sin(t * 2.0) * span[0],
+      center[1] + Math.sin(t * 1.37 + 0.6) * span[1],
+      center[2] + Math.cos(t * 1.11) * span[2]
+    );
+    return target;
+  }
+  target.set(
+    center[0] + Math.sin(t) * span[0],
+    center[1] + Math.sin(t * 1.91 + phase * 0.23) * span[1],
+    center[2] + Math.cos(t * 1.33 + phase * 0.17) * span[2]
+  );
+  return target;
+}
+
+export async function loadShallowSpeciesSystem({ scene, loader, textureLoader }) {
+  const catalogReport = validateShallowSpeciesCatalog();
+  const entities = [];
+  const intersectables = [];
+
+  await Promise.all(SHALLOW_SPECIES.map(async (species) => {
+    const [gltf, textures] = await Promise.all([
+      loader.loadAsync(species.model),
+      loadTextureSet(textureLoader, species.textures)
+    ]);
+    const source = firstMesh(gltf.scene);
+    if (!source) throw new Error(`${species.name} GLB 中没有可渲染网格`);
+
+    for (let index = 0; index < species.count; index += 1) {
+      let visual;
+      let material;
+      let mixer;
+      if (gltf.animations.length > 0 && source.isSkinnedMesh) {
+        visual = cloneSkeleton(gltf.scene);
+        normalizeAnimatedModel(visual);
+        material = makePbrMaterial(textures, { color: 0xd4dfd8, roughness: 0.64 });
+        material.name = `species:${species.id}:skinned`;
+        applyMaterial(visual, material);
+        mixer = new THREE.AnimationMixer(visual);
+        const clip = gltf.animations[Math.min(species.clipIndex ?? 0, gltf.animations.length - 1)];
+        const action = mixer.clipAction(clip);
+        action.timeScale = species.kind === 'reptile' ? 0.72 : 0.9;
+        action.play();
+      } else {
+        const geometry = normalizeGeometry(source.geometry);
+        material = makeSwimmingMaterial(textures, species, index * 1.73 + species.id.length);
+        visual = new THREE.Mesh(geometry, material);
+      }
+
+      const entity = makeEntity(species, index, visual, material, mixer);
+      entity.node.scale.setScalar(species.route.scale * (0.94 + index * 0.045));
+      entity.node.traverse((child) => {
+        if (child.isMesh || child.isSkinnedMesh) intersectables.push(child);
+      });
+      scene.add(entity.node);
+      entities.push(entity);
+    }
+  }));
+
+  entities.sort((left, right) => {
+    const a = SHALLOW_SPECIES.findIndex((species) => species.id === left.species.id);
+    const b = SHALLOW_SPECIES.findIndex((species) => species.id === right.species.id);
+    return a - b || left.index - right.index;
+  });
+
+  const hero = entities.find((entity) => entity.species.hero);
+  let previousTime = 0;
+
+  return {
+    hero,
+    intersectables,
+    update(time) {
+      const delta = Math.min(Math.max(time - previousTime, 0), 0.05);
+      previousTime = time;
+      entities.forEach((entity) => {
+        sampleRoute(entity, time, 0, entity.position);
+        sampleRoute(entity, time, 0.018, entity.nextPosition);
+        entity.tangent.subVectors(entity.nextPosition, entity.position).normalize();
+        entity.baseQuaternion.setFromUnitVectors(X_AXIS, entity.tangent);
+        const bank = THREE.MathUtils.clamp(entity.tangent.y * -0.65, -0.22, 0.22);
+        entity.bankQuaternion.setFromAxisAngle(X_AXIS, bank);
+        entity.node.position.copy(entity.position);
+        entity.node.quaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
+        entity.node.scale.setScalar(entity.species.route.scale * (0.985 + Math.sin(time * 0.7 + entity.phase) * 0.015));
+        if (entity.previous.lengthSq() > 0) entity.distanceTravelled += entity.position.distanceTo(entity.previous);
+        entity.previous.copy(entity.position);
+        if (entity.material?.userData.shader) {
+          entity.material.userData.shader.uniforms.uDeepSeaTime.value = time;
+        }
+        entity.mixer?.update(delta);
+      });
+    },
+    report() {
+      const movingSpecies = new Set(entities.filter((entity) => entity.distanceTravelled > 0.002).map((entity) => entity.species.id));
+      return {
+        ...catalogReport,
+        species: SHALLOW_SPECIES.map(({ id, name, scientificName, locomotion, count }) => ({
+          id, name, scientificName, locomotion, count
+        })),
+        skinnedSpecies: SHALLOW_SPECIES.filter((species) => species.kind !== 'fish').map((species) => species.id),
+        movingSpeciesCount: movingSpecies.size,
+        totalDistance: Number(entities.reduce((sum, entity) => sum + entity.distanceTravelled, 0).toFixed(3))
+      };
+    }
+  };
+}

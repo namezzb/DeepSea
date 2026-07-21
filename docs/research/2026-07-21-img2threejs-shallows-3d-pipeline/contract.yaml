@@ -1,0 +1,17 @@
+topic: "浅海真实生物资产与 img2threejs 适配评估"
+question: "img2threejs 能否把高清鱼类图片直接转成适合 HarmonyOS 真机实时游动的 3D 资产；F-003 应采用什么资产与动画管线？"
+goal: "在 Mate 60 Pro 上离线呈现至少 10 种可辨识浅海生物、真实运动和动态三维栖息地，并保留可审计的来源与许可。"
+scope:
+  technologies: ["HarmonyOS ArkWeb", "Three.js", "glTF/GLB", "img2threejs", "OceanViz"]
+  versions: ["HarmonyOS 6.1.1/API 24", "Three.js 0.185.0", "img2threejs a2907eb5", "OceanViz 80bcff2b"]
+  platform: "HUAWEI Mate 60 Pro / Maleoon 910 / WebGL2"
+  repository: "https://github.com/namezzb/DeepSea"
+  constraints:
+    - "核心探索完全离线"
+    - "所有结论必须通过指定 Mate 60 Pro 真机验证"
+    - "随包资产必须记录来源、固定版本、许可与审核状态"
+    - "F-003 是可扩展的实时三维基座，不以静态贴图冒充完整三维世界"
+time_range: "checked 2026-07-21"
+mode: "deep"
+output:
+  include: ["recommendation", "pipeline", "pitfalls", "license", "device-verification", "sources"]

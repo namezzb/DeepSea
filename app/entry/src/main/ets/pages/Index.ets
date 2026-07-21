@@ -87,6 +87,93 @@ struct Index {
     if (url.endsWith('/g1/assets/models/smithsonian-corallium.glb')) {
       return this.createLocalResponse($rawfile('g1/assets/models/smithsonian-corallium.glb'), 'model/gltf-binary');
     }
+    if (url.endsWith('/g1/assets/models/shallow-species/common-dentex.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/common-dentex.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/common-dentex-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/common-dentex-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/common-dentex-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/common-dentex-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/damselfish.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/damselfish.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/damselfish-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/damselfish-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-anchovy.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-anchovy.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-anchovy-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-anchovy-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-anchovy-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-anchovy-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-pilchard.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-pilchard.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-pilchard-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-pilchard-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/european-pilchard-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-pilchard-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/red-mullet.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/red-mullet.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/red-mullet-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/red-mullet-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/red-mullet-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/red-mullet-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/sea-bass.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/sea-bass.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/sea-bass-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/sea-bass-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/sea-bass-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/sea-bass-normal.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/common-cuttlefish.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/common-cuttlefish.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/common-cuttlefish-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/common-cuttlefish-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/loggerhead-sea-turtle.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/loggerhead-sea-turtle.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-species/loggerhead-sea-turtle-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/loggerhead-sea-turtle-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-habitat/gorgonian-1.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-habitat/gorgonian-1.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-habitat/gorgonian-2.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-habitat/gorgonian-2.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-habitat/gorgonian-3.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-habitat/gorgonian-3.glb'), 'model/gltf-binary');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-habitat/gorgonian-base.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-habitat/gorgonian-base.webp'), 'image/webp');
+    }
+    if (url.endsWith('/g1/assets/models/shallow-habitat/gorgonian-normal.webp')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-habitat/gorgonian-normal.webp'), 'image/webp');
+    }
     if (url.endsWith('/g1/assets/visuals/shallows-direction-plate.png')) {
       return this.createLocalResponse($rawfile('g1/assets/visuals/shallows-direction-plate.png'), 'image/png');
     }

@@ -6,19 +6,19 @@
 ## 当前焦点
 
 - 当前功能：`F-003` — 竖屏浅海电影级黄金切片（G1）。
-- 状态：F-003/G1 已完成 Mate 60 Pro 多底板 A/B、真实 PBR 主鱼与摄影测量珊瑚收敛，并通过自动门禁；当前是 `implemented/partial`。默认画面使用以设计 01 浅海分镜为参考生成的项目自产 `864×1821` 高分辨率写实底板，实时层使用不透明深度写入的 OceanViz Grouper、三组 Barramundi 鱼群和 Smithsonian CC0 摄影测量珊瑚。原设计裁切与 NPS Public Domain `Seafan` 分别保留为 `plate=design`、`plate=seafan` A/B 回退；低细节 Damselfish 和物种轮廓不符的 Mahi Mahi 已在源资产审查中退出。95% 美学仍等用户对照截图签字，不能标为 verified。
-- 最近验证：2026-07-20 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 报告 Hypium/ArkXTest 2/2 通过；高分辨率写实底板、完全不透明且启用深度写入的 Grouper、3 个 GLB、PBR/KTX2、桥接、点选、前后台恢复、运行契约与禁止日志门禁通过，运动探针 `25 -> 212`；1260×2720 沉浸式真机截图归档在 `artifacts/test-runs/20260720-235442-feature-F-003`。
+- 状态：`implemented/partial`。当前是可扩展的实时三维浅海基座，不再是 2.5D 场景：10 种/22 个 OceanViz 生物、5 类运动、位移海床、动态焦散/水面、13 个海扇、42 株海草、摄影测量 PBR 珊瑚、动态光照和四层视差均已接入；高分辨率导演图只作为最远动态 shader 层。机器验收已通过，仍需用户查看真机连续画面确认“游动与整体真实感”，因此不得标为 verified。
+- 最近验证：2026-07-21 — `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2，双 UI 快照等待 10/10 物种位移契约后采集，运动探针 `268 -> 391`；`motion-settled` 记录 45 fps、10/10 种产生位移、累计距离 1.739，shader/WebGL/资源/网络禁止日志无命中。1260×2720 截图和 5 张连续帧在 `artifacts/test-runs/20260721-111209-feature-F-003/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。G0 实体目标为 HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）；`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
-- 开发运行器：日常入口为 `./run.sh dev`；测试入口为 `./run.sh test [quick|ui|all|feature <功能 ID>]`；`resume` 仅兼容人工恢复。测试契约在 `tests/manifest.json`，运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
+- 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=2MM0223A26000093`。运行证据写入被 Git 忽略的 `artifacts/test-runs/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：用户对照设计 01 浅海主画面评审 `artifacts/test-runs/20260720-235442-feature-F-003/screenshot.jpeg`；通过则把 F-003 标为 verified 后进入 F-004/G2，未通过则只按最多三个具体差异继续收敛 G1，不提前扩展完整生态量。
+- 下一步：用户在 Mate 60 Pro 上评审最终连续画面，或对照 `artifacts/test-runs/20260721-111209-feature-F-003/screenshot.jpeg` 与 `motion-frames/` 提出最多三个具体差异；通过后才把 F-003 标为 verified 并进入 F-004/G2。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
 
 - 当前 G0 使用 Mate 60 Pro；若最终答辩机更换，F-002 必须在新机复跑，当前 `phone_all_arm` 模拟器仍只用于工程链路验证。
 - 首版三维性能预算必须在 `F-004` 用代表性黄金切片验证，不能由 G0 的短时诊断 fps、模拟器或桌面帧率外推。
-- G1 为导演式 2.5D 底板 + 实时对象，不证明自由镜头全三维珊瑚花园可达到同等密度；NPS `Seafan` 摄影底板按 Public Domain/Full rights 记录原图与派生图哈希，Smithsonian CC0 珊瑚已记录来源和哈希，OceanViz Grouper 按 EUPL-1.2 保留随包许可、固定源 commit 与 Blender 源入口；用户视觉签字前 F-003 保持 partial。
+- G1 已是实时三维基座，但最远背景仍使用导演图来维持单一竖屏镜头的珊瑚密度，不证明任意自由镜头或四带完整大场景有同等细节。OceanViz 资产按 EUPL-1.2 保留随包许可、固定源 commit、Blender 源入口与派生记录；正式发布前仍需合规复核，用户视觉签字前 F-003 保持 partial。
 
 ## 已验证基线
 
@@ -51,3 +51,4 @@
 - 2026-07-20 — F-003/G1 设计优先默认镜头：新增 CSIRO、NOAA Portal、Wikimedia 与 Smithsonian 检索仍无合格单张实拍后，将项目自产设计底板设为默认以恢复深蓝/橙色主视觉，保留 NPS 实拍为 A/B；OceanViz PBR 主鱼提高不透明度与粗糙度并压为青灰。真机门禁 2/2、运动探针 `26 -> 211`、1260×2720 截图通过，仍待用户 95% 美学签字。
 - 2026-07-20 — F-003/G1 高分辨率设计同构写实底板：以设计 01 右上浅海分镜为构图和色彩参考，通过 OpenAI 内置 imagegen 生成 `864×1821` 项目自产底板并转换为随包 WebP，保留原设计和 NPS 两个 A/B 回退；Mate 60 Pro 真机门禁 2/2、运动探针 `29 -> 216`、1260×2720 截图通过。该方案解决旧裁切源像素与目标构图冲突，但不是自由镜头全三维生态，仍待用户 95% 美学签字。
 - 2026-07-20 — F-003/G1 主角鱼材质收敛：审查 OceanViz 同库 Damselfish、Mahi Mahi 和 Parrotfish 后保留完整 2K PBR Grouper，把主角改为完全不透明、启用深度写入并压成深水青灰，消除旧版透底白腹；Mate 60 Pro 真机门禁 2/2、运动探针 `25 -> 212`、1260×2720 截图通过，仍待用户 95% 美学签字。
+- 2026-07-21 — F-003/G1 从单主鱼/实例鱼/远景底板升级为实时三维生态基座：固定 OceanViz EUPL-1.2 commit 扩展到 10 种/22 个生物，加入物种化形变与两类骨骼动画、位移海床、动态水面/焦散、海扇和海草；明确 `img2threejs` 不是图生 3D 引擎，只采用其分阶段视觉门禁。运行器同步固化 Vite 先构建和语义就绪等待，最终 Mate 60 Pro 全量通过、运动探针 `268 -> 391`、10/10 位移、稳定阶段 45 fps；仍待用户连续画面签字。

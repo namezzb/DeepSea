@@ -16,6 +16,8 @@ for required_path in "$PROJECT_ROOT" "$DEVECO_SDK_HOME" "$NODE_HOME" "$HVIGORW";
   fi
 done
 
+"$ROOT/scripts/build-web.sh"
+
 cd "$PROJECT_ROOT"
 DEVECO_SDK_HOME="$DEVECO_SDK_HOME" NODE_HOME="$NODE_HOME" \
   "$HVIGORW" --mode module -p module=entry@default -p product=default assembleHap --no-daemon

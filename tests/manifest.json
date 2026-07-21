@@ -82,6 +82,11 @@
           "触碰经过的鱼",
           "G0 载荷全部通过",
           "G1 黄金切片已就绪",
+          "浅海生态 10 种",
+          "5 类真实运动",
+          "动态三维栖息地已就绪",
+          "水流焦散与珊瑚摆动",
+          "10 种生物均已产生可测三维运动",
           "原生反向调用已通过"
         ],
         "motionProbe": {
@@ -93,6 +98,10 @@
           "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
           "THREE.GLTFLoader: Couldn't load texture",
+          "THREE\\.WebGLProgram: Shader Error",
+          "WebGL: INVALID_OPERATION",
+          "DEEPSEA_SHADER_(COMPILE_FAILED|PROGRAM_INVALID)",
+          "DEEPSEA_G1_MOTION_CONTRACT_FAILED",
           "Refused to connect to 'blob:",
           "APP_CRASH",
           "cppcrash",

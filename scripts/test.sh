@@ -127,9 +127,28 @@ capture_screenshot() {
   "$HDC" -t "$HDC_TARGET" shell "rm -f $remote" >/dev/null 2>&1 || true
 }
 
+wait_for_ui_text() {
+  local expected="$1"
+  local timeout_seconds="$2"
+  local deadline=$((SECONDS + timeout_seconds))
+  while (( SECONDS < deadline )); do
+    capture_ui ready-probe || true
+    if [[ -s "$RUN_DIR/ui-ready-probe.json" ]] && grep -Fq -- "$expected" "$RUN_DIR/ui-ready-probe.json"; then
+      printf 'ready_text=%s\nwaited_seconds=%s\n' "$expected" "$((timeout_seconds - (deadline - SECONDS)))" \
+        > "$RUN_DIR/ui-ready-wait.txt"
+      return 0
+    fi
+    sleep 1
+  done
+  printf 'timeout_text=%s\ntimeout_seconds=%s\n' "$expected" "$timeout_seconds" \
+    > "$RUN_DIR/ui-ready-wait.txt"
+  return 1
+}
+
 collect_device_evidence() {
   device_connected || return 0
   "$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" > "$RUN_DIR/app-process.txt" 2>&1 || true
+  wait_for_ui_text '10 种生物均已产生可测三维运动' 15 || true
   capture_ui before || true
   sleep 2
   capture_ui after || true
@@ -154,6 +173,9 @@ run_device_ui() {
   for required_path in "$HDC"; do
     [[ -x "$required_path" ]] || { echo "缺少设备测试工具：$required_path" >&2; return 2; }
   done
+
+  STAGE="ArkWeb 离线包构建"
+  "$ROOT/scripts/build-web.sh" 2>&1 | tee "$RUN_DIR/build-web.log"
 
   STAGE="应用 HAP 构建"
   echo "[$STAGE]"
