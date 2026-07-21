@@ -164,6 +164,7 @@ fi
 duration=""
 width=""
 height=""
+metadata_source="spotlight-index"
 for _ in 1 2 3 4 5 6; do
   duration="$(/usr/bin/mdls -raw -name kMDItemDurationSeconds "$LOCAL_VIDEO" 2>/dev/null || true)"
   width="$(/usr/bin/mdls -raw -name kMDItemPixelWidth "$LOCAL_VIDEO" 2>/dev/null || true)"
@@ -176,10 +177,25 @@ for _ in 1 2 3 4 5 6; do
   sleep 1
 done
 
+# A freshly received MP4 can be valid before Spotlight has committed its
+# attributes to the index. Test-import asks the same system importer to inspect
+# this exact file synchronously, avoiding a false failure on indexing latency.
+if [[ ! "$duration" =~ ^[0-9]+([.][0-9]+)?$ ]] || \
+   [[ ! "$width" =~ ^[0-9]+$ ]] || [[ ! "$height" =~ ^[0-9]+$ ]]; then
+  imported_metadata="$(/usr/bin/mdimport -t -d2 "$LOCAL_VIDEO" 2>/dev/null || true)"
+  duration="$(printf '%s\n' "$imported_metadata" | awk -F ' = ' \
+    '/kMDItemDurationSeconds/ { gsub(/[";]/, "", $2); print $2; exit }')"
+  width="$(printf '%s\n' "$imported_metadata" | awk -F ' = ' \
+    '/kMDItemPixelWidth/ { gsub(/[";]/, "", $2); print $2; exit }')"
+  height="$(printf '%s\n' "$imported_metadata" | awk -F ' = ' \
+    '/kMDItemPixelHeight/ { gsub(/[";]/, "", $2); print $2; exit }')"
+  metadata_source="spotlight-test-import"
+fi
+
 bytes="$(stat -f '%z' "$LOCAL_VIDEO")"
 file_type="$(/usr/bin/file -b "$LOCAL_VIDEO")"
-printf 'duration_seconds=%s\nwidth=%s\nheight=%s\nbytes=%s\nfile_type=%s\nmedia_uri=%s\n' \
-  "$duration" "$width" "$height" "$bytes" "$file_type" "$media_uri" \
+printf 'duration_seconds=%s\nwidth=%s\nheight=%s\nbytes=%s\nfile_type=%s\nmedia_uri=%s\nmetadata_source=%s\n' \
+  "$duration" "$width" "$height" "$bytes" "$file_type" "$media_uri" "$metadata_source" \
   > "$RUN_DIR/metadata.txt"
 
 if [[ ! "$duration" =~ ^[0-9]+([.][0-9]+)?$ ]] || \

@@ -424,6 +424,14 @@ async function loadSceneAssets() {
       ecosystemReport.baseColorBackscatterSpeciesCount < 8) {
     throw new Error('主角鱼精细度、鱼鳍动画或鱼体散射没有达到 G1 契约');
   }
+  if (ecosystemReport.underwaterOptics.model !== 'view-dependent-albedo-scatter-v1' ||
+      ecosystemReport.underwaterOptics.albedoDrivenSpeciesCount < 8 ||
+      ecosystemReport.underwaterOptics.viewDependentScatterSpeciesCount < 8 ||
+      ecosystemReport.underwaterOptics.heroRoughness < 0.78 ||
+      ecosystemReport.underwaterOptics.heroEnvMapIntensity > 0.45 ||
+      ecosystemReport.underwaterOptics.heroSpecularCompression < 1.5) {
+    throw new Error('鱼体的视角散射、真实贴图保真或主角高光约束没有达到 G1 契约');
+  }
   if (ecosystemReport.geometryRefinement.refinedFishSpeciesCount < 7 ||
       ecosystemReport.geometryRefinement.minimumRenderedTriangles < 1500 ||
       !ecosystemReport.geometryRefinement.sharedGeometryPerSpecies ||
@@ -451,6 +459,7 @@ async function loadSceneAssets() {
     `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
     `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · ` +
     `${ecosystemReport.geometryRefinement.refinedFishSpeciesCount} 种低模鱼已平滑细分 · ` +
+    `${ecosystemReport.underwaterOptics.viewDependentScatterSpeciesCount} 种鱼视角散射补光 · ` +
     `${ecosystemReport.biomechanicalGait.travelingWaveSpeciesCount} 种生物力学游姿 · burst–coast`;
   habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · ` +
     `水体折射、移动辐照与珊瑚摆动`;
@@ -463,6 +472,7 @@ async function loadSceneAssets() {
     heroTriangleCount: ecosystemReport.heroTriangleCount,
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
     baseColorBackscatterSpeciesCount: ecosystemReport.baseColorBackscatterSpeciesCount,
+    underwaterOptics: ecosystemReport.underwaterOptics,
     geometryRefinement: ecosystemReport.geometryRefinement,
     biomechanicalGait: ecosystemReport.biomechanicalGait,
     speedCoupledTailCadence: ecosystemReport.speedCoupledTailCadence,

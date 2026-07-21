@@ -15,6 +15,24 @@ const FISH_GEOMETRY_REFINEMENT = Object.freeze({
   preserveEdges: true,
   weight: 0.72
 });
+const UNDERWATER_FISH_OPTICS = Object.freeze({
+  model: 'view-dependent-albedo-scatter-v1',
+  hero: Object.freeze({
+    roughness: 0.82,
+    envMapIntensity: 0.38,
+    fillStrength: 0.34,
+    rimStrength: 0.18,
+    specularCompression: 1.65
+  }),
+  schooling: Object.freeze({
+    roughness: 0.64,
+    envMapIntensity: 0.58,
+    fillStrength: 0.17,
+    rimStrength: 0.1,
+    specularCompression: 0.6
+  }),
+  scatterColor: 0x73b4bd
+});
 
 function firstMesh(root) {
   let source;
@@ -128,19 +146,30 @@ function makePbrMaterial(textures, options = {}, sourceMaterial = null) {
 }
 
 function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
+  const optics = species.hero ? UNDERWATER_FISH_OPTICS.hero : UNDERWATER_FISH_OPTICS.schooling;
   const material = makePbrMaterial(textures, {
     color: species.hero ? 0x718b89 : 0xe8efeb,
     tint: species.hero ? 0xe8efeb : null,
-    roughness: species.hero ? 0.58 : 0.54,
-    envMapIntensity: species.hero ? 0.95 : 0.78,
-    // Shallow-water backscatter keeps every fish readable when it turns away
-    // from the sun. Real source albedo drives a restrained lift, so texture,
-    // fin and scale detail survives without a flat white studio reflection.
-    emissive: species.hero ? 0x2c5d61 : 0x16383d,
-    emissiveIntensity: species.hero ? 0.29 : 0.1,
+    roughness: optics.roughness,
+    envMapIntensity: optics.envMapIntensity,
+    // Emission is only a very small safety floor. Directional underwater fill
+    // is injected below after the PBR lighting pass, where it can preserve the
+    // source albedo and respond to view angle instead of flattening the fish.
+    emissive: species.hero ? 0x102d34 : 0x0a2228,
+    emissiveIntensity: species.hero ? 0.055 : 0.035,
     emissiveFromBaseColor: true
   }, sourceMaterial);
   material.name = `species:${species.id}:swim`;
+  material.userData.underwaterOptics = {
+    model: UNDERWATER_FISH_OPTICS.model,
+    albedoDriven: true,
+    viewDependent: true,
+    fillStrength: optics.fillStrength,
+    rimStrength: optics.rimStrength,
+    specularCompression: optics.specularCompression,
+    roughness: optics.roughness,
+    envMapIntensity: optics.envMapIntensity
+  };
   const { tailBeatsPerSecond, amplitude, bodyWave, tailSign, gait } = species.swim;
   const pectoralAmplitude = species.swim.pectoralAmplitude ?? (
     species.locomotion === 'labriform' ? 0.028 : species.locomotion === 'clupeiform' ? 0.008 : 0.014
@@ -157,6 +186,10 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
     shader.uniforms.uPectoralAmplitude = { value: pectoralAmplitude };
     shader.uniforms.uTailEffort = { value: 1 };
     shader.uniforms.uPectoralEffort = { value: 1 };
+    shader.uniforms.uUnderwaterScatterColor = { value: new THREE.Color(UNDERWATER_FISH_OPTICS.scatterColor) };
+    shader.uniforms.uUnderwaterFillStrength = { value: optics.fillStrength };
+    shader.uniforms.uUnderwaterRimStrength = { value: optics.rimStrength };
+    shader.uniforms.uUnderwaterSpecularCompression = { value: optics.specularCompression };
     const uniforms = `
       uniform float uDeepSeaTime;
       uniform float uTailBeatsPerSecond;
@@ -218,9 +251,45 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
         transformed.z += sign(position.z) * cos(deepSeaBeat * 0.46 + uSwimPhase)
           * uPectoralAmplitude * uPectoralEffort * 0.24 * deepSeaPectoralMask;
       `);
+    const opticalUniforms = `
+      uniform vec3 uUnderwaterScatterColor;
+      uniform float uUnderwaterFillStrength;
+      uniform float uUnderwaterRimStrength;
+      uniform float uUnderwaterSpecularCompression;
+    `;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${opticalUniforms}`)
+      .replace(
+        'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;',
+        `
+          float deepSeaDiffuseLuminance = dot(totalDiffuse, vec3(0.2126, 0.7152, 0.0722));
+          float deepSeaShadowMask = 1.0 - smoothstep(0.055, 0.48, deepSeaDiffuseLuminance);
+          float deepSeaNdotV = saturate(dot(geometryNormal, geometryViewDir));
+          float deepSeaRimMask = pow(1.0 - deepSeaNdotV, 2.35);
+          vec3 deepSeaScatterAlbedo = mix(
+            diffuseColor.rgb,
+            sqrt(max(diffuseColor.rgb, vec3(0.0))),
+            0.28
+          );
+          vec3 deepSeaScatterSource = mix(
+            deepSeaScatterAlbedo,
+            uUnderwaterScatterColor,
+            0.16 + deepSeaShadowMask * 0.2
+          );
+          vec3 deepSeaScatteredRadiance = deepSeaScatterSource * (
+            uUnderwaterFillStrength * mix(0.55, 1.0, deepSeaShadowMask)
+            + uUnderwaterRimStrength * deepSeaRimMask
+          );
+          vec3 deepSeaControlledSpecular = totalSpecular / (
+            vec3(1.0) + totalSpecular * uUnderwaterSpecularCompression
+          );
+          vec3 outgoingLight = totalDiffuse + deepSeaControlledSpecular + totalEmissiveRadiance
+            + deepSeaScatteredRadiance;
+        `
+      );
     material.userData.shader = shader;
   };
-  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v4`;
+  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v6`;
   return material;
 }
 
@@ -504,6 +573,16 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
         proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
         baseColorBackscatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+        underwaterOptics: {
+          model: UNDERWATER_FISH_OPTICS.model,
+          albedoDrivenSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+          viewDependentScatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+          heroFillStrength: UNDERWATER_FISH_OPTICS.hero.fillStrength,
+          heroRimStrength: UNDERWATER_FISH_OPTICS.hero.rimStrength,
+          heroSpecularCompression: UNDERWATER_FISH_OPTICS.hero.specularCompression,
+          heroRoughness: UNDERWATER_FISH_OPTICS.hero.roughness,
+          heroEnvMapIntensity: UNDERWATER_FISH_OPTICS.hero.envMapIntensity
+        },
         biomechanicalGait: {
           travelingWaveSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
           bodyCaudalSpeciesCount: SHALLOW_SPECIES.filter(
