@@ -72,7 +72,6 @@ let particles;
 let sunlight;
 let coralBounce;
 let rayMaterials = [];
-let pointerPulse = 0;
 let closeCardTimer;
 let shaderFailureReported = false;
 
@@ -424,14 +423,20 @@ async function loadSceneAssets() {
   if (ecosystemReport.heroTriangleCount < 3000 || ecosystemReport.proceduralFinMotionSpeciesCount < 8) {
     throw new Error('主角鱼精细度或鱼鳍动画没有达到 G1 契约');
   }
-  if (habitatReport.parallaxLayers < 3 || !habitatReport.dynamicCaustics || !habitatReport.dynamicBackdropFlow) {
+  if (!ecosystemReport.speedCoupledTailCadence || !ecosystemReport.fixedBodyScale) {
+    throw new Error('鱼群仍存在固定尾频或整体缩放动画');
+  }
+  if (habitatReport.parallaxLayers < 3 || !habitatReport.dynamicCaustics ||
+      !habitatReport.dynamicBackdropFlow || habitatReport.backgroundRefractionOctaves < 2 ||
+      !habitatReport.movingIrradianceField) {
     throw new Error('动态三维栖息地没有完成视差、水流或焦散契约');
   }
   reefPlate.classList.add('realtime-3d-ready');
   ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ` +
     `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
-    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画`;
-  habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · 水流焦散与珊瑚摆动`;
+    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · 变速尾频`;
+  habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · ` +
+    `水体折射、移动辐照与珊瑚摆动`;
   setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
   addEvent('g1-assets-ready', {
     speciesCount: ecosystemReport.speciesCount,
@@ -440,6 +445,7 @@ async function loadSceneAssets() {
     heroSpeciesId: ecosystemReport.heroSpeciesId,
     heroTriangleCount: ecosystemReport.heroTriangleCount,
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
+    speedCoupledTailCadence: ecosystemReport.speedCoupledTailCadence,
     locomotionProfiles: ecosystemReport.locomotionProfiles,
     habitat: habitatReport
   });
@@ -529,7 +535,6 @@ function closeObservationCard() {
 
 async function reportSelection(instanceId) {
   state.selectionCount += 1;
-  pointerPulse = 1;
   openObservationCard();
   const requestId = `selection-${state.selectionCount}`;
   addEvent('fish-selected', { instanceId, selectionCount: state.selectionCount });
@@ -588,10 +593,8 @@ function startRenderLoop() {
   let fpsStart = performance.now();
   renderer.setAnimationLoop((now) => {
     const time = (now - renderStartedAt) / 1000;
-    pointerPulse = Math.max(0, pointerPulse - 0.018);
     speciesSystem?.update(time);
     habitat?.update(time);
-    if (heroFish && pointerPulse > 0) heroFish.scale.multiplyScalar(1 + pointerPulse * 0.05);
     updateHeroHotspot();
     if (particles) {
       particles.rotation.y = Math.sin(time * 0.08) * 0.06;

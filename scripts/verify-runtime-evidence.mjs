@@ -48,6 +48,31 @@ if (logPath) {
       process.exit(1);
     }
   }
+  for (const probe of runtime.rangeProbes ?? []) {
+    const regex = new RegExp(probe.pattern, 'g');
+    let match;
+    let maximumSpread = Number.NEGATIVE_INFINITY;
+    let observedRange = null;
+    while ((match = regex.exec(log)) !== null) {
+      const lower = Number(match[probe.lowerGroup]);
+      const upper = Number(match[probe.upperGroup]);
+      const spread = upper - lower;
+      if (Number.isFinite(spread) && spread > maximumSpread) {
+        maximumSpread = spread;
+        observedRange = [lower, upper];
+      }
+    }
+    if (!observedRange || maximumSpread < probe.minimumSpread) {
+      console.error(`运行证据失败：${probe.label} 展开不足：` +
+        `${observedRange ? maximumSpread.toFixed(3) : '未匹配'} < ${probe.minimumSpread}`);
+      process.exit(1);
+    }
+    console.log(`范围探针通过：${probe.label} ${observedRange[0]} -> ${observedRange[1]} ` +
+      `(spread=${maximumSpread.toFixed(3)})`);
+  }
+} else if ((runtime.rangeProbes ?? []).length > 0) {
+  console.error('运行证据失败：范围探针需要 hilog。');
+  process.exit(1);
 }
 
 console.log(`运行证据契约通过：${featureId}`);

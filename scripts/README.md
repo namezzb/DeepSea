@@ -12,6 +12,7 @@
 | `test.sh` | 运行宿主单测、设备 UI 测试和运行证据门禁，并归档结果。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |
+| `verify-frame-motion.mjs` | 对齐真机连续帧并校验开放水域背景动态，拒绝仅靠鱼群变化冒充水体变化。 |
 | `test-test-harness.sh` | 用可控失败验证运行证据门禁确实会拒绝错误。 |
 | `launchd/com.zzb.deepsea.emulator.plist` | 本地模拟器的一次性 macOS LaunchAgent 定义。 |
 | `check-harness.sh` | 供 `./run.sh check` 校验仓库 harness。 |

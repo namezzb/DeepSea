@@ -36,20 +36,39 @@ function makeDynamicBackdrop(image) {
       varying vec2 vUv;
 
       float caustic(vec2 p, float time) {
-        float a = sin(p.x * 28.0 + time * 0.72 + sin(p.y * 17.0 - time * 0.41));
-        float b = sin(p.y * 23.0 - time * 0.58 + sin(p.x * 19.0 + time * 0.33));
+        float a = sin(p.x * 28.0 + time * 0.88 + sin(p.y * 17.0 - time * 0.52));
+        float b = sin(p.y * 23.0 - time * 0.72 + sin(p.x * 19.0 + time * 0.41));
         return pow(max(0.0, 1.0 - abs(a + b) * 0.58), 5.0);
+      }
+
+      vec2 refractedCurrent(vec2 p, float time) {
+        vec2 broad = vec2(
+          sin(p.y * 12.0 + time * 0.42) + sin(p.y * 4.7 - time * 0.23) * 0.42,
+          sin(p.x * 9.0 - time * 0.34) + sin(p.x * 3.8 + time * 0.2) * 0.36
+        );
+        vec2 fine = vec2(
+          sin((p.x + p.y) * 24.0 - time * 0.62),
+          cos((p.x - p.y) * 21.0 + time * 0.53)
+        );
+        return broad * 0.72 + fine * 0.28;
       }
 
       void main() {
         vec2 uv = vUv;
         float upperWater = smoothstep(0.2, 1.0, uv.y);
-        uv.x += sin(uv.y * 21.0 + uTime * 0.34) * 0.0019 * uFlowStrength;
-        uv.y += sin(uv.x * 17.0 - uTime * 0.27) * 0.0014 * uFlowStrength;
+        float refractionStrength = mix(0.0018, 0.0052, upperWater) * uFlowStrength;
+        uv += refractedCurrent(uv, uTime) * refractionStrength;
         vec3 color = texture2D(uMap, clamp(uv, 0.002, 0.998)).rgb;
-        float lightNet = caustic(uv * vec2(1.0, 1.7), uTime) * upperWater;
+        float lightNet = caustic(uv * vec2(1.0, 1.7), uTime) * mix(0.28, 1.0, upperWater);
+        float broadIrradiance = 0.5 + 0.5 * sin(
+          uv.y * 7.2 - uTime * 0.32 + sin(uv.x * 8.6 + uTime * 0.23)
+        );
+        float shaft = pow(max(0.0, sin(uv.x * 10.0 - uTime * 0.18 + uv.y * 2.4)), 4.0)
+          * upperWater;
         color *= mix(vec3(0.74, 0.91, 0.98), vec3(0.92, 0.98, 1.03), upperWater * 0.28);
-        color += vec3(0.09, 0.18, 0.21) * lightNet * 0.2;
+        color *= 0.955 + broadIrradiance * 0.085;
+        color += vec3(0.09, 0.18, 0.21) * lightNet * 0.4;
+        color += vec3(0.035, 0.075, 0.095) * shaft * 0.32;
         gl_FragColor = vec4(color, 1.0);
       }
     `,
@@ -355,6 +374,8 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
       return {
         realtime3DHabitat: true,
         dynamicBackdropFlow: true,
+        backgroundRefractionOctaves: 2,
+        movingIrradianceField: true,
         dynamicCaustics: true,
         dynamicWaterSurface: true,
         swayingGorgonians: gorgonians.length,

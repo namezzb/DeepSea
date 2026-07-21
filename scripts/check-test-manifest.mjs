@@ -33,6 +33,36 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     if (!runtime.motionProbe?.pattern || !runtime.motionProbe?.group) throw new Error(`${featureId} 的 motionProbe 无效。`);
     new RegExp(runtime.motionProbe.pattern);
   }
+  const backgroundProbe = runtime.backgroundMotionProbe;
+  if (featureId === 'F-003' && !backgroundProbe) {
+    throw new Error('F-003 必须声明 backgroundMotionProbe，避免鱼群运动掩盖静态背景。');
+  }
+  if (featureId !== 'F-003' && backgroundProbe) {
+    throw new Error(`${featureId} 不应声明只由 F-003 连续帧执行的 backgroundMotionProbe。`);
+  }
+  if (backgroundProbe) {
+    const normalizedRegion = Array.isArray(backgroundProbe.region) && backgroundProbe.region.length === 4 &&
+      backgroundProbe.region.every((value) => Number.isFinite(value) && value >= 0 && value <= 1) &&
+      backgroundProbe.region[0] < backgroundProbe.region[2] &&
+      backgroundProbe.region[1] < backgroundProbe.region[3];
+    if (!normalizedRegion || !(backgroundProbe.pixelDelta > 0) ||
+        !(backgroundProbe.minChangedRatio > 0 && backgroundProbe.minChangedRatio <= 1) ||
+        !Number.isInteger(backgroundProbe.minPassingComparisons) || backgroundProbe.minPassingComparisons < 1 ||
+        !(backgroundProbe.maxShiftPx >= 0)) {
+      throw new Error('F-003 的 backgroundMotionProbe 参数无效。');
+    }
+  }
+  const rangeProbes = runtime.rangeProbes ?? [];
+  if (featureId === 'F-003' && rangeProbes.length === 0) {
+    throw new Error('F-003 必须声明 rangeProbes，验证尾频不是固定数值。');
+  }
+  for (const probe of rangeProbes) {
+    if (!probe.label || !probe.pattern || !Number.isInteger(probe.lowerGroup) ||
+        !Number.isInteger(probe.upperGroup) || !(probe.minimumSpread > 0)) {
+      throw new Error(`${featureId} 的 rangeProbes 无效。`);
+    }
+    new RegExp(probe.pattern, 'g');
+  }
   for (const pattern of runtime.forbiddenLogPatterns ?? []) new RegExp(pattern, 'i');
 }
 

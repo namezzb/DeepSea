@@ -197,11 +197,24 @@ validate_screenshot() {
 validate_motion_frames() {
   [[ "$FEATURE_ID" == "F-003" ]] || return 0
   local frame_dir="$RUN_DIR/motion-frames"
-  local frame_count unique_count
+  local frame_count unique_count audit_dir audit_frame
   frame_count="$(find "$frame_dir" -type f -name 'frame-*.jpeg' -size +0c | wc -l | tr -d ' ')"
   unique_count="$(awk '{print $1}' "$frame_dir/sha256.txt" | sort -u | wc -l | tr -d ' ')"
   printf 'frames=%s\nunique_hashes=%s\n' "$frame_count" "$unique_count" > "$frame_dir/summary.txt"
-  (( frame_count == 12 && unique_count >= 6 ))
+  (( frame_count == 12 && unique_count >= 6 )) || return 1
+  audit_dir="$(mktemp -d /tmp/deepsea-frame-audit-XXXXXX)"
+  for audit_frame in 1 3 5 7 9 11; do
+    sips -s format bmp "$frame_dir/frame-${audit_frame}.jpeg" \
+      --out "$audit_dir/frame-${audit_frame}.bmp" >/dev/null
+  done
+  if ! node "$ROOT/scripts/verify-frame-motion.mjs" "$MANIFEST" "$FEATURE_ID" \
+      "$audit_dir/frame-1.bmp" "$audit_dir/frame-3.bmp" "$audit_dir/frame-5.bmp" \
+      "$audit_dir/frame-7.bmp" "$audit_dir/frame-9.bmp" "$audit_dir/frame-11.bmp" \
+      | tee "$frame_dir/background-motion.json"; then
+    rm -rf "$audit_dir"
+    return 1
+  fi
+  rm -rf "$audit_dir"
 }
 
 run_device_ui() {
@@ -262,7 +275,7 @@ run_device_ui() {
     return 1
   fi
   if ! validate_motion_frames; then
-    echo "F-003 真机连续帧数量或动态唯一性不足。" >&2
+    echo "F-003 真机连续帧数量、动态唯一性或开放水域动态不足。" >&2
     return 1
   fi
 }

@@ -108,6 +108,7 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
     shader.uniforms.uSwimPhase = { value: phase };
     shader.uniforms.uTailSign = { value: tailSign };
     shader.uniforms.uPectoralAmplitude = { value: pectoralAmplitude };
+    shader.uniforms.uSwimEffort = { value: 1 };
     const uniforms = `
       uniform float uDeepSeaTime;
       uniform float uTailBeatsPerSecond;
@@ -116,6 +117,7 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
       uniform float uSwimPhase;
       uniform float uTailSign;
       uniform float uPectoralAmplitude;
+      uniform float uSwimEffort;
     `;
     // Maleoon's GLSL linker rejects a standard-material program when the normal
     // chunk is rewritten through an xz l-value swizzle. Keep the proven standard
@@ -130,21 +132,22 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
         deepSeaTailWeight *= deepSeaTailWeight;
         float deepSeaBeat = uDeepSeaTime * uTailBeatsPerSecond * 6.28318530718;
         float deepSeaWave = sin(deepSeaBeat + uSwimPhase + deepSeaAxial * 8.4);
-        transformed.z += deepSeaWave * uSwimAmplitude * deepSeaTailWeight;
+        transformed.z += deepSeaWave * uSwimAmplitude * uSwimEffort * deepSeaTailWeight;
         transformed.z += sin(deepSeaBeat * 0.34 + uSwimPhase + deepSeaAxial * 3.1)
-          * uBodyWave * smoothstep(-0.48, 0.42, deepSeaAxial);
+          * uBodyWave * uSwimEffort * smoothstep(-0.48, 0.42, deepSeaAxial);
         transformed.y += cos(deepSeaBeat * 0.48 + uSwimPhase + deepSeaAxial * 4.2)
-          * uSwimAmplitude * 0.1 * deepSeaTailWeight;
+          * uSwimAmplitude * uSwimEffort * 0.1 * deepSeaTailWeight;
         float deepSeaPectoralMask = smoothstep(0.055, 0.105, abs(position.z));
         deepSeaPectoralMask *= 1.0 - smoothstep(-0.08, 0.18, deepSeaAxial);
         float deepSeaPectoralBeat = sin(deepSeaBeat * 0.46 + uSwimPhase + sign(position.z) * 0.72);
-        transformed.y += deepSeaPectoralBeat * uPectoralAmplitude * deepSeaPectoralMask;
+        float deepSeaPectoralEffort = mix(1.08, 0.84, clamp((uSwimEffort - 0.62) / 0.73, 0.0, 1.0));
+        transformed.y += deepSeaPectoralBeat * uPectoralAmplitude * deepSeaPectoralEffort * deepSeaPectoralMask;
         transformed.z += sign(position.z) * cos(deepSeaBeat * 0.46 + uSwimPhase)
-          * uPectoralAmplitude * 0.22 * deepSeaPectoralMask;
+          * uPectoralAmplitude * deepSeaPectoralEffort * 0.22 * deepSeaPectoralMask;
       `);
     material.userData.shader = shader;
   };
-  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v2`;
+  material.customProgramCacheKey = () => `deepsea-species-${species.id}-v3`;
   return material;
 }
 
@@ -183,6 +186,10 @@ function makeEntity(species, index, visual, material, mixer) {
     targetQuaternion: new THREE.Quaternion(),
     orientationInitialized: false,
     triangleCount: 0,
+    swimClock: phase / Math.PI,
+    swimEffort: 1,
+    minimumObservedEffort: 1,
+    maximumObservedEffort: 1,
     distanceTravelled: 0,
     visibleFrames: 0
   };
@@ -302,6 +309,9 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         entity.bankQuaternion.setFromAxisAngle(X_AXIS, bank);
         entity.targetQuaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
         entity.node.position.copy(entity.position);
+        const turnDemand = entity.orientationInitialized
+          ? entity.node.quaternion.angleTo(entity.targetQuaternion) / Math.PI
+          : 0;
         if (!entity.orientationInitialized) {
           entity.node.quaternion.copy(entity.targetQuaternion);
           entity.orientationInitialized = true;
@@ -313,10 +323,34 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         if (Math.abs(projected.x) <= 0.94 && Math.abs(projected.y) <= 0.94 && projected.z >= -1 && projected.z <= 1) {
           entity.visibleFrames += 1;
         }
-        if (entity.previous.lengthSq() > 0) entity.distanceTravelled += entity.position.distanceTo(entity.previous);
+        const frameDistance = entity.previous.lengthSq() > 0
+          ? entity.position.distanceTo(entity.previous)
+          : 0;
+        entity.distanceTravelled += frameDistance;
         entity.previous.copy(entity.position);
         if (entity.material?.userData.shader) {
-          entity.material.userData.shader.uniforms.uDeepSeaTime.value = time;
+          const nominalSpeed = Math.max(
+            entity.species.route.speed * Math.max(...entity.species.route.span),
+            0.001
+          );
+          const measuredSpeed = delta > 0 && frameDistance > 0 ? frameDistance / delta : nominalSpeed;
+          const speedRatio = THREE.MathUtils.clamp(measuredSpeed / nominalSpeed, 0, 2.1);
+          const naturalCoast = 0.9 + Math.sin(time * 0.43 + entity.phase * 2.1) * 0.1;
+          const targetEffort = THREE.MathUtils.clamp(
+            (0.64 + speedRatio * 0.28 + Math.min(turnDemand, 0.5) * 0.28) * naturalCoast,
+            0.62,
+            1.35
+          );
+          entity.swimEffort = THREE.MathUtils.lerp(
+            entity.swimEffort,
+            targetEffort,
+            1 - Math.exp(-delta * 2.4)
+          );
+          entity.swimClock += delta * entity.swimEffort;
+          entity.minimumObservedEffort = Math.min(entity.minimumObservedEffort, entity.swimEffort);
+          entity.maximumObservedEffort = Math.max(entity.maximumObservedEffort, entity.swimEffort);
+          entity.material.userData.shader.uniforms.uDeepSeaTime.value = entity.swimClock;
+          entity.material.userData.shader.uniforms.uSwimEffort.value = entity.swimEffort;
         }
         entity.mixer?.update(delta);
       });
@@ -335,6 +369,14 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
         proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
         smoothedSteering: true,
+        speedCoupledTailCadence: true,
+        tailCadenceMultiplierRange: [0.62, 1.35],
+        observedTailCadenceMultiplierRange: [
+          Number(Math.min(...entities.filter((entity) => entity.species.kind === 'fish')
+            .map((entity) => entity.minimumObservedEffort)).toFixed(3)),
+          Number(Math.max(...entities.filter((entity) => entity.species.kind === 'fish')
+            .map((entity) => entity.maximumObservedEffort)).toFixed(3))
+        ],
         fixedBodyScale: true,
         movingSpeciesCount: movingSpecies.size,
         visibleSpeciesCount: visibleSpecies.size,

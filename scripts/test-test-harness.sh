@@ -6,12 +6,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-printf '%s' '{"features":{"TEST":{"runtime":{"requiredTexts":["READY"],"motionProbe":{"pattern":"TICKS (\\d+)","group":1},"forbiddenLogPatterns":["FATAL"]}}}}' > "$TMP/manifest.json"
+printf '%s' '{"features":{"TEST":{"runtime":{"requiredTexts":["READY"],"motionProbe":{"pattern":"TICKS (\\d+)","group":1},"rangeProbes":[{"label":"测试范围","pattern":"RANGE \\[([0-9.]+),([0-9.]+)\\]","lowerGroup":1,"upperGroup":2,"minimumSpread":0.15}],"forbiddenLogPatterns":["FATAL"]}}}}' > "$TMP/manifest.json"
 printf '%s' '{"text":"READY TICKS 7"}' > "$TMP/before.json"
 printf '%s' '{"text":"READY TICKS 7"}' > "$TMP/static.json"
 printf '%s' '{"text":"READY TICKS 9"}' > "$TMP/after.json"
-printf '%s' 'all clear' > "$TMP/clean.log"
-printf '%s' 'FATAL renderer' > "$TMP/fatal.log"
+printf '%s' 'all clear RANGE [0.8,1.0]' > "$TMP/clean.log"
+printf '%s' 'all clear RANGE [0.97,1.0]' > "$TMP/static-range.log"
+printf '%s' 'FATAL renderer RANGE [0.8,1.0]' > "$TMP/fatal.log"
 
 if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/manifest.json" TEST "$TMP/before.json" "$TMP/static.json" "$TMP/clean.log" >/dev/null 2>&1; then
   echo "错误：运行门禁接受了静止探针" >&2
@@ -22,5 +23,54 @@ if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/manifest.json" TEST "$
   echo "错误：运行门禁接受了 fatal 日志" >&2
   exit 1
 fi
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/manifest.json" TEST "$TMP/before.json" "$TMP/after.json" "$TMP/static-range.log" >/dev/null 2>&1; then
+  echo "错误：运行门禁接受了未展开的范围探针" >&2
+  exit 1
+fi
 
-echo "测试 harness 受控故障验证通过：静止探针与 fatal 日志均被拒绝"
+echo "测试 harness 受控故障验证通过：静止探针、未展开范围与 fatal 日志均被拒绝"
+
+printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
+  > "$TMP/frame-manifest.json"
+node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'
+const fs = require('node:fs');
+const [beforePath, staticPath, dynamicPath] = process.argv.slice(2);
+const width = 64;
+const height = 64;
+const stride = Math.ceil((width * 3) / 4) * 4;
+function writeBmp(path, dynamic) {
+  const offset = 54;
+  const buffer = Buffer.alloc(offset + stride * height);
+  buffer.write('BM', 0, 'ascii');
+  buffer.writeUInt32LE(buffer.length, 2);
+  buffer.writeUInt32LE(offset, 10);
+  buffer.writeUInt32LE(40, 14);
+  buffer.writeInt32LE(width, 18);
+  buffer.writeInt32LE(height, 22);
+  buffer.writeUInt16LE(1, 26);
+  buffer.writeUInt16LE(24, 28);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const changed = dynamic && (x + y) % 3 === 0;
+      const value = changed ? 74 : 40;
+      const pixel = offset + (height - 1 - y) * stride + x * 3;
+      buffer[pixel] = value;
+      buffer[pixel + 1] = value;
+      buffer[pixel + 2] = value;
+    }
+  }
+  fs.writeFileSync(path, buffer);
+}
+writeBmp(beforePath, false);
+writeBmp(staticPath, false);
+writeBmp(dynamicPath, true);
+NODE
+if node "$ROOT/scripts/verify-frame-motion.mjs" "$TMP/frame-manifest.json" FRAME \
+    "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" >/dev/null 2>&1; then
+  echo "错误：背景运动门禁接受了静止帧" >&2
+  exit 1
+fi
+node "$ROOT/scripts/verify-frame-motion.mjs" "$TMP/frame-manifest.json" FRAME \
+  "$TMP/frame-a.bmp" "$TMP/frame-dynamic.bmp" >/dev/null
+
+echo "背景运动门禁受控故障验证通过：静止帧被拒绝，动态帧被接受"
