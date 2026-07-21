@@ -424,6 +424,12 @@ async function loadSceneAssets() {
       ecosystemReport.baseColorBackscatterSpeciesCount < 8) {
     throw new Error('主角鱼精细度、鱼鳍动画或鱼体散射没有达到 G1 契约');
   }
+  if (ecosystemReport.geometryRefinement.refinedFishSpeciesCount < 7 ||
+      ecosystemReport.geometryRefinement.minimumRenderedTriangles < 1500 ||
+      !ecosystemReport.geometryRefinement.sharedGeometryPerSpecies ||
+      !ecosystemReport.geometryRefinement.preservesSourceUv) {
+    throw new Error('非主角鱼的平滑细分、共享几何或原始 UV 保真没有达到 G1 契约');
+  }
   if (!ecosystemReport.speedCoupledTailCadence || !ecosystemReport.fixedBodyScale) {
     throw new Error('鱼群仍存在固定尾频或整体缩放动画');
   }
@@ -435,7 +441,8 @@ async function loadSceneAssets() {
   reefPlate.classList.add('realtime-3d-ready');
   ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ` +
     `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
-    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · 变速尾频`;
+    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · ` +
+    `${ecosystemReport.geometryRefinement.refinedFishSpeciesCount} 种低模鱼已平滑细分 · 变速尾频`;
   habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · ` +
     `水体折射、移动辐照与珊瑚摆动`;
   setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
@@ -447,6 +454,7 @@ async function loadSceneAssets() {
     heroTriangleCount: ecosystemReport.heroTriangleCount,
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
     baseColorBackscatterSpeciesCount: ecosystemReport.baseColorBackscatterSpeciesCount,
+    geometryRefinement: ecosystemReport.geometryRefinement,
     speedCoupledTailCadence: ecosystemReport.speedCoupledTailCadence,
     locomotionProfiles: ecosystemReport.locomotionProfiles,
     habitat: habitatReport

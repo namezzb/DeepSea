@@ -1,9 +1,19 @@
 import * as THREE from 'three';
+import { LoopSubdivision } from 'three-subdivide';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { SHALLOW_SPECIES, validateShallowSpeciesCatalog } from '../domain/shallow-ecosystem.js';
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const MAX_CRUISE_VERTICAL_SLOPE = 0.325;
+const FISH_GEOMETRY_REFINEMENT = Object.freeze({
+  algorithm: 'loop-subdivision',
+  iterations: 1,
+  maxSourceTriangles: 1000,
+  split: true,
+  uvSmooth: false,
+  preserveEdges: true,
+  weight: 0.72
+});
 
 function firstMesh(root) {
   let source;
@@ -26,6 +36,40 @@ function normalizeGeometry(sourceGeometry) {
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
+}
+
+function triangleCount(geometry) {
+  return geometry.index
+    ? geometry.index.count / 3
+    : geometry.attributes.position.count / 3;
+}
+
+function prepareStaticGeometry(sourceGeometry, species) {
+  const sourceTriangles = triangleCount(sourceGeometry);
+  let geometry = normalizeGeometry(sourceGeometry);
+  const sourceHasUv = Boolean(geometry.getAttribute('uv'));
+  const shouldRefine = species.kind === 'fish' && !species.hero &&
+    sourceTriangles <= FISH_GEOMETRY_REFINEMENT.maxSourceTriangles;
+  const startedAt = performance.now();
+  if (shouldRefine) {
+    const refined = LoopSubdivision.modify(
+      geometry,
+      FISH_GEOMETRY_REFINEMENT.iterations,
+      { ...FISH_GEOMETRY_REFINEMENT }
+    );
+    geometry.dispose();
+    geometry = refined;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+  return {
+    geometry,
+    sourceTriangles,
+    renderedTriangles: triangleCount(geometry),
+    refinementMs: shouldRefine ? performance.now() - startedAt : 0,
+    refined: shouldRefine,
+    sourceUvPreserved: !shouldRefine || (sourceHasUv && Boolean(geometry.getAttribute('uv')))
+  };
 }
 
 function normalizeAnimatedModel(root) {
@@ -186,6 +230,10 @@ function makeEntity(species, index, visual, material, mixer) {
     targetQuaternion: new THREE.Quaternion(),
     orientationInitialized: false,
     triangleCount: 0,
+    sourceTriangleCount: 0,
+    geometryRefined: false,
+    geometryRefinementMs: 0,
+    sourceUvPreserved: false,
     swimClock: phase / Math.PI,
     swimEffort: 1,
     minimumObservedEffort: 1,
@@ -234,12 +282,17 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
     ]);
     const source = firstMesh(gltf.scene);
     if (!source) throw new Error(`${species.name} GLB 中没有可渲染网格`);
+    const animated = gltf.animations.length > 0 && source.isSkinnedMesh;
+    // Static fish of one species share a single refined geometry. Subdivision
+    // is paid once during loading instead of once per school member, and each
+    // entity keeps its own material uniforms for independent swim phases.
+    const preparedGeometry = animated ? null : prepareStaticGeometry(source.geometry, species);
 
     for (let index = 0; index < species.count; index += 1) {
       let visual;
       let material;
       let mixer;
-      if (gltf.animations.length > 0 && source.isSkinnedMesh) {
+      if (animated) {
         visual = cloneSkeleton(gltf.scene);
         normalizeAnimatedModel(visual);
         material = makePbrMaterial(textures, { color: 0xd4dfd8, roughness: 0.64 });
@@ -251,20 +304,21 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         action.timeScale = species.kind === 'reptile' ? 0.72 : 0.9;
         action.play();
       } else {
-        const geometry = normalizeGeometry(source.geometry);
         material = makeSwimmingMaterial(
           textures,
           species,
           index * 1.73 + species.id.length,
           species.useEmbeddedPbr ? source.material : null
         );
-        visual = new THREE.Mesh(geometry, material);
+        visual = new THREE.Mesh(preparedGeometry.geometry, material);
       }
 
       const entity = makeEntity(species, index, visual, material, mixer);
-      entity.triangleCount = source.geometry.index
-        ? source.geometry.index.count / 3
-        : source.geometry.attributes.position.count / 3;
+      entity.sourceTriangleCount = preparedGeometry?.sourceTriangles ?? triangleCount(source.geometry);
+      entity.triangleCount = preparedGeometry?.renderedTriangles ?? entity.sourceTriangleCount;
+      entity.geometryRefined = Boolean(preparedGeometry?.refined);
+      entity.geometryRefinementMs = index === 0 ? preparedGeometry?.refinementMs ?? 0 : 0;
+      entity.sourceUvPreserved = Boolean(preparedGeometry?.sourceUvPreserved);
       entity.node.scale.setScalar(species.route.scale * (0.94 + index * 0.045));
       entity.node.traverse((child) => {
         if (child.isMesh || child.isSkinnedMesh) intersectables.push(child);
@@ -358,6 +412,12 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
     report() {
       const movingSpecies = new Set(entities.filter((entity) => entity.distanceTravelled > 0.002).map((entity) => entity.species.id));
       const visibleSpecies = new Set(entities.filter((entity) => entity.visibleFrames > 0).map((entity) => entity.species.id));
+      const refinedRepresentatives = entities.filter((entity) => entity.index === 0 && entity.geometryRefined);
+      const refinedEntities = entities.filter((entity) => entity.geometryRefined);
+      const sharedGeometryPerSpecies = refinedEntities.every((entity) => {
+        const representative = refinedRepresentatives.find((candidate) => candidate.species.id === entity.species.id);
+        return representative?.visual.geometry === entity.visual.geometry;
+      });
       return {
         ...catalogReport,
         species: SHALLOW_SPECIES.map(({ id, name, scientificName, locomotion, count }) => ({
@@ -369,6 +429,19 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
         proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
         baseColorBackscatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+        geometryRefinement: {
+          algorithm: FISH_GEOMETRY_REFINEMENT.algorithm,
+          iterations: FISH_GEOMETRY_REFINEMENT.iterations,
+          refinedFishSpeciesCount: refinedRepresentatives.length,
+          sourceTriangles: refinedRepresentatives.reduce((sum, entity) => sum + entity.sourceTriangleCount, 0),
+          renderedTriangles: refinedRepresentatives.reduce((sum, entity) => sum + entity.triangleCount, 0),
+          drawTriangles: refinedEntities.reduce((sum, entity) => sum + entity.triangleCount, 0),
+          minimumRenderedTriangles: Math.min(...refinedRepresentatives.map((entity) => entity.triangleCount)),
+          preparationMs: Number(refinedRepresentatives
+            .reduce((sum, entity) => sum + entity.geometryRefinementMs, 0).toFixed(1)),
+          sharedGeometryPerSpecies,
+          preservesSourceUv: refinedRepresentatives.every((entity) => entity.sourceUvPreserved)
+        },
         smoothedSteering: true,
         speedCoupledTailCadence: true,
         tailCadenceMultiplierRange: [0.62, 1.35],

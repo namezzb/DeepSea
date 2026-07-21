@@ -13,6 +13,7 @@
 | `assets/ktx2/gate-texture.ktx2` | 保留 F-002 的 KTX2/Basis 真机回归门禁 | three.js `r185`, `examples/textures/ktx2/2d_etc1s.ktx2` | MIT | 2026-07-20 | 已审核-可用 |
 | `assets/ktx2/basis_transcoder.*` | KTX2 运行时转码 | three.js npm `0.185.0` | MIT | 2026-07-20 | 已审核-可用 |
 | Three.js 运行时代码 | WebGL2、GLB、KTX2、PBR 与实时动画 | three.js npm `0.185.0`, tag `r185` | MIT | 2026-07-20 | 已审核-可用 |
+| `three-subdivide` 运行时代码 | 对 7 种低于 1000 triangles 的非主角鱼执行一次 Loop 曲面细分；每个物种只生成一份共享几何，保留上游 GLB 与 UV | npm `three-subdivide@1.1.5`；源码 `stevinz/three-subdivide`，包完整性由 `package-lock.json` 固定 | MIT；许可随包位于 `assets/licenses/three-subdivide-MIT.txt` | 2026-07-21 | 已审核-Mate 60 Pro G1 通过；不等同于新增解剖细节 |
 
 ## 10 种浅海生物
 
@@ -29,7 +30,9 @@
 | 欧洲乌贼 `Sepia officinalis` | `DYNAMIC/Common Cuttlefish` | `shallow-species/common-cuttlefish.glb` | 1260 triangles、9 joints、2 clips | 上游 SkinnedMesh 鳍波动画 |
 | 赤蠵龟 `Caretta caretta` | `DYNAMIC/Loggerhead Sea Turtle` | `shallow-species/loggerhead-sea-turtle.glb` | 3154 triangles、10 joints、4 clips | 上游 SkinnedMesh 鳍肢飞行动画 |
 
-尖吻鲈和 9 个 OceanViz GLB 的 SHA-256、每张运行时纹理的 SHA-256、转换方式和精确源入口记录在 `public/assets/manifest.json`。OceanViz GLB 均与固定上游 commit 字节一致；大尺寸骨骼物种只随包 1024px base-color，未加载的 normal/roughness 派生物已移除，避免无效增加 HAP 体积。
+尖吻鲈和 9 个 OceanViz GLB 的 SHA-256、每张运行时纹理的 SHA-256、转换方式和精确源入口记录在 `public/assets/manifest.json`。OceanViz GLB 均与固定上游 commit 字节一致；7 种非主角鱼只在运行时对归一化后的共享几何做一次 Loop 细分，原始 GLB 与 UV 不改写。大尺寸骨骼物种只随包 1024px base-color，未加载的 normal/roughness 派生物已移除，避免无效增加 HAP 体积。
+
+Mate 60 Pro 真机报告 `artifacts/test-runs/20260721-155112-feature-F-003` 记录 7 种鱼的源网格合计 3652 triangles、细分后每物种共享网格合计 22560 triangles、全实例绘制 78592 triangles、最小单物种 1752 triangles，准备耗时 1562.4 ms；运行时对象比较确认每物种实例确实共享几何，细分前后 UV 属性均存在，motion-settled 为 39 fps。细分改善轮廓连续性，但不会产生源模型没有的鳞片、鳍条或物种解剖结构。
 
 ## 三维边界
 

@@ -1,7 +1,7 @@
 {
   "$schema": "./features.schema.json",
   "schemaVersion": 2,
-  "updatedAt": "2026-07-20",
+  "updatedAt": "2026-07-21",
   "project": "深境（DeepSea）",
   "registryPurpose": "供长周期编码 agent 选择一个边界清晰的工作项，并以产品可观察结果或明确技术证据判断完成状态。",
   "selectionPolicy": {
@@ -268,7 +268,9 @@
           "2026-07-21 — runner 新增两项真机证据门禁：尾频倍率实测跨度不得低于 0.15；约 10–15 秒的 6 个采样时刻经全局对齐后，标题上方纯水域至少 2/5 组须有超过 10% 的像素产生大于 12/255 的 RGB 变化。最终 Mate 60 Pro `artifacts/test-runs/20260721-142405-feature-F-003` 全量通过：Hypium/ArkXTest 2/2、运动探针 162 -> 238、尾频倍率 0.669 -> 1.041（跨度 0.372）、10/10 种位移与入镜、12/12 连续帧唯一；纯水域动态 4/5 组通过，最大 22.27%、中位 15.05%，shader/WebGL/资源/网络禁止日志无命中，1260×2720 截图 280980 bytes。",
           "2026-07-21 — 为接近设计稿的鱼群层次，将雀鲷、欧洲鳀鱼和欧洲沙丁鱼扩展为 4/6/6 条并适度提高远景可读尺寸，场景总量由 22 增至 27 个；8 种鱼均以真实 baseColor 驱动克制的水下后向散射，避免背光时只剩黑色剪影。Mate 60 Pro `artifacts/test-runs/20260721-144642-feature-F-003` 全量通过：Hypium/ArkXTest 2/2、运动探针 89 -> 163、尾频倍率 0.679 -> 1.029（跨度 0.350）、10/10 种位移与入镜、12/12 帧唯一；纯水域动态 4/5 组通过，最大 23.01%、中位 18.85%，运行报告记录 27 个体与 8 种 baseColor 后向散射，shader/WebGL/资源/网络禁止日志无命中。",
           "2026-07-21 — 新增仅接受显式 Mate 60 Pro 目标的 `./run.sh review F-003`，按 HarmonyOS 官方系统录屏流程在页面真实运动语义就绪后录制并通过媒体库导出；真机实跑产物 `artifacts/device-reviews/20260721-150454-f003/review.mp4` 为 13.866 秒、890×1920、15,979,742 bytes 的 MP4，完整连续播放并经画面抽查。",
-          "2026-07-21 — 机器验收已通过，鱼群密度和背光可读性较前版改善；但 7 种非主角鱼的源网格仍只有 346–787 triangles，AC-01/AC-02 中‘游动符合真实场景、电影级写实幻想’仍需用户查看真机连续画面签字，因此保持 implemented/partial，不标记 verified。"
+          "2026-07-21 — 机器验收已通过，鱼群密度和背光可读性较前版改善；但 7 种非主角鱼的源网格仍只有 346–787 triangles，AC-01/AC-02 中‘游动符合真实场景、电影级写实幻想’仍需用户查看真机连续画面签字，因此保持 implemented/partial，不标记 verified。",
+          "2026-07-21 — 为降低 7 种非主角鱼的低模折线感，引入固定版本 `three-subdivide@1.1.5`，每个物种只对共享静态网格执行一次 Loop 细分并保留原始 UV；真机运行报告记录源网格合计 3652 triangles、细分后共享网格合计 22560 triangles、全实例绘制 78592 triangles、最小单物种 1752 triangles、准备耗时 1830 ms。该处理只改善轮廓连续性，不被表述为新增鳞片、鳍条或解剖细节。",
+          "2026-07-21 — 首次 Mate 60 Pro 全量回归 `artifacts/test-runs/20260721-152936-feature-F-003` 因把冻结配置直接传给会补默认字段的细分库而以 `TypeError: Cannot add property flatOnly, object is not extensible` 失败；改为传可变副本后回归通过，并进一步把共享几何与 UV 保真从写死声明改为运行时对象/属性比较。最终 `artifacts/test-runs/20260721-155112-feature-F-003` 全量通过：Hypium/ArkXTest 2/2、运动探针 180 -> 336、motion-settled 39 fps、10/10 种位移与入镜、尾频倍率 0.651 -> 1.015（跨度 0.364）、纯水域动态 3/5 组通过且禁止日志无命中；报告实测 `sharedGeometryPerSpecies=true`、`preservesSourceUv=true`。连续真机录屏 `artifacts/device-reviews/20260721-154325-f003/review.mp4` 为 13.396 秒、890×1920；机器门禁通过，用户电影级视觉签字仍待完成。"
         ]
       }
     },

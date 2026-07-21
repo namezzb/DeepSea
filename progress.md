@@ -6,12 +6,12 @@
 ## 当前焦点
 
 - 当前功能：`F-003` — 竖屏浅海电影级黄金切片（G1）。
-- 状态：`implemented/partial`。当前是可扩展的实时三维浅海基座，不再是 2.5D 场景：10 种/27 个离线生物、5 类运动、位移海床、动态焦散/水面、13 个海扇、42 株海草、摄影测量 PBR 珊瑚、项目自产水下 PMREM 辐照环境、动态光照和四层视差均已接入；高分辨率导演图只作为最远动态 shader 层。3864 面 CC0 尖吻鲈主角保留内嵌 PBR，8 种鱼具备速度/转向耦合的尾部体波、程序化胸鳍运动和真实 baseColor 后向散射，转向使用平滑四元数且不再整体缩放脉冲；背景使用双尺度折射流与移动辐照。机器验收已通过，但 7 种非主角鱼仍为 346–787 面源网格，用户签字前不得标为 verified。
-- 最近验证：2026-07-21 — 当前仓库状态以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、运动探针 `89 -> 163`、motion-settled 24 fps、10/10 种产生位移且入镜、12/12 连续帧唯一；实测尾频倍率 `0.679 -> 1.029`（跨度 0.350），标题上方纯水域动态 4/5 组超过 10%，最大 23.01%、中位 18.85%，shader/WebGL/资源/网络禁止日志无命中。报告确认 27 个体、8 种 baseColor 后向散射、CSS `388×837`、设备 DPR 3.25、渲染 DPR 1.7 与 drawing buffer `659×1422`；证据在 `artifacts/test-runs/20260721-144642-feature-F-003/`。
+- 状态：`implemented/partial`。当前是可扩展的实时三维浅海基座，不再是 2.5D 场景：10 种/27 个离线生物、5 类运动、位移海床、动态焦散/水面、13 个海扇、42 株海草、摄影测量 PBR 珊瑚、项目自产水下 PMREM 辐照环境、动态光照和四层视差均已接入；高分辨率导演图只作为最远动态 shader 层。3864 面 CC0 尖吻鲈主角保留内嵌 PBR，8 种鱼具备速度/转向耦合的尾部体波、程序化胸鳍运动和真实 baseColor 后向散射；7 种 346–787 面的非主角鱼现以每物种共享网格做一次 Loop 细分，最小渲染网格 1752 面。细分只改善轮廓，不补源模型缺失的解剖细节；用户签字前不得标为 verified。
+- 最近验证：2026-07-21 — 当前仓库状态以 `DEEPSEA_HDC_TARGET=2MM0223A26000093 ./run.sh test feature F-003` 在 HUAWEI Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、运动探针 `180 -> 336`、motion-settled 39 fps、10/10 种产生位移且入镜、12/12 连续帧唯一；实测尾频倍率 `0.651 -> 1.015`（跨度 0.364），标题上方纯水域动态 3/5 组超过 10%，最大 21.51%、中位 15.49%，shader/WebGL/资源/网络禁止日志无命中。报告确认 7 种细分鱼的源网格合计 3652 面、共享渲染网格合计 22560 面、全实例绘制 78592 面、准备耗时 1562.4 ms，并从运行时对象/属性实测共享几何与 UV 保真；证据在 `artifacts/test-runs/20260721-155112-feature-F-003/`。13.396 秒、890×1920 连续真机录屏位于 `artifacts/device-reviews/20260721-154325-f003/review.mp4`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。G0 实体目标为 HUAWEI Mate 60 Pro（ALN-AL80，HarmonyOS 6.1.0.115，Maleoon 910）；`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=2MM0223A26000093`。`./run.sh review F-003` 还会拒绝模拟器与非 Mate 60 Pro，并归档 10–15 秒系统录屏到 `artifacts/device-reviews/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：用户评审 `artifacts/device-reviews/20260721-150454-f003/review.mp4` 并指出最多三个具体差异；若低模轮廓仍明显，下一轮优先替换/重建 7 种非主角鱼源资产，不再用提高 DPR 掩盖几何不足。通过后才把 F-003 标为 verified；随后由 F-004/G2 单独验证 10–15 分钟热稳定和动态分辨率预算。
+- 下一步：用户评审 `artifacts/device-reviews/20260721-154325-f003/review.mp4` 并指出最多三个具体差异；若仍不具备电影级真实感，下一轮优先替换/重建能补足鳞片、鳍条和物种解剖的源资产，不再继续堆细分或提高 DPR。通过后才把 F-003 标为 verified；随后由 F-004/G2 单独验证 10–15 分钟热稳定和动态分辨率预算。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策

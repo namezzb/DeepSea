@@ -14,7 +14,7 @@
       "licenseFile": "licenses/OceanViz-EUPL-1.2.txt",
       "sourceCommit": "80bcff2be7d9b617139631cc228fa5901bdc0883",
       "sourceRoot": "https://github.com/Official-EwE/OceanViz/tree/80bcff2be7d9b617139631cc228fa5901bdc0883/SourceAssets/Models/DYNAMIC",
-      "derivative": "GLB bytes unchanged; required PNG texture channels converted offline to WebP with cwebp q=90 and maximum 1024px for large skinned species",
+      "derivative": "GLB bytes unchanged; required PNG texture channels converted offline to WebP with cwebp q=90 and maximum 1024px for large skinned species; seven sub-1000-triangle non-hero fish receive one runtime Loop subdivision pass per shared species geometry while preserving source UVs",
       "items": [
         { "species": "欧洲金头鲷 / Dentex dentex", "file": "models/shallow-species/common-dentex.glb", "textures": ["models/shallow-species/common-dentex-base.webp", "models/shallow-species/common-dentex-normal.webp"], "sourceDirectory": "Common Dentex", "triangles": 602, "sha256": "458c4bda0fe7717c092ad9989d7f3031c7080c2a10a307aae97369e2bce24ca5", "motion": "subcarangiform-tail-body-and-pectoral-vertex-deformation" },
         { "species": "雀鲷 / Pomacentridae", "file": "models/shallow-species/damselfish.glb", "textures": ["models/shallow-species/damselfish-base.webp"], "sourceDirectory": "Damselfish", "triangles": 346, "sha256": "dc8e739636d2c373799b4ada55a9ae196c3612dc81d0faf84e09a42d509d109e", "motion": "labriform-tail-body-and-pectoral-vertex-deformation" },
@@ -47,6 +47,7 @@
       "review": "approved-g1-eupl-source-required-user-motion-signoff-pending"
     },
     { "file": "models/smithsonian-corallium.glb", "kind": "photogrammetry-pbr-hero-coral", "author": "Smithsonian Institution", "license": "CC0-1.0", "source": "https://3d.si.edu/object/3d/corallium-sp:7fd1cb15-599b-44e5-8a14-579dfb749434", "variant": "USNM_56807-100k-2048_std.glb", "sha256": "aa97bd6d3821299203a7ee0ea2a944cdf5b1dba30a473729d06fa01d5da62407", "review": "approved" },
+    { "file": "licenses/three-subdivide-MIT.txt", "kind": "runtime-fish-mesh-refinement-license", "author": "Stephens Nunnally", "license": "MIT", "source": "https://github.com/stevinz/three-subdivide", "version": "1.1.5", "sha256": "18b41d55a1650efc21c388b6ebad3a7f21f8a97e55d37192565a911f71df3099", "review": "approved-mate-60-pro-g1-runtime-boundary-not-anatomical-detail" },
     { "file": "ktx2/gate-texture.ktx2", "kind": "ktx2-regression", "author": "three.js contributors", "license": "MIT", "source": "three.js r185 examples/textures/ktx2/2d_etc1s.ktx2", "review": "approved" }
   ]
 }
