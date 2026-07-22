@@ -43,16 +43,25 @@ if (!hasCommand('SessionStart', 'startup|compact', 'deepsea-recover.sh')) {
   fail('未配置 SessionStart(startup|compact) 恢复命令');
 }
 
-for (const relativePath of [
+const hookScripts = [
   '.codex/hooks/deepsea-precompact.sh',
   '.codex/hooks/deepsea-recover.sh',
-]) {
+];
+
+for (const relativePath of hookScripts) {
   const absolutePath = path.join(root, relativePath);
   if (!fs.existsSync(absolutePath)) {
     fail(`缺少 ${relativePath}`);
   }
   if ((fs.statSync(absolutePath).mode & 0o111) === 0) {
     fail(`${relativePath} 必须可执行`);
+  }
+}
+
+for (const relativePath of hookScripts) {
+  const hookSource = read(relativePath);
+  if (/\.\/run\.sh\s+(?:check|status)\b/.test(hookSource)) {
+    fail(`${relativePath} 不得调用会再次运行 Hook 回归测试的 ./run.sh check 或 status`);
   }
 }
 

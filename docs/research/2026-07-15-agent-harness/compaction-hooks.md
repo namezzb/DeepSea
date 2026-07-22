@@ -9,7 +9,7 @@
 
 但不要把“每次压缩前自动写 `progress.md` 与 `memory.md`”作为目标：Hook 只能运行确定性的脚本，并不知道 Agent 对当前改动的判断。自动生成 `memory.md` 会制造不真实的经验；用 `PreCompact` 阻止压缩也只会中止当前压缩，不会让 Agent 自动补写交接。
 
-## 已实施的两层方案
+## 初始两层方案（2026-07-22 前）
 
 | 时点 | 自动化职责 | 不自动化的内容 |
 | --- | --- | --- |
@@ -18,6 +18,12 @@
 | 正常工作节点 | Agent 在有实质状态变化时更新 `progress.md`；仅在真实且可复用的失败后更新 `memory.md` | 不因一次无改动压缩而编造日志或经验 |
 
 `SessionStart(compact)` 比 `PostCompact` 更适合恢复：二者都可在压缩后触发，但官方明确说明 SessionStart 的普通 stdout 会成为额外 developer context；PostCompact 的普通 stdout 会被忽略。
+
+## 当前实现（2026-07-22）
+
+旧实现让两个 Hook 调用公共运行器；公共运行器会执行完整 harness，而完整 harness 又会运行 Hook 回归测试，形成 `SessionStart -> status -> hook test -> PreCompact -> check` 的递归调用图，并可能越过 SessionStart 的 15 秒平台时限。
+
+现在两个 Hook 都只做快速一致性检查：`harness-status.mjs --check-only` 校验功能注册表和当前焦点，`check-codex-hooks.mjs` 校验 Hook 配置。`SessionStart` 再输出完整的当前状态供 developer context 使用；完整 harness 只保留给人工 `./run.sh check` / `./run.sh status`。`scripts/test-codex-hooks.sh` 同时禁止 Hook 调用公共运行器，并要求两个 Hook 各自落在 8 秒内。
 
 ## 已生效配置
 
@@ -63,6 +69,7 @@
 4. 已手动触发 `/compact`：压缩前创建快照，压缩后 developer context 出现 harness 状态。
 5. 已观察到 `resume` 与 `compact` 路径注入恢复状态；全局采集 Hook 未被修改。
 6. 当前焦点守卫已接入 `./run.sh check`：`progress.md` 声明的 `F-xxx` 必须存在于 `features.json`，恢复输出会显示该功能的注册表状态。
+7. 2026-07-22：用三个 14 秒硬截止的真实 SessionStart 命令复测，耗时为 1169、1123、988 ms；递归调用被静态门禁与 Hook 行为测试共同防回归。
 
 ## 资料
 

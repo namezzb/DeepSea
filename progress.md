@@ -64,3 +64,4 @@
 - 2026-07-22 — F-003/G1 正式收口：用户在确认完整 Rigged PBR GLB 及其资产路线后明确表示“路线确定”，与现有 13.354 秒真机视频和全量自动化证据共同覆盖 AC-01/AC-02/AC-03；注册表更新为 `verified/passed`。该结论是 Spike 的继续路线，不外推 G2、发布授权或四带产品完成度；当前焦点切换到 F-004。
 - 2026-07-22 — F-004/G2 先行诊断：建立 10–15 分钟真机时序、双进程 PSS、ThermalService 温区、CPU 频率、点选和前后台恢复证据链；600 秒实测无崩溃、无 PSS 增长、温度未超当前门限，但热态持续帧时间未过。用户要求优先实现全部产品功能，故不继续当前性能优化；F-004 以 `implemented/partial` 后置到 F-080 后，焦点切换至 F-005。
 - 2026-07-22 — F-005 场景契约完成：建立纯 ArkTS SceneDocument 校验、光之浅海示例、OceanRenderer port、ArkWeb adapter 与组合根；真机场景装配和鲨鱼热点命中均仅经 versioned envelope、sceneId/objectId 回到业务层。Mate 60 Pro 2/2、运动探针 69→162、双快照和禁止日志门禁通过；当前焦点切换至 F-006。
+- 2026-07-22 — 修复 Codex `SessionStart` 的 15 秒超时：根因是 `SessionStart -> status -> Hook 回归测试 -> PreCompact -> check` 的公共运行器递归。两个 Hook 改为只做功能注册表、当前焦点与 Hook 配置的快速一致性检查；静态门禁禁止再次调用公共运行器，行为测试要求两个 Hook 各自低于 8 秒。真实 `SessionStart` 命令三次为 1169、1123、988 ms；`scripts/test-codex-hooks.sh`、`./run.sh check` 与 `./run.sh status` 均通过。

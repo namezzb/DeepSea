@@ -64,6 +64,12 @@ marked_section() {
   ' "$source" 2>/dev/null || true
 }
 
+quick_consistency_check() {
+  node "$ROOT/scripts/harness-status.mjs" --check-only || return $?
+  node "$ROOT/scripts/check-codex-hooks.mjs" || return $?
+  printf '快速一致性检查通过。\n'
+}
+
 {
   printf '# DeepSea 压缩前快照\n\n'
   printf -- '- 时间：%s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
@@ -78,7 +84,7 @@ marked_section() {
   section '未暂存改动文件' git -c core.quotepath=false diff --name-only
   section '暂存改动摘要' git -c core.quotepath=false diff --cached --stat
   section '暂存改动文件' git -c core.quotepath=false diff --cached --name-only
-  section 'Harness 校验' bash -c 'cd "$1" && ./run.sh check' _ "$ROOT"
+  section '快速一致性检查' quick_consistency_check
 
   printf '\n## 当前焦点（来自 progress.md）\n\n'
   marked_section "$ROOT/progress.md" '<!-- harness:current-start -->' '<!-- harness:current-end -->'

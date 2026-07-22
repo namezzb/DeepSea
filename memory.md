@@ -19,6 +19,7 @@
 ## 当前有效经验
 
 - 仅记录真实、可复用的开发或测试失败；不得编造经验。
+- 症状：Codex `SessionStart` 报 `hook timed out after 15s`。原因：Hook 调用 `run.sh status/check`，而完整 harness 会再运行 Hook 回归测试，形成 `SessionStart -> status -> Hook test -> PreCompact -> check` 递归。规则：生命周期 Hook 只能调用快速、无递归的一致性检查；静态门禁禁止其调用公共运行器，并用独立计时测试保留至少 7 秒余量。证据：2026-07-22 三次真实 SessionStart 为 1169、1123、988 ms，`scripts/test-codex-hooks.sh` 与 `./run.sh check` 通过。
 - 症状：Hook 快照测试出现 `printf: - : invalid option`。原因：Bash 的 `printf` 把以 `-` 开头的字面量误当作选项。规则：输出可能以 `-` 开头的固定文本时，使用 `printf '%s' '文本'` 或 `printf -- '文本'`。证据：2026-07-15 的 `scripts/test-codex-hooks.sh` 首次运行 stderr。
 - 症状：Hook 快照将中文 Git 路径显示为 `\346...` 八进制转义。原因：Git 默认 `core.quotepath=true`。规则：面向中文恢复上下文的 Git 状态与 diff 命令使用 `git -c core.quotepath=false`。证据：2026-07-15 首次恢复包预览。
 - 症状：脱离 DevEco Studio 直接调用 Hvigor 报 `Invalid value of 'DEVECO_SDK_HOME'` 或 `SDK component missing`。原因：Hvigor 需要 IDE 的 SDK 根目录，而不是 `hms` 或 `openharmony` 组件子目录。规则：本机脚本使用 `DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk` 与 `NODE_HOME=/Applications/DevEco-Studio.app/Contents/tools/node`，再执行实际 Hvigor 命令。证据：2026-07-16，错误路径两次失败；该组合构建 HAP 成功。

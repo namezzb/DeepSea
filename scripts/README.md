@@ -24,4 +24,4 @@
 | `check-harness.sh` | 供 `./run.sh check` 校验仓库 harness。 |
 | `harness-status.mjs` | 供 `status` 和 `resume` 输出恢复上下文。 |
 | `test-harness-status.sh` | 验证恢复状态格式与当前焦点契约。 |
-| `test-codex-hooks.sh` | 验证压缩前快照与自动恢复输出。 |
+| `test-codex-hooks.sh` | 验证压缩前快照、自动恢复输出、8 秒快速预算及不经公共运行器递归调用。 |

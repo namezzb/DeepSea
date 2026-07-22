@@ -57,7 +57,10 @@ print_command git -c core.quotepath=false diff --stat
 print_command git -c core.quotepath=false diff --cached --stat
 
 printf '\n## Harness 与当前焦点\n\n'
-print_command bash -c 'cd "$1" && ./run.sh status' _ "$ROOT"
+printf '快速恢复校验：只检查功能注册表、当前焦点和 Hook 配置。\n'
+printf '完整 harness 仍由人工运行器执行。\n\n'
+print_command node "$ROOT/scripts/check-codex-hooks.mjs"
+print_command node "$ROOT/scripts/harness-status.mjs"
 
 SNAPSHOT="$ROOT/.codex/runtime/last-compaction.md"
 if [[ -f "$SNAPSHOT" ]]; then
