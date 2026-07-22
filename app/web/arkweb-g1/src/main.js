@@ -16,6 +16,9 @@ const MAX_ACTIVE_FRAME_DELTA_MS = 250;
 const MAX_FRAME_WINDOWS = 120;
 const FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX = 96;
 const FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO = 0.45;
+const LOCAL_OBSERVATION_VERSION = 1;
+const LOCAL_OBSERVATION_DRAG_THRESHOLD_PX = 12;
+const LOCAL_OBSERVATION_BOUNDARY_EVENT_INTERVAL_MS = 420;
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -61,6 +64,14 @@ const state = {
   g1Ready: false,
   firstDescent: {
     phase: 'initial'
+  },
+  localObservation: {
+    phase: 'inactive',
+    sceneId: '',
+    space: null,
+    pose: null,
+    boundaryEventCount: 0,
+    lastBoundaryEventAt: 0
   },
   events: []
 };
@@ -266,6 +277,83 @@ function reportFirstDescentGesture(horizontalDistancePx, verticalDistancePx) {
   return true;
 }
 
+function isValidLocalObservationSpace(space) {
+  return Boolean(space) && space.version === LOCAL_OBSERVATION_VERSION &&
+    typeof space.sceneId === 'string' && /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(space.sceneId) &&
+    Number.isFinite(space.maximumOrbitDegrees) && space.maximumOrbitDegrees > 0 && space.maximumOrbitDegrees <= 45 &&
+    Number.isFinite(space.initialDistance) && Number.isFinite(space.minimumDistance) && Number.isFinite(space.maximumDistance) &&
+    space.minimumDistance > 0 && space.initialDistance >= space.minimumDistance &&
+    space.initialDistance <= space.maximumDistance && space.maximumDistance - space.minimumDistance >= 0.4 &&
+    Number.isFinite(space.yawDegreesPerPixel) && space.yawDegreesPerPixel > 0 && space.yawDegreesPerPixel <= 0.5 &&
+    Number.isFinite(space.distancePerPixel) && space.distancePerPixel > 0 && space.distancePerPixel <= 0.04;
+}
+
+function configureLocalObservation(space, reason) {
+  if (!isValidLocalObservationSpace(space) || activeSceneContract?.id !== space.sceneId) {
+    throw new Error('局部观察空间与当前场景不匹配。');
+  }
+  state.localObservation.phase = 'active';
+  state.localObservation.sceneId = space.sceneId;
+  state.localObservation.space = { ...space };
+  state.localObservation.pose = { yawDegrees: 0, distance: space.initialDistance };
+  state.localObservation.boundaryEventCount = 0;
+  state.localObservation.lastBoundaryEventAt = 0;
+  addEvent('local-observation-configured', { sceneId: space.sceneId, reason, space: state.localObservation.space });
+}
+
+function isLocalObservationActive() {
+  return state.localObservation.phase === 'active' && state.localObservation.space !== null &&
+    state.localObservation.pose !== null && state.firstDescent.phase === 'completed';
+}
+
+function reportLocalObservationBoundary(boundaries) {
+  const localObservation = state.localObservation;
+  if (!localObservation.pose || !localObservation.sceneId || boundaries.length === 0) return;
+  const now = Date.now();
+  if (now - localObservation.lastBoundaryEventAt < LOCAL_OBSERVATION_BOUNDARY_EVENT_INTERVAL_MS) return;
+  localObservation.lastBoundaryEventAt = now;
+  localObservation.boundaryEventCount += 1;
+  const event = {
+    version: LOCAL_OBSERVATION_VERSION,
+    type: 'local-observation-boundary-reached',
+    requestId: `local-observation-boundary-${localObservation.boundaryEventCount}-${now}`,
+    sceneId: localObservation.sceneId,
+    pose: {
+      yawDegrees: Number(localObservation.pose.yawDegrees.toFixed(2)),
+      distance: Number(localObservation.pose.distance.toFixed(2))
+    },
+    boundaries: [...boundaries]
+  };
+  addEvent('local-observation-boundary-reached', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+}
+
+function applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx) {
+  if (!isLocalObservationActive() || !Number.isFinite(horizontalDeltaPx) || !Number.isFinite(verticalDeltaPx)) {
+    return false;
+  }
+  const localObservation = state.localObservation;
+  const space = localObservation.space;
+  const pose = localObservation.pose;
+  const rawYaw = pose.yawDegrees + horizontalDeltaPx * space.yawDegreesPerPixel;
+  const rawDistance = pose.distance + verticalDeltaPx * space.distancePerPixel;
+  const yawDegrees = THREE.MathUtils.clamp(rawYaw, -space.maximumOrbitDegrees, space.maximumOrbitDegrees);
+  const distance = THREE.MathUtils.clamp(rawDistance, space.minimumDistance, space.maximumDistance);
+  const boundaries = [];
+  if (rawYaw < -space.maximumOrbitDegrees) boundaries.push('yaw-left');
+  if (rawYaw > space.maximumOrbitDegrees) boundaries.push('yaw-right');
+  if (rawDistance < space.minimumDistance) boundaries.push('near');
+  if (rawDistance > space.maximumDistance) boundaries.push('far');
+  localObservation.pose = { yawDegrees, distance };
+  addEvent('local-observation-moved', {
+    yawDegrees: Number(yawDegrees.toFixed(2)),
+    distance: Number(distance.toFixed(2)),
+    boundaries
+  });
+  reportLocalObservationBoundary(boundaries);
+  return true;
+}
+
 function setCheck(key, value, message) {
   state.checks[key] = value;
   const item = document.querySelector(`[data-check="${key}"]`);
@@ -355,6 +443,13 @@ function snapshot() {
         phase: state.firstDescent.phase,
         minimumVerticalDistancePx: FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX,
         maximumHorizontalRatio: FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO
+      },
+      localObservation: {
+        phase: state.localObservation.phase,
+        sceneId: state.localObservation.sceneId,
+        space: state.localObservation.space,
+        pose: state.localObservation.pose,
+        boundaryEventCount: state.localObservation.boundaryEventCount
       }
     },
     rendering: {
@@ -793,6 +888,19 @@ function receiveRendererCommand(rawCommand) {
         objectId: ''
       });
     }
+    if (command.type === 'activate-local-observation') {
+      if (command.sceneId !== command.space?.sceneId) {
+        throw new Error('局部观察命令引用了不一致的场景。');
+      }
+      configureLocalObservation(command.space, 'native-command');
+      return JSON.stringify({
+        version: LOCAL_OBSERVATION_VERSION,
+        type: 'local-observation-ready',
+        requestId: command.requestId,
+        sceneId: command.space.sceneId,
+        objectId: ''
+      });
+    }
     if (command.type === 'focus-object') {
       const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
       if (!knownObject || command.sceneId !== activeSceneContract?.id) throw new Error('聚焦命令引用了未知对象。');
@@ -861,6 +969,17 @@ function bindInteraction() {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let firstDescentPointer = null;
+  let localObservationPointer = null;
+  const updateLocalObservationPointer = (event) => {
+    if (localObservationPointer?.id !== event.pointerId) return false;
+    const horizontalDeltaPx = event.clientX - localObservationPointer.lastX;
+    const verticalDeltaPx = event.clientY - localObservationPointer.lastY;
+    localObservationPointer.lastX = event.clientX;
+    localObservationPointer.lastY = event.clientY;
+    localObservationPointer.totalHorizontalPx += horizontalDeltaPx;
+    localObservationPointer.totalVerticalPx += verticalDeltaPx;
+    return applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx);
+  };
   const pick = async (clientX, clientY) => {
     if (!speciesSystem) return;
     const rect = canvas.getBoundingClientRect();
@@ -875,8 +994,23 @@ function bindInteraction() {
     }
   };
   canvas.addEventListener('pointerdown', (event) => {
-    if (state.firstDescent.phase !== 'awaiting') return;
-    firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (state.firstDescent.phase === 'awaiting') {
+      firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      return;
+    }
+    if (!isLocalObservationActive()) return;
+    localObservationPointer = {
+      id: event.pointerId,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      totalHorizontalPx: 0,
+      totalVerticalPx: 0
+    };
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!localObservationPointer || localObservationPointer.id !== event.pointerId) return;
+    if (updateLocalObservationPointer(event)) event.preventDefault();
   });
   canvas.addEventListener('pointerup', (event) => {
     if (state.firstDescent.phase === 'awaiting') {
@@ -889,12 +1023,46 @@ function bindInteraction() {
       return;
     }
     if (state.firstDescent.phase === 'completing') return;
+    if (localObservationPointer?.id === event.pointerId) {
+      updateLocalObservationPointer(event);
+      const totalDistancePx = Math.hypot(
+        localObservationPointer.totalHorizontalPx,
+        localObservationPointer.totalVerticalPx
+      );
+      localObservationPointer = null;
+      if (totalDistancePx >= LOCAL_OBSERVATION_DRAG_THRESHOLD_PX) {
+        addEvent('local-observation-gesture-settled', { totalDistancePx: Number(totalDistancePx.toFixed(1)) });
+        return;
+      }
+    }
     pick(event.clientX, event.clientY);
+  });
+  canvas.addEventListener('pointercancel', () => {
+    localObservationPointer = null;
+    firstDescentPointer = null;
   });
   hotspot.addEventListener('click', () => {
     if (state.firstDescent.phase === 'completed') reportSelection('caribbean-reef-shark');
   });
   cardClose.addEventListener('click', closeObservationCard);
+}
+
+function applyObservationCamera(time) {
+  if (isLocalObservationActive()) {
+    const { yawDegrees, distance } = state.localObservation.pose;
+    const yawRadians = THREE.MathUtils.degToRad(yawDegrees);
+    const orbitLateral = Math.sin(yawRadians) * 1.6;
+    const orbitDepth = (1 - Math.cos(yawRadians)) * 0.45;
+    camera.position.x = orbitLateral + Math.sin(time * 0.12) * 0.06;
+    camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.055;
+    camera.position.z = distance + orbitDepth + Math.sin(time * 0.07) * 0.035;
+    camera.lookAt(Math.sin(yawRadians) * 0.24, -0.28, -0.3);
+    return;
+  }
+  camera.position.x = Math.sin(time * 0.12) * 0.13;
+  camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.085;
+  camera.position.z = 8 + Math.sin(time * 0.07) * 0.055;
+  camera.lookAt(Math.sin(time * 0.12) * 0.035, -0.28, -0.3);
 }
 
 function updateHeroHotspot() {
@@ -918,7 +1086,6 @@ function startRenderLoop() {
     const time = (now - renderStartedAt) / 1000;
     speciesSystem?.update(time);
     habitat?.update(time);
-    updateHeroHotspot();
     if (particles) {
       particles.rotation.y = Math.sin(time * 0.08) * 0.06;
       particles.position.y = Math.sin(time * 0.17) * 0.12;
@@ -929,10 +1096,8 @@ function startRenderLoop() {
     sunlight.intensity = 3.65 + Math.sin(time * 0.37) * 0.24 + Math.sin(time * 0.11) * 0.13;
     sunlight.position.x = -2.8 + Math.sin(time * 0.16) * 0.42;
     coralBounce.intensity = 4 + Math.sin(time * 0.29) * 0.32;
-    camera.position.x = Math.sin(time * 0.12) * 0.13;
-    camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.085;
-    camera.position.z = 8 + Math.sin(time * 0.07) * 0.055;
-    camera.lookAt(Math.sin(time * 0.12) * 0.035, -0.28, -0.3);
+    applyObservationCamera(time);
+    updateHeroHotspot();
     composer.render();
     auditShaderPrograms();
 

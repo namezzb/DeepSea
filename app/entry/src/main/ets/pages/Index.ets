@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LightShallowsSceneSession } from '../app/composition/ExplorationComposition';
 import { FirstDescentSession } from '../app/composition/FirstDescentComposition';
+import { LightShallowsLocalObservationSession } from '../app/composition/LocalObservationComposition';
 import { RendererEvent } from '../features/exploration/application/ports/OceanRenderer';
 
 const DOMAIN: number = 0x0000;
@@ -57,9 +58,11 @@ struct Index {
   private controller: webview.WebviewController = new webview.WebviewController('deepsea-g1');
   private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
   private sceneSession: LightShallowsSceneSession = new LightShallowsSceneSession(this.controller);
+  private localObservationSession: LightShallowsLocalObservationSession = new LightShallowsLocalObservationSession(this.controller);
   private firstDescentSession: FirstDescentSession | null = null;
   @State private nativeStatus: string = '正在绑定 ArkWeb';
   @State private sceneContractStatus: string = '场景契约待装配';
+  @State private localObservationStatus: string = '局部环视待装配';
   @State private firstDescentStatus: string = '首次下潜提示正在初始化';
   @State private pageReady: boolean = false;
 
@@ -78,6 +81,16 @@ struct Index {
       this.sceneContractStatus = '场景契约装配失败';
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_SCENE_CONTRACT_FAILED %{public}s', message);
+      return;
+    }
+    try {
+      await this.localObservationSession.activate();
+      this.localObservationStatus = '局部环视已就绪';
+      hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F012_LOCAL_OBSERVATION_READY light-shallows');
+    } catch (error) {
+      this.localObservationStatus = '局部环视不可用';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F012_LOCAL_OBSERVATION_FAILED %{public}s', message);
     }
   }
 
@@ -120,6 +133,25 @@ struct Index {
     }
   }
 
+  private async handleLocalObservationEvent(payload: string): Promise<boolean> {
+    const event = this.localObservationSession.receiveBoundaryEvent(payload);
+    if (!event) return false;
+    this.localObservationStatus = '局部观察边界已柔和限制';
+    const yaw: string = event.pose.yawDegrees.toFixed(2);
+    const distance: string = event.pose.distance.toFixed(2);
+    const boundaries: string = event.boundaries.join(',');
+    hilog.info(
+      DOMAIN,
+      TAG,
+      'DEEPSEA_F012_BOUNDARY_REACHED scene=%{public}s yaw=%{public}s distance=%{public}s boundaries=%{public}s',
+      event.sceneId,
+      yaw,
+      distance,
+      boundaries
+    );
+    return true;
+  }
+
   private getFirstDescentSession(): FirstDescentSession {
     if (this.firstDescentSession === null) {
       const context: common.Context = this.getUIContext().getHostContext() as common.Context;
@@ -151,7 +183,10 @@ struct Index {
 
   private handleRendererEvent(payload: string): void {
     this.handleFirstDescentEvent(payload).then((handled: boolean): void => {
-      if (!handled) this.handleObservationRendererEvent(payload);
+      if (handled) return;
+      this.handleLocalObservationEvent(payload).then((localObservationHandled: boolean): void => {
+        if (!localObservationHandled) this.handleObservationRendererEvent(payload);
+      });
     });
   }
 
@@ -419,6 +454,11 @@ struct Index {
             .maxLines(1)
           Text(this.sceneContractStatus)
             .id('deepsea-scene-contract-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
+            .maxLines(1)
+          Text(this.localObservationStatus)
+            .id('deepsea-f012-status')
             .fontSize(9)
             .fontColor('#B9E8E1')
             .maxLines(1)

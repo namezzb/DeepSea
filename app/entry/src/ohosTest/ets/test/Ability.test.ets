@@ -105,5 +105,45 @@ export default function abilityTest() {
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F010_UI_DRAG_COMPLETED');
       done();
     });
+
+    it('keeps local observation inside a bounded one-hand orbit', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const want: Want = {
+        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
+        moduleName: 'entry',
+        abilityName: 'EntryAbility'
+      };
+      await delegator.startAbility(want);
+      await driver.delayMs(700);
+
+      // The test remains valid on a fresh device profile instead of assuming F-010 state.
+      const replay: Component = await driver.waitForComponent(ON.id('deepsea-f010-replay'), 10000);
+      await replay.click();
+      await driver.waitForComponent(ON.text('轻轻向下，潜入光里'), 5000);
+      const displaySize = await driver.getDisplaySize();
+      const horizontalCenter: number = Math.floor(displaySize.x * 0.5);
+      await driver.drag(
+        horizontalCenter,
+        Math.floor(displaySize.y * 0.32),
+        horizontalCenter,
+        Math.floor(displaySize.y * 0.72),
+        900
+      );
+      await driver.waitForComponent(ON.text('首次下潜提示已完成'), 5000);
+
+      const navigationReady: Component = await driver.waitForComponent(ON.id('deepsea-f012-status'), 10000);
+      expect(await navigationReady.getText()).assertEqual('局部环视已就绪');
+      await driver.drag(
+        Math.floor(displaySize.x * 0.82),
+        Math.floor(displaySize.y * 0.48),
+        Math.floor(displaySize.x * 0.16),
+        Math.floor(displaySize.y * 0.48),
+        900
+      );
+      const boundary: Component = await driver.waitForComponent(ON.text('局部观察边界已柔和限制'), 5000);
+      expect(boundary !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F012_UI_BOUNDARY_DRAG_COMPLETED');
+      done();
+    });
   });
 }

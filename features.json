@@ -496,7 +496,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 80,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-003", "F-005"],
       "scope": [
         "横向环视、受限靠近、小范围游移、边界反馈和竖屏单手操作。"
@@ -529,9 +529,13 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — `journey` 的 ArkTS domain/application 单元测试 5/5 通过：局部观察空间使用稳定 `light-shallows` ID，横向拖动只被限制在 ±24°，纵向靠近只被限制在 6.6–8.6 的局部距离；超出边界返回可审计的 yaw/near/far 原因。DDD-lite 边界检查同时通过，纯 domain 不依赖 ArkUI、ArkWeb、Three.js 或设备 API。",
+          "2026-07-22 — 局部观察通过 versioned ArkWeb renderer port 装配，命令和回调均携带并交叉校验 `sceneId`；Web 侧仅接受首次下潜完成后的单指拖动，使用相机局部轨道而非角色、驾驶舱或跨海域飞行。`./run.sh check`、`./run.sh test quick` 均通过。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-012` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：Hypium 5/5、ArkXTest 4/4；真机重播并完成首次下潜后执行真实横向拖动，日志记录 `DEEPSEA_F012_BOUNDARY_REACHED scene=light-shallows yaw=-24.00 distance=8.00 boundaries=yaw-left` 与 `DEEPSEA_F012_UI_BOUNDARY_DRAG_COMPLETED`。强制停止重启后 `DEEPSEA_F012_LOCAL_OBSERVATION_READY light-shallows`，双 UI 快照均为“局部环视已就绪”；运动探针 103→208，1260×2720、278492 bytes 的真机截图显示完整鲨鱼、珊瑚和无角色/驾驶舱的观察视角。证据目录 `artifacts/test-runs/20260722-171707-feature-F-012`。"
+        ]
       }
     },
     {

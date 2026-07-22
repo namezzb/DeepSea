@@ -4,11 +4,22 @@ import { ObservationContext, OceanRenderer, RendererEvent } from '../main/ets/fe
 import { EnterObservationScene, ResolveObservationContext } from '../main/ets/features/exploration/application/usecases/SceneUseCases';
 import { SceneDocument, validateSceneDocument } from '../main/ets/features/exploration/domain/SceneDocument';
 import { FirstDescentGuidePresentation, FirstDescentGuideProgress } from '../main/ets/features/journey/application/ports/FirstDescentGuide';
+import { LIGHT_SHALLOWS_LOCAL_OBSERVATION } from '../main/ets/features/journey/application/contracts/LightShallowsLocalObservation';
+import {
+  LocalObservationActivation,
+  LocalObservationNavigator
+} from '../main/ets/features/journey/application/ports/LocalObservationNavigator';
 import {
   CompleteFirstDescentGuide,
   ReplayFirstDescentGuide,
   StartFirstDescentGuide
 } from '../main/ets/features/journey/application/usecases/FirstDescentGuideUseCases';
+import { ActivateLocalObservation } from '../main/ets/features/journey/application/usecases/LocalObservationUseCases';
+import {
+  initialLocalObservationPose,
+  LocalObservationSpace,
+  moveWithinLocalObservation
+} from '../main/ets/features/journey/domain/LocalObservation';
 
 class FakeOceanRenderer implements OceanRenderer {
   async loadScene(scene: SceneDocument): Promise<RendererEvent> {
@@ -44,6 +55,20 @@ class FakeFirstDescentPresentation implements FirstDescentGuidePresentation {
 
   async hideGuide(): Promise<void> {
     this.hiddenCount += 1;
+  }
+}
+
+class FakeLocalObservationNavigator implements LocalObservationNavigator {
+  activationCount: number = 0;
+
+  async activate(space: LocalObservationSpace): Promise<LocalObservationActivation> {
+    this.activationCount += 1;
+    return {
+      version: 1,
+      type: 'local-observation-ready',
+      requestId: `fake-local-observation-${this.activationCount}`,
+      sceneId: space.sceneId
+    };
   }
 }
 
@@ -154,6 +179,25 @@ export default function localUnitTest() {
       const replay: ReplayFirstDescentGuide = new ReplayFirstDescentGuide(presentation);
       expect(await replay.execute()).assertEqual('visible');
       expect(presentation.shownCount).assertEqual(2);
+      done();
+    });
+
+    it('keeps local observation within a small orbit and near-far boundary', 0, async (done: Function) => {
+      const navigator: FakeLocalObservationNavigator = new FakeLocalObservationNavigator();
+      const activation: LocalObservationActivation = await new ActivateLocalObservation(navigator)
+        .execute(LIGHT_SHALLOWS_LOCAL_OBSERVATION);
+      expect(activation.type).assertEqual('local-observation-ready');
+      expect(navigator.activationCount).assertEqual(1);
+
+      const initial = initialLocalObservationPose(LIGHT_SHALLOWS_LOCAL_OBSERVATION);
+      const moved = moveWithinLocalObservation(LIGHT_SHALLOWS_LOCAL_OBSERVATION, initial, {
+        horizontalDeltaPx: 500,
+        verticalDeltaPx: -600
+      });
+      expect(moved.pose.yawDegrees).assertEqual(24);
+      expect(moved.pose.distance).assertEqual(6.6);
+      expect(moved.boundaries.indexOf('yaw-right') >= 0).assertTrue();
+      expect(moved.boundaries.indexOf('near') >= 0).assertTrue();
       done();
     });
   });
