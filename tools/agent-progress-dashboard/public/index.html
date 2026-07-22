@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>DeepSea Agent 开发面板</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">LOCAL H5 · AGENT OPERATIONS</p>
+          <h1>DeepSea 开发看板</h1>
+          <p class="subtitle">功能注册表、当前交接与长期经验在同一处实时同步。</p>
+        </div>
+        <div class="live-panel">
+          <span id="connection-status" class="connection-status">正在连接实时更新…</span>
+          <span id="last-refresh" class="muted">尚未读取</span>
+          <button id="refresh-button" class="secondary-button" type="button">立即刷新</button>
+        </div>
+      </header>
+
+      <div id="alerts" class="alerts" aria-live="polite"></div>
+      <section id="summary-cards" class="summary-grid" aria-label="进度概览"></section>
+
+      <main class="dashboard-grid">
+        <section class="panel focus-panel">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">NOW</p>
+              <h2>当前推进</h2>
+            </div>
+            <span id="current-status-chip"></span>
+          </div>
+          <div id="current-focus"></div>
+        </section>
+
+        <section class="panel queue-panel">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">NEXT</p>
+              <h2>按依赖可开始的队列</h2>
+            </div>
+            <span id="queue-count" class="muted"></span>
+          </div>
+          <p id="selection-policy" class="panel-intro"></p>
+          <div id="ready-queue" class="queue-list"></div>
+        </section>
+
+        <section class="panel wide-panel feature-panel">
+          <div class="section-heading feature-heading">
+            <div>
+              <p class="section-kicker">REGISTRY</p>
+              <h2>功能全景</h2>
+            </div>
+            <span id="feature-count" class="muted"></span>
+          </div>
+          <div class="filters">
+            <label class="search-field">
+              <span class="sr-only">搜索功能</span>
+              <input id="feature-search" type="search" placeholder="搜索 ID、标题、领域或描述">
+            </label>
+            <label>
+              <span class="sr-only">按状态筛选</span>
+              <select id="status-filter">
+                <option value="">全部状态</option>
+                <option value="planned">planned</option>
+                <option value="in_progress">in_progress</option>
+                <option value="blocked">blocked</option>
+                <option value="implemented">implemented</option>
+                <option value="verified">verified</option>
+                <option value="deferred">deferred</option>
+              </select>
+            </label>
+            <label>
+              <span class="sr-only">按领域筛选</span>
+              <select id="area-filter"><option value="">全部领域</option></select>
+            </label>
+          </div>
+          <div id="feature-list" class="feature-list"></div>
+        </section>
+
+        <section class="panel update-panel">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">HANDOFF</p>
+              <h2>进度更新</h2>
+            </div>
+          </div>
+          <div id="file-updates" class="file-updates"></div>
+          <h3>最近节点</h3>
+          <ol id="milestones" class="timeline"></ol>
+          <details class="raw-document">
+            <summary>查看完整 progress.md</summary>
+            <pre id="progress-raw"></pre>
+          </details>
+        </section>
+
+        <section class="panel memory-panel">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">MEMORY</p>
+              <h2>长期经验库</h2>
+            </div>
+            <span id="lesson-count" class="muted"></span>
+          </div>
+          <p class="panel-intro">这里只显示可复用、已由真实开发或测试失败证实的规则。</p>
+          <div id="active-lessons" class="lesson-list"></div>
+          <details class="raw-document">
+            <summary>查看完整 memory.md</summary>
+            <pre id="memory-raw"></pre>
+          </details>
+        </section>
+
+        <section class="panel git-panel">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">WORKSPACE</p>
+              <h2>工作区信号</h2>
+            </div>
+          </div>
+          <div id="git-state" class="git-state"></div>
+          <h3>三份状态文件的最近提交</h3>
+          <ol id="git-history" class="commit-list"></ol>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="feature-dialog" class="feature-dialog">
+      <form method="dialog" class="dialog-close-row">
+        <button class="secondary-button" type="submit">关闭</button>
+      </form>
+      <div id="feature-dialog-content"></div>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@ COMMAND="${1:-resume}"
 
 show_usage() {
   cat <<'EOF'
-用法：./run.sh [resume|status|check|build|dev|test|review]
+用法：./run.sh [resume|status|check|build|dev|test|review|dashboard]
 
   resume  兼容人工恢复：校验 harness、显示恢复上下文，再启动开发运行器。
   status  校验 harness，仅显示恢复上下文。
@@ -16,6 +16,7 @@ show_usage() {
   dev     日常开发入口：不显示恢复上下文，直接启动开发运行器。
   test    测试入口：test [quick|ui|all|feature <功能 ID>]。
   review  在显式指定的 Mate 60 Pro 上录制 F-003 的 10–15 秒连续评审视频。
+  dashboard  启动本地只读 H5 开发面板，可附加 --port <端口>。
 EOF
 }
 
@@ -62,6 +63,10 @@ case "$COMMAND" in
     check_harness
     shift
     exec "$ROOT/scripts/record-device-review.sh" "$@"
+    ;;
+  dashboard)
+    shift
+    exec node "$ROOT/tools/agent-progress-dashboard/server.mjs" "$@"
     ;;
   resume)
     check_harness
