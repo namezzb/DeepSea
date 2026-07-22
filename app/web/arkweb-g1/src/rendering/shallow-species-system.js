@@ -4,6 +4,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { SHALLOW_SPECIES, validateShallowSpeciesCatalog } from '../domain/shallow-ecosystem.js';
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
+const NEGATIVE_X_AXIS = new THREE.Vector3(-1, 0, 0);
 const MAX_CRUISE_VERTICAL_SLOPE = 0.325;
 const TAU = Math.PI * 2;
 const FISH_GEOMETRY_REFINEMENT = Object.freeze({
@@ -42,8 +43,31 @@ function firstMesh(root) {
   return source;
 }
 
+function promoteAttributeToFloat32(geometry, name) {
+  const source = geometry.getAttribute(name);
+  if (!source || source.array instanceof Float32Array) return false;
+  const values = new Float32Array(source.count * source.itemSize);
+  const readers = [
+    (index) => source.getX(index),
+    (index) => source.getY(index),
+    (index) => source.getZ(index),
+    (index) => source.getW(index)
+  ];
+  for (let index = 0; index < source.count; index += 1) {
+    for (let component = 0; component < source.itemSize; component += 1) {
+      values[index * source.itemSize + component] = readers[component](index);
+    }
+  }
+  geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, source.itemSize));
+  return true;
+}
+
 function normalizeGeometry(sourceGeometry) {
   const geometry = sourceGeometry.clone();
+  // Matrix transforms write through BufferAttribute setters. Promoting first
+  // prevents normalized integer positions from clamping transformed values to
+  // [-1, 1] and collapsing a quantized GLB into a cube.
+  promoteAttributeToFloat32(geometry, 'position');
   geometry.computeBoundingBox();
   const size = geometry.boundingBox.getSize(new THREE.Vector3());
   const center = geometry.boundingBox.getCenter(new THREE.Vector3());
@@ -63,7 +87,7 @@ function triangleCount(geometry) {
     : geometry.attributes.position.count / 3;
 }
 
-function prepareStaticGeometry(sourceGeometry, species) {
+function prepareStaticGeometry(sourceGeometry, species, sourceMaterial = null) {
   const sourceTriangles = triangleCount(sourceGeometry);
   let geometry = normalizeGeometry(sourceGeometry);
   const sourceHasUv = Boolean(geometry.getAttribute('uv'));
@@ -82,12 +106,73 @@ function prepareStaticGeometry(sourceGeometry, species) {
     geometry.computeBoundingSphere();
   }
   return {
-    geometry,
+    parts: [{ geometry, sourceMaterial }],
     sourceTriangles,
     renderedTriangles: triangleCount(geometry),
     refinementMs: shouldRefine ? performance.now() - startedAt : 0,
     refined: shouldRefine,
     sourceUvPreserved: !shouldRefine || (sourceHasUv && Boolean(geometry.getAttribute('uv')))
+  };
+}
+
+function prepareStaticModel(root, species) {
+  root.updateMatrixWorld(true);
+  const minimumComponentTriangles = species.modelPolicy?.minimumComponentTriangles ?? 0;
+  const sources = [];
+  root.traverse((child) => {
+    if (child.isMesh && triangleCount(child.geometry) >= minimumComponentTriangles) {
+      sources.push(child);
+    }
+  });
+  if (sources.length === 0) {
+    throw new Error(`${species.name} GLB 中没有符合阈值的鱼体网格`);
+  }
+
+  const modelBox = new THREE.Box3();
+  sources.forEach((source) => {
+    source.geometry.computeBoundingBox();
+    const partBox = source.geometry.boundingBox.clone().applyMatrix4(source.matrixWorld);
+    modelBox.union(partBox);
+  });
+  const size = modelBox.getSize(new THREE.Vector3());
+  const center = modelBox.getCenter(new THREE.Vector3());
+  const longest = Math.max(size.x, size.y, size.z, 0.001);
+  const sourceTriangles = sources.reduce((sum, source) => sum + triangleCount(source.geometry), 0);
+  const quantizedPositionSource = sources.some(
+    (source) => !(source.geometry.getAttribute('position').array instanceof Float32Array)
+  );
+  const startedAt = performance.now();
+  const parts = sources.map((source) => {
+    const geometry = source.geometry.clone();
+    promoteAttributeToFloat32(geometry, 'position');
+    geometry.applyMatrix4(source.matrixWorld);
+    geometry.translate(-center.x, -center.y, -center.z);
+    geometry.scale(1 / longest, 1 / longest, 1 / longest);
+    if (size.z >= size.x && size.z >= size.y) geometry.rotateY(Math.PI / 2);
+    if (size.y >= size.x && size.y >= size.z) geometry.rotateZ(Math.PI / 2);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return { geometry, sourceMaterial: source.material };
+  });
+  const normalizedBox = new THREE.Box3();
+  parts.forEach((part) => normalizedBox.union(part.geometry.boundingBox));
+  const normalizedDimensions = normalizedBox.getSize(new THREE.Vector3());
+  const sortedDimensions = normalizedDimensions.toArray().sort((left, right) => right - left);
+  return {
+    parts,
+    sourceTriangles,
+    renderedTriangles: parts.reduce((sum, part) => sum + triangleCount(part.geometry), 0),
+    refinementMs: performance.now() - startedAt,
+    refined: false,
+    sourceUvPreserved: parts.every((part) => Boolean(part.geometry.getAttribute('uv'))),
+    photogrammetry: species.modelPolicy?.fidelity === 'photogrammetry-scan',
+    quantizedPositionSource,
+    floatPositionBake: parts.every(
+      (part) => part.geometry.getAttribute('position').array instanceof Float32Array
+    ),
+    normalizedDimensions: normalizedDimensions.toArray().map((value) => Number(value.toFixed(3))),
+    elongationRatio: Number((sortedDimensions[0] / Math.max(sortedDimensions[1], 0.001)).toFixed(3))
   };
 }
 
@@ -106,6 +191,10 @@ function normalizeAnimatedModel(root) {
   const normalizedCenter = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
   root.position.sub(normalizedCenter);
   root.updateMatrixWorld(true);
+  const normalizedDimensions = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  return {
+    normalizedDimensions: normalizedDimensions.toArray().map((value) => Number(value.toFixed(3)))
+  };
 }
 
 async function loadTextureSet(textureLoader, definition) {
@@ -126,9 +215,13 @@ function makePbrMaterial(textures, options = {}, sourceMaterial = null) {
     ? sourceMaterial.clone()
     : new THREE.MeshStandardMaterial();
   if (textures.baseColor) material.map = textures.baseColor;
+  else if (sourceMaterial?.map) material.map = sourceMaterial.map;
   if (textures.normal) material.normalMap = textures.normal;
+  else if (sourceMaterial?.normalMap) material.normalMap = sourceMaterial.normalMap;
   if (textures.roughness) material.roughnessMap = textures.roughness;
+  else if (sourceMaterial?.roughnessMap) material.roughnessMap = sourceMaterial.roughnessMap;
   if (!sourceMaterial) material.color.set(options.color ?? 0xd6e2df);
+  else if (!sourceMaterial.isMeshStandardMaterial && sourceMaterial.color) material.color.copy(sourceMaterial.color);
   if (sourceMaterial && options.tint) material.color.multiply(new THREE.Color(options.tint));
   material.roughness = options.roughness ?? material.roughness ?? 0.62;
   material.metalness = 0;
@@ -293,30 +386,76 @@ function makeSwimmingMaterial(textures, species, phase, sourceMaterial = null) {
   return material;
 }
 
-function applyMaterial(root, material) {
+function configureAnimatedMaterials(root, textures, species) {
+  const materials = [];
   root.traverse((child) => {
     if (child.isMesh || child.isSkinnedMesh) {
-      child.material = material.clone();
-      child.material.skinning = Boolean(child.isSkinnedMesh);
+      const sourceMaterials = Array.isArray(child.material) ? child.material : [child.material];
+      const configured = sourceMaterials.map((sourceMaterial, materialIndex) => {
+        const material = makePbrMaterial(textures, {
+          color: 0xd4dfd8,
+          roughness: species.hero ? 0.63 : 0.64,
+          envMapIntensity: species.hero ? 0.62 : 0.58,
+          emissive: species.hero ? 0x061a1e : 0x010709,
+          emissiveIntensity: species.hero ? 0.04 : 0.03,
+          emissiveFromBaseColor: species.hero
+        }, species.useEmbeddedPbr ? sourceMaterial : null);
+        material.name = `species:${species.id}:skinned:${child.name || 'mesh'}:${materialIndex}`;
+        materials.push(material);
+        return material;
+      });
+      child.material = Array.isArray(child.material) ? configured : configured[0];
       child.castShadow = false;
       child.receiveShadow = false;
     }
   });
+  return materials;
 }
 
-function makeEntity(species, index, visual, material, mixer) {
+function collectRenderableStats(root) {
+  const bones = new Set();
+  let triangles = 0;
+  let meshPartCount = 0;
+  let texturedMeshPartCount = 0;
+  let skinnedMeshCount = 0;
+  let sourceUvPreserved = true;
+  root.traverse((child) => {
+    if (!child.isMesh && !child.isSkinnedMesh) return;
+    meshPartCount += 1;
+    triangles += triangleCount(child.geometry);
+    sourceUvPreserved = sourceUvPreserved && Boolean(child.geometry.getAttribute('uv'));
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    if (materials.some((material) => Boolean(material?.map))) texturedMeshPartCount += 1;
+    if (child.isSkinnedMesh) {
+      skinnedMeshCount += 1;
+      child.skeleton?.bones.forEach((bone) => bones.add(bone.uuid));
+    }
+  });
+  return {
+    triangles,
+    meshPartCount,
+    texturedMeshPartCount,
+    skinnedMeshCount,
+    skinJointCount: bones.size,
+    sourceUvPreserved
+  };
+}
+
+function makeEntity(species, index, visual, materialOrMaterials, mixer) {
   const node = new THREE.Group();
   node.name = `${species.id}-${index + 1}`;
   node.userData.speciesId = species.id;
   node.userData.speciesName = species.name;
   node.add(visual);
   const phase = species.route.phase + index * 0.16;
+  const materials = Array.isArray(materialOrMaterials) ? materialOrMaterials : [materialOrMaterials];
   return {
     species,
     index,
     node,
     visual,
-    material,
+    material: materials[0] ?? null,
+    materials,
     mixer,
     phase,
     previous: new THREE.Vector3(),
@@ -327,9 +466,17 @@ function makeEntity(species, index, visual, material, mixer) {
     baseQuaternion: new THREE.Quaternion(),
     bankQuaternion: new THREE.Quaternion(),
     targetQuaternion: new THREE.Quaternion(),
+    forwardAxis: species.animationPolicy?.modelForwardAxis === '-x' ? NEGATIVE_X_AXIS : X_AXIS,
     orientationInitialized: false,
+    animated: false,
+    skinnedMeshCount: 0,
+    skinJointCount: 0,
+    animationTrackCount: 0,
+    clipDurationSeconds: 0,
     triangleCount: 0,
     sourceTriangleCount: 0,
+    meshPartCount: 0,
+    texturedMeshPartCount: 0,
     geometryRefined: false,
     geometryRefinementMs: 0,
     sourceUvPreserved: false,
@@ -387,43 +534,77 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
     ]);
     const source = firstMesh(gltf.scene);
     if (!source) throw new Error(`${species.name} GLB 中没有可渲染网格`);
-    const animated = gltf.animations.length > 0 && source.isSkinnedMesh;
+    const sourceStats = collectRenderableStats(gltf.scene);
+    const animated = gltf.animations.length > 0 && sourceStats.skinnedMeshCount > 0;
+    const selectedClip = animated
+      ? gltf.animations[Math.min(species.clipIndex ?? 0, gltf.animations.length - 1)]
+      : null;
     // Static fish of one species share a single refined geometry. Subdivision
     // is paid once during loading instead of once per school member, and each
     // entity keeps its own material uniforms for independent swim phases.
-    const preparedGeometry = animated ? null : prepareStaticGeometry(source.geometry, species);
+    const preparedGeometry = animated
+      ? null
+      : species.modelPolicy?.meshSelection === 'all-significant'
+        ? prepareStaticModel(gltf.scene, species)
+        : prepareStaticGeometry(source.geometry, species, source.material);
 
     for (let index = 0; index < species.count; index += 1) {
       let visual;
       let material;
+      let materials;
       let mixer;
+      let normalizedAnimatedModel = null;
       if (animated) {
         visual = cloneSkeleton(gltf.scene);
-        normalizeAnimatedModel(visual);
-        material = makePbrMaterial(textures, { color: 0xd4dfd8, roughness: 0.64 });
-        material.name = `species:${species.id}:skinned`;
-        applyMaterial(visual, material);
+        normalizedAnimatedModel = normalizeAnimatedModel(visual);
+        materials = configureAnimatedMaterials(visual, textures, species);
+        material = materials[0];
         mixer = new THREE.AnimationMixer(visual);
-        const clip = gltf.animations[Math.min(species.clipIndex ?? 0, gltf.animations.length - 1)];
-        const action = mixer.clipAction(clip);
+        const action = mixer.clipAction(selectedClip);
         action.timeScale = species.kind === 'reptile' ? 0.72 : 0.9;
         action.play();
       } else {
-        material = makeSwimmingMaterial(
+        const phase = index * 1.73 + species.id.length;
+        materials = preparedGeometry.parts.map((part) => makeSwimmingMaterial(
           textures,
           species,
-          index * 1.73 + species.id.length,
-          species.useEmbeddedPbr ? source.material : null
-        );
-        visual = new THREE.Mesh(preparedGeometry.geometry, material);
+          phase,
+          species.useEmbeddedPbr ? part.sourceMaterial : null
+        ));
+        if (preparedGeometry.parts.length === 1) {
+          visual = new THREE.Mesh(preparedGeometry.parts[0].geometry, materials[0]);
+        } else {
+          visual = new THREE.Group();
+          preparedGeometry.parts.forEach((part, partIndex) => {
+            visual.add(new THREE.Mesh(part.geometry, materials[partIndex]));
+          });
+        }
+        material = materials[0];
       }
 
-      const entity = makeEntity(species, index, visual, material, mixer);
-      entity.sourceTriangleCount = preparedGeometry?.sourceTriangles ?? triangleCount(source.geometry);
-      entity.triangleCount = preparedGeometry?.renderedTriangles ?? entity.sourceTriangleCount;
+      const entity = makeEntity(species, index, visual, materials, mixer);
+      const renderedStats = animated ? collectRenderableStats(visual) : null;
+      entity.animated = animated;
+      entity.sourceTriangleCount = preparedGeometry?.sourceTriangles ?? sourceStats.triangles;
+      entity.triangleCount = preparedGeometry?.renderedTriangles ?? renderedStats.triangles;
+      entity.meshPartCount = preparedGeometry?.parts.length ?? renderedStats.meshPartCount;
+      entity.texturedMeshPartCount = animated
+        ? renderedStats.texturedMeshPartCount
+        : materials.filter((candidate) => Boolean(candidate?.map)).length;
+      entity.skinnedMeshCount = renderedStats?.skinnedMeshCount ?? 0;
+      entity.skinJointCount = renderedStats?.skinJointCount ?? 0;
+      entity.animationTrackCount = selectedClip?.tracks.length ?? 0;
+      entity.clipDurationSeconds = selectedClip?.duration ?? 0;
       entity.geometryRefined = Boolean(preparedGeometry?.refined);
       entity.geometryRefinementMs = index === 0 ? preparedGeometry?.refinementMs ?? 0 : 0;
-      entity.sourceUvPreserved = Boolean(preparedGeometry?.sourceUvPreserved);
+      entity.sourceUvPreserved = preparedGeometry
+        ? Boolean(preparedGeometry.sourceUvPreserved)
+        : renderedStats.sourceUvPreserved;
+      entity.quantizedPositionSource = Boolean(preparedGeometry?.quantizedPositionSource);
+      entity.floatPositionBake = Boolean(preparedGeometry?.floatPositionBake);
+      entity.normalizedDimensions = preparedGeometry?.normalizedDimensions ??
+        normalizedAnimatedModel?.normalizedDimensions ?? null;
+      entity.elongationRatio = preparedGeometry?.elongationRatio ?? 0;
       entity.node.scale.setScalar(species.route.scale * (0.94 + index * 0.045));
       entity.node.traverse((child) => {
         if (child.isMesh || child.isSkinnedMesh) intersectables.push(child);
@@ -467,10 +648,10 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           ? entity.previousTangent.z * entity.tangent.x - entity.previousTangent.x * entity.tangent.z
           : 0;
         entity.previousTangent.copy(entity.tangent);
-        entity.baseQuaternion.setFromUnitVectors(X_AXIS, entity.tangent);
+        entity.baseQuaternion.setFromUnitVectors(entity.forwardAxis, entity.tangent);
         const bank = THREE.MathUtils.clamp(signedTurn * 22, -0.28, 0.28);
         entity.maximumObservedBankRadians = Math.max(entity.maximumObservedBankRadians, Math.abs(bank));
-        entity.bankQuaternion.setFromAxisAngle(X_AXIS, bank);
+        entity.bankQuaternion.setFromAxisAngle(entity.forwardAxis, bank);
         entity.targetQuaternion.copy(entity.baseQuaternion).multiply(entity.bankQuaternion);
         entity.node.position.copy(entity.position);
         const turnDemand = entity.orientationInitialized
@@ -492,7 +673,8 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           : 0;
         entity.distanceTravelled += frameDistance;
         entity.previous.copy(entity.position);
-        if (entity.material?.userData.shader) {
+        const compiledSwimmingMaterials = entity.materials.filter((candidate) => candidate?.userData.shader);
+        if (compiledSwimmingMaterials.length > 0) {
           const { gait } = entity.species.swim;
           const nominalSpeed = Math.max(
             entity.species.route.speed * Math.max(...entity.species.route.span),
@@ -546,9 +728,11 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
             entity.maximumObservedPectoralEffort,
             entity.pectoralEffort
           );
-          entity.material.userData.shader.uniforms.uDeepSeaTime.value = entity.swimClock;
-          entity.material.userData.shader.uniforms.uTailEffort.value = entity.tailEffort;
-          entity.material.userData.shader.uniforms.uPectoralEffort.value = entity.pectoralEffort;
+          compiledSwimmingMaterials.forEach((compiledMaterial) => {
+            compiledMaterial.userData.shader.uniforms.uDeepSeaTime.value = entity.swimClock;
+            compiledMaterial.userData.shader.uniforms.uTailEffort.value = entity.tailEffort;
+            compiledMaterial.userData.shader.uniforms.uPectoralEffort.value = entity.pectoralEffort;
+          });
         }
         entity.mixer?.update(delta);
       });
@@ -556,8 +740,16 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
     report() {
       const movingSpecies = new Set(entities.filter((entity) => entity.distanceTravelled > 0.002).map((entity) => entity.species.id));
       const visibleSpecies = new Set(entities.filter((entity) => entity.visibleFrames > 0).map((entity) => entity.species.id));
+      const proceduralFishSpecies = SHALLOW_SPECIES.filter((species) => species.kind === 'fish' && species.swim);
+      const animatedRepresentatives = entities.filter((entity) => entity.index === 0 && entity.animated);
+      const riggedFishSpecies = SHALLOW_SPECIES.filter(
+        (species) => species.kind === 'fish' && species.animationPolicy
+      );
       const refinedRepresentatives = entities.filter((entity) => entity.index === 0 && entity.geometryRefined);
       const refinedEntities = entities.filter((entity) => entity.geometryRefined);
+      const photogrammetryRepresentatives = entities.filter(
+        (entity) => entity.index === 0 && entity.species.modelPolicy?.fidelity === 'photogrammetry-scan'
+      );
       const sharedGeometryPerSpecies = refinedEntities.every((entity) => {
         const representative = refinedRepresentatives.find((candidate) => candidate.species.id === entity.species.id);
         return representative?.visual.geometry === entity.visual.geometry;
@@ -567,16 +759,31 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         species: SHALLOW_SPECIES.map(({ id, name, scientificName, locomotion, count }) => ({
           id, name, scientificName, locomotion, count
         })),
-        skinnedSpecies: SHALLOW_SPECIES.filter((species) => species.kind !== 'fish').map((species) => species.id),
+        skinnedSpecies: animatedRepresentatives.map((entity) => entity.species.id),
         heroSpeciesId: hero?.species.id ?? null,
         heroTriangleCount: hero?.triangleCount ?? 0,
         embeddedPbrHero: Boolean(hero?.species.useEmbeddedPbr),
-        proceduralFinMotionSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
-        baseColorBackscatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+        riggedHero: hero?.animated ? {
+          id: hero.species.id,
+          scientificName: hero.species.scientificName,
+          fidelity: hero.species.animationPolicy?.fidelity ?? null,
+          renderedTriangles: hero.triangleCount,
+          skinnedMeshCount: hero.skinnedMeshCount,
+          skinJointCount: hero.skinJointCount,
+          animationTrackCount: hero.animationTrackCount,
+          clipDurationSeconds: Number(hero.clipDurationSeconds.toFixed(3)),
+          texturedMeshPartCount: hero.texturedMeshPartCount,
+          preservesSourceUv: hero.sourceUvPreserved,
+          normalizedDimensions: hero.normalizedDimensions,
+          framing: hero.species.visualPolicy?.framing ?? null,
+          targetScreenWidthRatio: hero.species.visualPolicy?.targetScreenWidthRatio ?? null
+        } : null,
+        proceduralFinMotionSpeciesCount: proceduralFishSpecies.length,
+        baseColorBackscatterSpeciesCount: proceduralFishSpecies.length,
         underwaterOptics: {
           model: UNDERWATER_FISH_OPTICS.model,
-          albedoDrivenSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
-          viewDependentScatterSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+          albedoDrivenSpeciesCount: proceduralFishSpecies.length,
+          viewDependentScatterSpeciesCount: proceduralFishSpecies.length,
           heroFillStrength: UNDERWATER_FISH_OPTICS.hero.fillStrength,
           heroRimStrength: UNDERWATER_FISH_OPTICS.hero.rimStrength,
           heroSpecularCompression: UNDERWATER_FISH_OPTICS.hero.specularCompression,
@@ -584,14 +791,18 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           heroEnvMapIntensity: UNDERWATER_FISH_OPTICS.hero.envMapIntensity
         },
         biomechanicalGait: {
-          travelingWaveSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+          travelingWaveSpeciesCount: proceduralFishSpecies.length + riggedFishSpecies.length,
           bodyCaudalSpeciesCount: SHALLOW_SPECIES.filter(
             (species) => species.swim?.gait.propulsion === 'body-caudal'
+          ).length + riggedFishSpecies.filter(
+            (species) => species.animationPolicy.propulsion === 'body-caudal'
           ).length,
           pectoralPropulsionSpeciesCount: SHALLOW_SPECIES.filter(
             (species) => species.swim?.gait.propulsion === 'pectoral'
+          ).length + riggedFishSpecies.filter(
+            (species) => species.animationPolicy.propulsion === 'pectoral'
           ).length,
-          burstCoastSpeciesCount: SHALLOW_SPECIES.filter((species) => species.kind === 'fish').length,
+          burstCoastSpeciesCount: proceduralFishSpecies.length,
           burstCoastTransitionCount: entities.reduce(
             (sum, entity) => sum + entity.burstCoastTransitions,
             0
@@ -601,6 +812,41 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           maximumObservedBankDegrees: Number(THREE.MathUtils.radToDeg(
             Math.max(...entities.map((entity) => entity.maximumObservedBankRadians))
           ).toFixed(2))
+        },
+        photogrammetryFish: {
+          species: SHALLOW_SPECIES.filter(
+            (species) => species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).map(({ id, name, scientificName }) => ({ id, name, scientificName })),
+          speciesCount: SHALLOW_SPECIES.filter(
+            (species) => species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).length,
+          renderedTriangles: entities.filter(
+            (entity) => entity.index === 0 && entity.species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).reduce((sum, entity) => sum + entity.triangleCount, 0),
+          meshPartCount: entities.filter(
+            (entity) => entity.index === 0 && entity.species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).reduce((sum, entity) => sum + entity.meshPartCount, 0),
+          texturedMeshPartCount: entities.filter(
+            (entity) => entity.index === 0 && entity.species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).reduce((sum, entity) => sum + entity.texturedMeshPartCount, 0),
+          preservesSourceUv: entities.filter(
+            (entity) => entity.index === 0 && entity.species.modelPolicy?.fidelity === 'photogrammetry-scan'
+          ).every((entity) => entity.sourceUvPreserved),
+          quantizedPositionSource: photogrammetryRepresentatives.some(
+            (entity) => entity.quantizedPositionSource
+          ),
+          floatPositionBake: photogrammetryRepresentatives.every(
+            (entity) => entity.floatPositionBake
+          ),
+          minimumElongationRatio: photogrammetryRepresentatives.length > 0
+            ? Number(Math.min(
+              ...photogrammetryRepresentatives.map((entity) => entity.elongationRatio)
+            ).toFixed(3))
+            : 0,
+          normalizedDimensions: photogrammetryRepresentatives.map((entity) => ({
+            id: entity.species.id,
+            dimensions: entity.normalizedDimensions
+          }))
         },
         geometryRefinement: {
           algorithm: FISH_GEOMETRY_REFINEMENT.algorithm,
@@ -619,15 +865,15 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         speedCoupledTailCadence: true,
         tailCadenceMultiplierRange: [0.12, 1.35],
         observedTailCadenceMultiplierRange: [
-          Number(Math.min(...entities.filter((entity) => entity.species.kind === 'fish')
+          Number(Math.min(...entities.filter((entity) => entity.species.swim)
             .map((entity) => entity.minimumObservedTailEffort)).toFixed(3)),
-          Number(Math.max(...entities.filter((entity) => entity.species.kind === 'fish')
+          Number(Math.max(...entities.filter((entity) => entity.species.swim)
             .map((entity) => entity.maximumObservedTailEffort)).toFixed(3))
         ],
         observedPectoralEffortRange: [
-          Number(Math.min(...entities.filter((entity) => entity.species.kind === 'fish')
+          Number(Math.min(...entities.filter((entity) => entity.species.swim)
             .map((entity) => entity.minimumObservedPectoralEffort)).toFixed(3)),
-          Number(Math.max(...entities.filter((entity) => entity.species.kind === 'fish')
+          Number(Math.max(...entities.filter((entity) => entity.species.swim)
             .map((entity) => entity.maximumObservedPectoralEffort)).toFixed(3))
         ],
         fixedBodyScale: true,

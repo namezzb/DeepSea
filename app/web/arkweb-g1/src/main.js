@@ -420,19 +420,25 @@ async function loadSceneAssets() {
   const ecosystemReport = speciesSystem.report();
   const habitatReport = habitat.report();
   if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
-  if (ecosystemReport.heroTriangleCount < 3000 || ecosystemReport.proceduralFinMotionSpeciesCount < 8 ||
-      ecosystemReport.baseColorBackscatterSpeciesCount < 8) {
-    throw new Error('主角鱼精细度、鱼鳍动画或鱼体散射没有达到 G1 契约');
+  const riggedHero = ecosystemReport.riggedHero;
+  if (ecosystemReport.heroSpeciesId !== 'caribbean-reef-shark' ||
+      !riggedHero || riggedHero.scientificName !== 'Carcharhinus perezi' ||
+      riggedHero.fidelity !== 'rigged-anatomical-reconstruction' ||
+      riggedHero.renderedTriangles < 21000 || riggedHero.skinnedMeshCount < 2 ||
+      riggedHero.skinJointCount < 30 || riggedHero.animationTrackCount < 30 ||
+      riggedHero.clipDurationSeconds < 2 || riggedHero.texturedMeshPartCount < 2 ||
+      !riggedHero.preservesSourceUv || riggedHero.framing !== 'full-silhouette' ||
+      !ecosystemReport.embeddedPbrHero || ecosystemReport.skinnedSpecies.length < 3 ||
+      ecosystemReport.proceduralFinMotionSpeciesCount < 7 ||
+      ecosystemReport.baseColorBackscatterSpeciesCount < 7) {
+    throw new Error('骨骼主角鱼的物种、动画、材质或完整轮廓契约没有达到 G1 要求');
   }
   if (ecosystemReport.underwaterOptics.model !== 'view-dependent-albedo-scatter-v1' ||
-      ecosystemReport.underwaterOptics.albedoDrivenSpeciesCount < 8 ||
-      ecosystemReport.underwaterOptics.viewDependentScatterSpeciesCount < 8 ||
-      ecosystemReport.underwaterOptics.heroRoughness < 0.78 ||
-      ecosystemReport.underwaterOptics.heroEnvMapIntensity > 0.45 ||
-      ecosystemReport.underwaterOptics.heroSpecularCompression < 1.5) {
-    throw new Error('鱼体的视角散射、真实贴图保真或主角高光约束没有达到 G1 契约');
+      ecosystemReport.underwaterOptics.albedoDrivenSpeciesCount < 7 ||
+      ecosystemReport.underwaterOptics.viewDependentScatterSpeciesCount < 7) {
+    throw new Error('程序化鱼群的视角散射或真实贴图保真没有达到 G1 契约');
   }
-  if (ecosystemReport.geometryRefinement.refinedFishSpeciesCount < 7 ||
+  if (ecosystemReport.geometryRefinement.refinedFishSpeciesCount < 6 ||
       ecosystemReport.geometryRefinement.minimumRenderedTriangles < 1500 ||
       !ecosystemReport.geometryRefinement.sharedGeometryPerSpecies ||
       !ecosystemReport.geometryRefinement.preservesSourceUv) {
@@ -442,9 +448,9 @@ async function loadSceneAssets() {
     throw new Error('鱼群仍存在固定尾频或整体缩放动画');
   }
   if (ecosystemReport.biomechanicalGait.travelingWaveSpeciesCount < 8 ||
-      ecosystemReport.biomechanicalGait.bodyCaudalSpeciesCount < 6 ||
-      ecosystemReport.biomechanicalGait.pectoralPropulsionSpeciesCount < 2 ||
-      ecosystemReport.biomechanicalGait.burstCoastSpeciesCount < 8 ||
+      ecosystemReport.biomechanicalGait.bodyCaudalSpeciesCount < 7 ||
+      ecosystemReport.biomechanicalGait.pectoralPropulsionSpeciesCount < 1 ||
+      ecosystemReport.biomechanicalGait.burstCoastSpeciesCount < 7 ||
       !ecosystemReport.biomechanicalGait.lengthPreservingCrossSectionBend ||
       !ecosystemReport.biomechanicalGait.normalAwareBend) {
     throw new Error('鱼群的后传体波、胸鳍推进或截面弯曲没有达到 G1 契约');
@@ -456,20 +462,23 @@ async function loadSceneAssets() {
   }
   reefPlate.classList.add('realtime-3d-ready');
   ecosystemContract.textContent = `浅海生态 ${ecosystemReport.speciesCount} 种 · ${ecosystemReport.individualCount} 个生物 · ` +
-    `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 高精度主角鱼 ${ecosystemReport.heroTriangleCount} 面 · ` +
-    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种鱼鳍动画 · ` +
+    `${ecosystemReport.locomotionProfiles.length} 类真实运动 · 骨骼主角鱼 ${riggedHero.renderedTriangles} 面 · ` +
+    `${riggedHero.skinJointCount} 根骨骼 · ${riggedHero.animationTrackCount} 条动画轨 · ` +
+    `${ecosystemReport.skinnedSpecies.length} 种骨骼动画 · ` +
+    `${ecosystemReport.proceduralFinMotionSpeciesCount} 种程序化鱼鳍动画 · ` +
     `${ecosystemReport.geometryRefinement.refinedFishSpeciesCount} 种低模鱼已平滑细分 · ` +
     `${ecosystemReport.underwaterOptics.viewDependentScatterSpeciesCount} 种鱼视角散射补光 · ` +
     `${ecosystemReport.biomechanicalGait.travelingWaveSpeciesCount} 种生物力学游姿 · burst–coast`;
   habitatContract.textContent = `动态三维栖息地已就绪 · ${habitatReport.parallaxLayers} 层视差 · ` +
     `水体折射、移动辐照与珊瑚摆动`;
-  setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · 2 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
+  setCheck('glb', 'passed', `${ecosystemReport.speciesCount} 种 / ${ecosystemReport.individualCount} 个真实生物 · ${ecosystemReport.skinnedSpecies.length} 种骨骼动画 · 4 层三维视差 · 动态焦散/海扇/海草`);
   addEvent('g1-assets-ready', {
     speciesCount: ecosystemReport.speciesCount,
     individualCount: ecosystemReport.individualCount,
     skinnedSpecies: ecosystemReport.skinnedSpecies,
     heroSpeciesId: ecosystemReport.heroSpeciesId,
     heroTriangleCount: ecosystemReport.heroTriangleCount,
+    riggedHero: ecosystemReport.riggedHero,
     proceduralFinMotionSpeciesCount: ecosystemReport.proceduralFinMotionSpeciesCount,
     baseColorBackscatterSpeciesCount: ecosystemReport.baseColorBackscatterSpeciesCount,
     underwaterOptics: ecosystemReport.underwaterOptics,
@@ -523,21 +532,36 @@ async function verifyBridge() {
 function verifyMotionContract(attempt = 0) {
   if (!state.g1Ready || !speciesSystem) return;
   const ecosystemReport = speciesSystem.report();
+  const tailCadenceSpread = ecosystemReport.observedTailCadenceMultiplierRange[1] -
+    ecosystemReport.observedTailCadenceMultiplierRange[0];
+  const pectoralEffortSpread = ecosystemReport.observedPectoralEffortRange[1] -
+    ecosystemReport.observedPectoralEffortRange[0];
   const motionReady = ecosystemReport.movingSpeciesCount === ecosystemReport.speciesCount &&
     ecosystemReport.visibleSpeciesCount === ecosystemReport.speciesCount &&
     ecosystemReport.biomechanicalGait.burstCoastTransitionCount >= 2 &&
-    ecosystemReport.biomechanicalGait.maximumObservedBankDegrees >= 0.05;
+    ecosystemReport.biomechanicalGait.maximumObservedBankDegrees >= 0.05 &&
+    tailCadenceSpread >= 0.15 && pectoralEffortSpread >= 0.15;
   if (motionReady) {
     motionContract.textContent = `${ecosystemReport.speciesCount} 种生物均已产生可测三维运动 · ` +
       `${ecosystemReport.speciesCount} 种均进入真机镜头`;
     addEvent('g1-motion-contract-passed', { ecosystem: ecosystemReport, attempt });
+    // Keep the range evidence on a compact line. Full scene reports can exceed
+    // HarmonyOS hilog's per-line payload once high-detail asset metadata grows.
+    console.info(`[DEEPSEA_G1_MOTION_TELEMETRY] ${JSON.stringify({
+      observedTailCadenceMultiplierRange: ecosystemReport.observedTailCadenceMultiplierRange,
+      observedPectoralEffortRange: ecosystemReport.observedPectoralEffortRange,
+      burstCoastTransitionCount: ecosystemReport.biomechanicalGait.burstCoastTransitionCount,
+      movingSpeciesCount: ecosystemReport.movingSpeciesCount,
+      visibleSpeciesCount: ecosystemReport.visibleSpeciesCount
+    })}`);
     publishReport('motion-settled');
     return;
   }
   if (attempt < 18) {
     motionContract.textContent = `正在等待真实渲染进度 · ` +
       `${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移 · ` +
-      `${ecosystemReport.biomechanicalGait.burstCoastTransitionCount} 次节律切换`;
+      `${ecosystemReport.biomechanicalGait.burstCoastTransitionCount} 次节律切换 · ` +
+      `尾频跨度 ${tailCadenceSpread.toFixed(3)} · 胸鳍跨度 ${pectoralEffortSpread.toFixed(3)}`;
     if (attempt % 4 === 0) addEvent('g1-motion-contract-pending', { ecosystem: ecosystemReport, attempt });
     window.setTimeout(() => verifyMotionContract(attempt + 1), 500);
     return;
@@ -545,6 +569,7 @@ function verifyMotionContract(attempt = 0) {
   const message = `真机采样：${ecosystemReport.movingSpeciesCount}/${ecosystemReport.speciesCount} 种产生位移，` +
     `${ecosystemReport.visibleSpeciesCount}/${ecosystemReport.speciesCount} 种进入镜头，` +
     `${ecosystemReport.biomechanicalGait.burstCoastTransitionCount} 次节律切换，` +
+    `尾频跨度 ${tailCadenceSpread.toFixed(3)}，胸鳍跨度 ${pectoralEffortSpread.toFixed(3)}，` +
     `最大侧倾 ${ecosystemReport.biomechanicalGait.maximumObservedBankDegrees}°`;
   console.error(`[DEEPSEA_G1_MOTION_CONTRACT_FAILED] ${message}`);
   motionContract.textContent = message;

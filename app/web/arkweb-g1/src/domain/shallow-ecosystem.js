@@ -13,7 +13,6 @@ export const SHALLOW_SPECIES = Object.freeze([
     scientificName: 'Lates calcarifer',
     kind: 'fish',
     locomotion: 'subcarangiform',
-    hero: true,
     count: 1,
     model: `${ASSET_ROOT}/barramundi-fish.glb`,
     textures: {},
@@ -26,7 +25,7 @@ export const SHALLOW_SPECIES = Object.freeze([
       tailSign: 1,
       gait: { propulsion: 'body-caudal', posteriorStart: -0.12, dutyCycle: 0.74, burstFrequencyHz: 0.18 }
     },
-    route: { center: [-0.88, 0.62, 0.12], span: [0.28, 0.12, 0.12], speed: 0.038, phase: 2.75, scale: 0.76 }
+    route: { center: [0.28, 0.82, -0.22], span: [0.58, 0.18, 0.12], speed: 0.045, phase: 2.75, scale: 0.36 }
   },
   {
     id: 'common-dentex',
@@ -111,26 +110,33 @@ export const SHALLOW_SPECIES = Object.freeze([
     route: { center: [-0.04, -0.38, -0.32], span: [1.04, 0.22, 0.18], speed: 0.084, phase: 3.4, scale: 0.145 }
   },
   {
-    id: 'mediterranean-parrotfish',
-    name: '地中海鹦嘴鱼',
-    scientificName: 'Sparisoma cretense',
+    id: 'caribbean-reef-shark',
+    name: '加勒比礁鲨',
+    scientificName: 'Carcharhinus perezi',
     kind: 'fish',
-    locomotion: 'labriform',
-    count: 2,
-    model: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish.glb`,
-    textures: {
-      baseColor: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-base.webp`,
-      normal: `${ASSET_ROOT}/shallow-species/mediterranean-parrotfish-normal.webp`
+    locomotion: 'subcarangiform',
+    hero: true,
+    count: 1,
+    model: `${ASSET_ROOT}/shallow-species/caribbean-reef-shark.glb`,
+    textures: {},
+    useEmbeddedPbr: true,
+    clipIndex: 0,
+    animationPolicy: {
+      fidelity: 'rigged-anatomical-reconstruction',
+      propulsion: 'body-caudal',
+      modelForwardAxis: '-x',
+      minimumSkinnedMeshes: 2,
+      minimumSkinJoints: 30,
+      minimumAnimationTracks: 30,
+      minimumClipDurationSeconds: 2
     },
-    swim: {
-      tailBeatsPerSecond: 1.6,
-      amplitude: 0.026,
-      bodyWave: 0.007,
-      pectoralAmplitude: 0.036,
-      tailSign: -1,
-      gait: { propulsion: 'pectoral', posteriorStart: 0.2, dutyCycle: 0.66, burstFrequencyHz: 0.24 }
+    visualPolicy: {
+      framing: 'full-silhouette',
+      targetScreenWidthRatio: [0.42, 0.64]
     },
-    route: { center: [0.42, -1.12, 0.12], span: [0.62, 0.24, 0.16], speed: 0.038, phase: 4.4, scale: 0.22 }
+    // The foreground route is deliberately narrow: the first vertical slice
+    // must show the complete nose-to-tail silhouette before adding more fauna.
+    route: { center: [0.05, 0.48, 1.6], span: [0.22, 0.06, 0.02], speed: 0.022, phase: -0.35, scale: 1.42 }
   },
   {
     id: 'red-mullet',
@@ -208,17 +214,28 @@ export function validateShallowSpeciesCatalog(catalog = SHALLOW_SPECIES) {
   const ids = new Set(catalog.map((species) => species.id));
   const locomotionProfiles = new Set(catalog.map((species) => species.locomotion));
   const invalid = catalog.filter((species) => !species.name || !species.scientificName || !species.model || species.count < 1);
-  const invalidFishGaits = catalog.filter((species) => species.kind === 'fish' && (
+  const invalidProceduralFishGaits = catalog.filter((species) => species.kind === 'fish' && species.swim && (
     !species.swim?.gait ||
     !['body-caudal', 'pectoral'].includes(species.swim.gait.propulsion) ||
     species.swim.gait.posteriorStart < -0.5 || species.swim.gait.posteriorStart > 0.35 ||
     species.swim.gait.dutyCycle <= 0 || species.swim.gait.dutyCycle > 1 ||
     species.swim.gait.burstFrequencyHz <= 0
   ));
-  if (catalog.length < 10 || ids.size !== catalog.length || invalid.length > 0 || invalidFishGaits.length > 0) {
+  const invalidAnimatedFish = catalog.filter((species) => species.kind === 'fish' && !species.swim && (
+    species.animationPolicy?.fidelity !== 'rigged-anatomical-reconstruction' ||
+    !['body-caudal', 'pectoral'].includes(species.animationPolicy?.propulsion) ||
+    !['x', '-x'].includes(species.animationPolicy?.modelForwardAxis) ||
+    species.animationPolicy?.minimumSkinnedMeshes < 1 ||
+    species.animationPolicy?.minimumSkinJoints < 1 ||
+    species.animationPolicy?.minimumAnimationTracks < 1 ||
+    species.animationPolicy?.minimumClipDurationSeconds <= 0
+  ));
+  if (catalog.length < 10 || ids.size !== catalog.length || invalid.length > 0 ||
+      invalidProceduralFishGaits.length > 0 || invalidAnimatedFish.length > 0) {
     throw new Error(
       `浅海物种目录无效：species=${catalog.length}, unique=${ids.size}, ` +
-      `invalid=${invalid.length}, invalidFishGaits=${invalidFishGaits.length}`
+      `invalid=${invalid.length}, invalidProceduralFishGaits=${invalidProceduralFishGaits.length}, ` +
+      `invalidAnimatedFish=${invalidAnimatedFish.length}`
     );
   }
   return {

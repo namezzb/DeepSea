@@ -120,14 +120,8 @@ struct Index {
     if (url.endsWith('/g1/assets/models/shallow-species/european-pilchard-normal.webp')) {
       return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/european-pilchard-normal.webp'), 'image/webp');
     }
-    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish.glb')) {
-      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish.glb'), 'model/gltf-binary');
-    }
-    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish-base.webp')) {
-      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish-base.webp'), 'image/webp');
-    }
-    if (url.endsWith('/g1/assets/models/shallow-species/mediterranean-parrotfish-normal.webp')) {
-      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/mediterranean-parrotfish-normal.webp'), 'image/webp');
+    if (url.endsWith('/g1/assets/models/shallow-species/caribbean-reef-shark.glb')) {
+      return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/caribbean-reef-shark.glb'), 'model/gltf-binary');
     }
     if (url.endsWith('/g1/assets/models/shallow-species/red-mullet.glb')) {
       return this.createLocalResponse($rawfile('g1/assets/models/shallow-species/red-mullet.glb'), 'model/gltf-binary');
