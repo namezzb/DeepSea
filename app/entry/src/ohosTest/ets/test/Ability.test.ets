@@ -42,10 +42,12 @@ export default function abilityTest() {
 
       const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
       const ready: Component = await driver.waitForComponent(ON.text('原生反向调用已通过'), 10000);
+      const sceneContract: Component = await driver.waitForComponent(ON.text('光之浅海场景契约已装配'), 10000);
       const status: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-status'), 5000);
       const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
       expect(web !== undefined).assertTrue();
       expect(ready !== undefined).assertTrue();
+      expect(sceneContract !== undefined).assertTrue();
       expect(await status.getText()).assertEqual('原生反向调用已通过');
 
       await hotspot.click();
@@ -54,6 +56,11 @@ export default function abilityTest() {
         5000
       );
       expect(selectionAck !== undefined).assertTrue();
+      const observationContext: Component = await driver.waitForComponent(
+        ON.text('观察上下文：light-shallows.hero.caribbean-reef-shark'),
+        5000
+      );
+      expect(observationContext !== undefined).assertTrue();
 
       await driver.pressHome();
       await driver.delayMs(600);

@@ -91,6 +91,7 @@ let coralBounce;
 let rayMaterials = [];
 let closeCardTimer;
 let shaderFailureReported = false;
+let activeSceneContract = null;
 const frameTelemetry = {
   lastFrameAt: null,
   windowStartedAt: null,
@@ -688,18 +689,87 @@ function closeObservationCard() {
   gestureCopy.style.opacity = '';
 }
 
+function receiveRendererCommand(rawCommand) {
+  let requestId = 'unknown-renderer-request';
+  try {
+    const command = JSON.parse(rawCommand);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== 1 || typeof command.type !== 'string' ||
+        typeof command.requestId !== 'string' || typeof command.sceneId !== 'string') {
+      throw new Error('渲染器命令缺少版本化 envelope。');
+    }
+    if (command.type === 'load-scene') {
+      const sceneDocument = command.scene;
+      if (!sceneDocument || sceneDocument.version !== 1 || sceneDocument.id !== command.sceneId ||
+          !Array.isArray(sceneDocument.objects) || !Array.isArray(sceneDocument.hotspots) ||
+          !Array.isArray(sceneDocument.cameraPaths)) {
+        throw new Error('场景命令缺少有效场景数据。');
+      }
+      activeSceneContract = sceneDocument;
+      addEvent('renderer-scene-loaded', { sceneId: sceneDocument.id, requestId: command.requestId });
+      return JSON.stringify({
+        version: 1,
+        type: 'scene-loaded',
+        requestId: command.requestId,
+        sceneId: sceneDocument.id,
+        objectId: ''
+      });
+    }
+    if (command.type === 'focus-object') {
+      const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
+      if (!knownObject || command.sceneId !== activeSceneContract?.id) throw new Error('聚焦命令引用了未知对象。');
+      addEvent('renderer-object-focused', { sceneId: command.sceneId, objectId: command.objectId, requestId: command.requestId });
+      return JSON.stringify({
+        version: 1,
+        type: 'object-focused',
+        requestId: command.requestId,
+        sceneId: command.sceneId,
+        objectId: command.objectId
+      });
+    }
+    throw new Error(`未知渲染器命令：${command.type}`);
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F005_RENDERER_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({
+      version: 1,
+      type: 'renderer-error',
+      requestId,
+      sceneId: activeSceneContract?.id ?? '',
+      objectId: ''
+    });
+  }
+}
+
+function objectIdForSpecies(speciesId) {
+  return activeSceneContract?.objects.find((sceneObject) => sceneObject.speciesId === speciesId)?.id ?? null;
+}
+
 async function reportSelection(instanceId) {
   state.selectionCount += 1;
   openObservationCard();
   const requestId = `selection-${state.selectionCount}`;
-  addEvent('fish-selected', { instanceId, selectionCount: state.selectionCount });
+  const objectId = objectIdForSpecies(instanceId);
+  const sceneId = activeSceneContract?.id ?? '';
+  addEvent('fish-selected', { instanceId, objectId, sceneId, selectionCount: state.selectionCount });
   detail.textContent = `鱼群对象 ${instanceId} 已点选，等待 ArkTS 回执`;
+  if (objectId && sceneId && window.deepSeaNative?.reportEvent) {
+    window.deepSeaNative.reportEvent(JSON.stringify({
+      version: 1,
+      type: 'object-hit',
+      requestId,
+      sceneId,
+      objectId
+    }));
+  }
   if (window.deepSeaNative?.handshake) {
     const ack = waitForNativeAck(requestId);
     window.deepSeaNative.handshake(JSON.stringify({
       type: 'selection',
       requestId,
       instanceId,
+      sceneId,
+      objectId,
       sequence: state.selectionCount,
       sentAt: Date.now()
     }));
@@ -726,7 +796,7 @@ function bindInteraction() {
     }
   };
   canvas.addEventListener('pointerup', (event) => pick(event.clientX, event.clientY));
-  hotspot.addEventListener('click', () => reportSelection('hero-hotspot'));
+  hotspot.addEventListener('click', () => reportSelection('caribbean-reef-shark'));
   cardClose.addEventListener('click', closeObservationCard);
 }
 
@@ -793,6 +863,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.deepSeaGate = {
   getReport: () => JSON.stringify(snapshot()),
+  receiveCommand: (rawCommand) => receiveRendererCommand(rawCommand),
   nativeAck: (response) => {
     const request = JSON.parse(response.request);
     const waiter = nativeAckWaiters.get(request.requestId);

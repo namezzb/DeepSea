@@ -207,6 +207,43 @@
           "minBytes": 180000
         }
       }
+    },
+    "F-005": {
+      "title": "引擎无关的场景、对象与交互数据契约",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-g0-native-status",
+        "deepsea-scene-contract-status"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "光之浅海场景契约已装配",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F005_(SCENE_CONTRACT_FAILED|RENDERER_COMMAND_FAILED|RENDERER_EVENT_REJECTED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

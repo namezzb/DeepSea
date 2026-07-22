@@ -1,5 +1,7 @@
 import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LightShallowsSceneSession } from '../app/composition/ExplorationComposition';
+import { RendererEvent } from '../features/exploration/application/ports/OceanRenderer';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'DeepSeaG1';
@@ -8,14 +10,24 @@ const G1_ENTRY_URL: string = 'https://deepsea.local/g1/index.html';
 class DeepSeaNativeBridge {
   private sequence: number = 0;
   private controller: webview.WebviewController;
+  private rendererEventHandler: (payload: string) => void = (_payload: string): void => {};
 
   constructor(controller: webview.WebviewController) {
     this.controller = controller;
   }
 
   reportEvent(payload: string): string {
+    try {
+      this.rendererEventHandler(payload);
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_RENDERER_EVENT_REJECTED %{public}s', JSON.stringify(error));
+    }
     hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_WEB_EVENT %{public}s', payload);
     return JSON.stringify({ accepted: true, source: 'ArkTS' });
+  }
+
+  setRendererEventHandler(handler: (payload: string) => void): void {
+    this.rendererEventHandler = handler;
   }
 
   async handshake(payload: string): Promise<void> {
@@ -42,8 +54,49 @@ class DeepSeaNativeBridge {
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController('deepsea-g1');
   private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
+  private sceneSession: LightShallowsSceneSession = new LightShallowsSceneSession(this.controller);
   @State private nativeStatus: string = '正在绑定 ArkWeb';
+  @State private sceneContractStatus: string = '场景契约待装配';
   @State private pageReady: boolean = false;
+
+  aboutToAppear(): void {
+    this.bridge.setRendererEventHandler((payload: string): void => {
+      this.handleRendererEvent(payload);
+    });
+  }
+
+  private async enterLightShallowsScene(): Promise<void> {
+    try {
+      await this.sceneSession.enter();
+      this.sceneContractStatus = '光之浅海场景契约已装配';
+      hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F005_SCENE_CONTRACT_LOADED light-shallows');
+    } catch (error) {
+      this.sceneContractStatus = '场景契约装配失败';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_SCENE_CONTRACT_FAILED %{public}s', message);
+    }
+  }
+
+  private handleRendererEvent(payload: string): void {
+    try {
+      const event: RendererEvent = JSON.parse(payload) as RendererEvent;
+      if (event.version !== 1 || event.type !== 'object-hit') return;
+      const context = this.sceneSession.receiveRendererEvent(payload);
+      if (!context) return;
+      this.sceneContractStatus = `观察上下文：${context.objectId}`;
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F005_OBSERVATION_CONTEXT scene=%{public}s object=%{public}s species=%{public}s',
+        context.sceneId,
+        context.objectId,
+        context.speciesId
+      );
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_RENDERER_EVENT_REJECTED %{public}s', message);
+    }
+  }
 
   private createLocalResponse(resource: Resource, mimeType: string): WebResourceResponse {
     const response: WebResourceResponse = new WebResourceResponse();
@@ -259,6 +312,7 @@ struct Index {
           this.nativeStatus = '页面已加载，等待三维载荷';
           hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_PAGE_END %{public}s', event.url);
           setTimeout(() => {
+            this.enterLightShallowsScene();
             this.runNativeProbe('page-end');
           }, 1200);
         })
@@ -304,6 +358,11 @@ struct Index {
             .id('deepsea-g0-native-status')
             .fontSize(10)
             .fontColor('#D9F9F7')
+            .maxLines(1)
+          Text(this.sceneContractStatus)
+            .id('deepsea-scene-contract-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
             .maxLines(1)
         }
         .alignItems(HorizontalAlign.Start)

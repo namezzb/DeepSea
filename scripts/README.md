@@ -12,6 +12,7 @@
 | `test.sh` | 运行宿主单测、设备 UI 测试和运行证据门禁，并归档结果。 |
 | `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏，归档 F-003 的 10–15 秒连续评审视频。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
+| `check-exploration-boundaries.mjs` | 拒绝 exploration 的 domain/application 反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |
 | `verify-frame-motion.mjs` | 对齐真机连续帧并校验开放水域背景动态，拒绝仅靠鱼群变化冒充水体变化。 |
 | `collect-performance-gate.sh` | 在显式 Mate 60 Pro 上以单一受控会话采集 F-004 的帧时间、双进程 PSS、温区、CPU 频率与重复交互时序。 |

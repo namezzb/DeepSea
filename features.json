@@ -342,7 +342,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 50,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-002"],
       "scope": [
         "场景、稳定对象 ID、观察热点、相机路径、行为参数和渲染器事件的版本化数据结构。",
@@ -376,9 +376,12 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — 纯 ArkTS 单元测试 3/3 通过：有效光之浅海场景、未知版本/非法稳定 ID/悬挂引用的拒绝，以及 fake OceanRenderer 下仅用 sceneId/objectId 得到观察上下文。领域和 application 边界检查同时通过，禁止 ArkUI、ArkWeb、Three.js 或 infrastructure 反向 import。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-005` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：Hypium/ArkXTest 2/2，运动探针 69 -> 162，双 UI 快照均包含“光之浅海场景契约已装配”。hilog 记录 `DEEPSEA_F005_SCENE_CONTRACT_LOADED light-shallows` 和 `DEEPSEA_F005_OBSERVATION_CONTEXT scene=light-shallows object=light-shallows.hero.caribbean-reef-shark species=caribbean-reef-shark`；证据目录 `artifacts/test-runs/20260722-152543-feature-F-005`。"
+        ]
       }
     },
     {

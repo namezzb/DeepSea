@@ -5,13 +5,13 @@
 <!-- harness:current-start -->
 ## 当前焦点
 
-- 当前功能：`F-005` — 引擎无关的场景、对象与交互数据契约。
-- 状态：`planned/not-run`。先建立纯 ArkTS 的场景、对象、热点、镜头路径、行为参数和渲染器事件契约，再让 ArkWeb/Three.js 适配当前浅海实现；不得把 Three.js 对象泄漏到业务或产品状态。
-- 最近验证：2026-07-22 — F-004/G2 已建立真实采集和 verifier，但当前 Mate 60 Pro 的 600 秒代表性载荷处于热态 21.5–23 fps（warm p95 82.8ms、p99 99.3ms），未通过门禁；PSS 无增长、温度未越界、10 次点选与 2 次前后台恢复均成功。证据在 `artifacts/test-runs/20260722-144208-feature-F-004/g2/`。用户明确要求先完成所有功能，性能优化后置，因此 F-004 保持 `implemented/partial` 并移到核心功能与离线资源包之后。
+- 当前功能：`F-006` — 可追溯物种事实与发布资产登记。
+- 状态：`planned/not-run`。先给当前浅海的重点物种、模型、纹理、图片、声音与动画建立可校验登记，再让后续四带内容只从通过资格检查的内容输入中构建。
+- 最近验证：2026-07-22 — F-005 已标记 `verified/passed`：纯 ArkTS 契约测试 3/3、DDD-lite 边界检查与当前 Mate 60 Pro 真机全量验收均通过。场景文档按 version、稳定 ID、物种/热点/镜头引用和行为参数校验；ArkWeb adapter 只收发版本化 envelope；真实热点返回 `light-shallows.hero.caribbean-reef-shark` 稳定对象 ID。证据在 `artifacts/test-runs/20260722-152543-feature-F-005/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。用户已把当前实体目标更换为另一台 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23，HDC `FMRGK24522000171`）；旧 ALN-AL80 的通过结果只保留为历史回归证据，不代表新机验收。`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=FMRGK24522000171`。`./run.sh review F-003` 还会拒绝模拟器与非 Mate 60 Pro，并归档 10–15 秒系统录屏到 `artifacts/device-reviews/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：按 ADR 0006 实现 F-005 的 feature-first DDD-lite 纯领域契约与 ArkWeb 适配端口，并在当前 Mate 60 Pro 以真实场景加载/点选检查验证契约没有破坏 G1；F-004 在功能完整后、F-081 自动品质适配前恢复处理。
+- 下一步：为 F-006 读取现有 `ASSETS.md` 与随包 manifest，建立独立的科学事实和发布资格登记/校验器；先用当前加勒比礁鲨、浅海配角与现有模型/纹理验证来源、许可、派生与审核边界。F-004 在功能完整后、F-081 自动品质适配前恢复处理。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -63,3 +63,4 @@
 - 2026-07-22 — F-003/G1 骨骼主角路线跑通：淘汰虽有 152333 面但静态、粗糙且截断的摄影测量鹦嘴鱼，改用 DigitalLife3D 加勒比礁鲨的完整 PBR/蒙皮/动画 GLB；渲染层保留分部材质、汇总全模型 21200 面，并按 `-X` 模型前向修正游动方向。新 ALN-AL00 完整门禁通过、10/10 位移且入镜、连续帧确认整鱼可读；13.354 秒真机 MP4 已归档。该资产仅限内部非商业竞赛，F-003 仍待用户视觉签字。
 - 2026-07-22 — F-003/G1 正式收口：用户在确认完整 Rigged PBR GLB 及其资产路线后明确表示“路线确定”，与现有 13.354 秒真机视频和全量自动化证据共同覆盖 AC-01/AC-02/AC-03；注册表更新为 `verified/passed`。该结论是 Spike 的继续路线，不外推 G2、发布授权或四带产品完成度；当前焦点切换到 F-004。
 - 2026-07-22 — F-004/G2 先行诊断：建立 10–15 分钟真机时序、双进程 PSS、ThermalService 温区、CPU 频率、点选和前后台恢复证据链；600 秒实测无崩溃、无 PSS 增长、温度未超当前门限，但热态持续帧时间未过。用户要求优先实现全部产品功能，故不继续当前性能优化；F-004 以 `implemented/partial` 后置到 F-080 后，焦点切换至 F-005。
+- 2026-07-22 — F-005 场景契约完成：建立纯 ArkTS SceneDocument 校验、光之浅海示例、OceanRenderer port、ArkWeb adapter 与组合根；真机场景装配和鲨鱼热点命中均仅经 versioned envelope、sceneId/objectId 回到业务层。Mate 60 Pro 2/2、运动探针 69→162、双快照和禁止日志门禁通过；当前焦点切换至 F-006。
