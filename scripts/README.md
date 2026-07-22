@@ -12,7 +12,7 @@
 | `test.sh` | 运行宿主单测、设备 UI 测试和运行证据门禁，并归档结果。 |
 | `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏，归档 F-003 的 10–15 秒连续评审视频。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
-| `check-exploration-boundaries.mjs` | 拒绝 exploration 的 domain/application 反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。 |
+| `check-exploration-boundaries.mjs` | 拒绝 exploration、journey 的 domain/application 反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。 |
 | `verify-content-registry.mjs` | 校验随包内容登记；内部构建要求逐路径完整登记，发布构建还要求科学身份与商用、修改、再分发权均已审核。 |
 | `test-content-registry.mjs` | 回归 F-006 的完整重点物种记录与发布拒绝条件（缺字段、NC、禁止修改、未知许可、禁止再分发）。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |

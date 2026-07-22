@@ -445,7 +445,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 70,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-003", "F-005"],
       "scope": [
         "明亮浅海留白、远处剪影、纵向光粒子提示和完成手势后的立即淡出。"
@@ -478,9 +478,13 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — 旅程领域与 application 单元测试 4/4 通过：首次状态只显示一次、64px 短拖动被拒绝、168px 有意向下拖动才写入完成状态、提示收起，并可经独立重播用例再次显示。`journey` 的 DDD-lite 边界检查同时通过，domain/application 未反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。",
+          "2026-07-22 — 完成状态由 ArkData `preferences` 应用私有存储实现：`put` 后必须 `flush` 成功才收起 ArkWeb 提示；渲染器仅呈现/收起提示，不再依赖离线拦截页面的 localStorage 生命周期。`./run.sh build` 在目标 API 24／兼容 API 23 下无 ArkTS 警告通过。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-010` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：Hypium 4/4、ArkXTest 3/3；第三项在真机上重播提示后执行真实纵向拖动并得到 `DEEPSEA_F010_UI_DRAG_COMPLETED`，运行证据运动探针 110→204。强制停止并重启后，两份 UI 快照均为“首次下潜提示已完成”且不含“轻轻向下，潜入光里”；1260×2720、278620 bytes 的真机截图显示已揭示的光之浅海、完整鲨鱼与珊瑚。证据目录 `artifacts/test-runs/20260722-165251-feature-F-010`。"
+        ]
       }
     },
     {

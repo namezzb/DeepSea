@@ -3,6 +3,12 @@ import { LIGHT_SHALLOWS_SCENE } from '../main/ets/features/exploration/applicati
 import { ObservationContext, OceanRenderer, RendererEvent } from '../main/ets/features/exploration/application/ports/OceanRenderer';
 import { EnterObservationScene, ResolveObservationContext } from '../main/ets/features/exploration/application/usecases/SceneUseCases';
 import { SceneDocument, validateSceneDocument } from '../main/ets/features/exploration/domain/SceneDocument';
+import { FirstDescentGuidePresentation, FirstDescentGuideProgress } from '../main/ets/features/journey/application/ports/FirstDescentGuide';
+import {
+  CompleteFirstDescentGuide,
+  ReplayFirstDescentGuide,
+  StartFirstDescentGuide
+} from '../main/ets/features/journey/application/usecases/FirstDescentGuideUseCases';
 
 class FakeOceanRenderer implements OceanRenderer {
   async loadScene(scene: SceneDocument): Promise<RendererEvent> {
@@ -11,6 +17,33 @@ class FakeOceanRenderer implements OceanRenderer {
 
   async focusObject(sceneId: string, objectId: string): Promise<RendererEvent> {
     return { version: 1, type: 'object-focused', requestId: 'fake-focus-1', sceneId, objectId };
+  }
+}
+
+class FakeFirstDescentProgress implements FirstDescentGuideProgress {
+  completed: boolean = false;
+  markedCount: number = 0;
+
+  async hasCompleted(): Promise<boolean> {
+    return this.completed;
+  }
+
+  async markCompleted(): Promise<void> {
+    this.completed = true;
+    this.markedCount += 1;
+  }
+}
+
+class FakeFirstDescentPresentation implements FirstDescentGuidePresentation {
+  shownCount: number = 0;
+  hiddenCount: number = 0;
+
+  async showGuide(): Promise<void> {
+    this.shownCount += 1;
+  }
+
+  async hideGuide(): Promise<void> {
+    this.hiddenCount += 1;
   }
 }
 
@@ -99,6 +132,28 @@ export default function localUnitTest() {
       });
       expect(context.objectId).assertEqual('light-shallows.hero.caribbean-reef-shark');
       expect(context.speciesId).assertEqual('caribbean-reef-shark');
+      done();
+    });
+
+    it('shows first descent once, accepts only a deliberate downward drag, and supports replay', 0, async (done: Function) => {
+      const progress: FakeFirstDescentProgress = new FakeFirstDescentProgress();
+      const presentation: FakeFirstDescentPresentation = new FakeFirstDescentPresentation();
+      const start: StartFirstDescentGuide = new StartFirstDescentGuide(progress, presentation);
+      const complete: CompleteFirstDescentGuide = new CompleteFirstDescentGuide(progress, presentation);
+
+      expect(await start.execute()).assertEqual('visible');
+      expect(presentation.shownCount).assertEqual(1);
+      expect(await complete.execute({ verticalDistancePx: 64, horizontalDistancePx: 4 })).assertEqual(false);
+      expect(progress.markedCount).assertEqual(0);
+      expect(await complete.execute({ verticalDistancePx: 168, horizontalDistancePx: 24 })).assertEqual(true);
+      expect(progress.markedCount).assertEqual(1);
+      expect(presentation.hiddenCount).assertEqual(1);
+      expect(await start.execute()).assertEqual('completed');
+      expect(presentation.hiddenCount).assertEqual(2);
+
+      const replay: ReplayFirstDescentGuide = new ReplayFirstDescentGuide(presentation);
+      expect(await replay.execute()).assertEqual('visible');
+      expect(presentation.shownCount).assertEqual(2);
       done();
     });
   });

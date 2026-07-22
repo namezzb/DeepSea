@@ -51,6 +51,11 @@ body {
   transition: opacity 700ms ease;
 }
 
+#shallows-root[data-first-descent-phase="awaiting"] .reef-plate {
+  opacity: 1;
+  filter: saturate(0.76) contrast(0.98) brightness(1.13);
+}
+
 .reef-plate.realtime-3d-ready {
   opacity: 0;
 }
@@ -93,6 +98,12 @@ body {
   display: block;
   filter: saturate(1.02) contrast(1.01);
   touch-action: none;
+  transition: opacity 900ms ease, filter 900ms ease;
+}
+
+#shallows-root[data-first-descent-phase="awaiting"] #ocean-canvas {
+  opacity: 0.2;
+  filter: saturate(0.74) brightness(1.16);
 }
 
 .water-optics {
@@ -121,6 +132,12 @@ body {
   top: 15.5%;
   left: 7.4vw;
   text-shadow: 0 2px 24px rgba(0, 7, 22, 0.8);
+  transition: opacity 580ms ease, transform 580ms ease;
+}
+
+#shallows-root[data-first-descent-phase="awaiting"] .zone-title {
+  opacity: 0;
+  transform: translate3d(0, -9px, 0);
 }
 
 .zone-title p,
@@ -151,6 +168,10 @@ body {
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.8s ease;
+}
+
+#shallows-root[data-first-descent-phase="awaiting"] .depth-rail {
+  opacity: 0;
 }
 
 #shallows-root[data-plate-variant="generated-photoreal-v1"] .depth-rail,
@@ -200,6 +221,93 @@ body {
   box-shadow: 0 0 9px rgba(94, 225, 245, 0.6);
 }
 
+.first-descent-guide {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 520ms ease, visibility 0s linear 520ms;
+}
+
+#shallows-root[data-first-descent-phase="awaiting"] .first-descent-guide {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 520ms ease;
+}
+
+.first-descent-haze,
+.first-descent-light,
+.first-descent-particles {
+  position: absolute;
+  inset: 0;
+}
+
+.first-descent-haze {
+  background:
+    linear-gradient(180deg, rgba(26, 151, 200, 0.32) 0%, rgba(14, 108, 165, 0.19) 31%, rgba(3, 37, 84, 0.37) 68%, rgba(1, 12, 34, 0.79) 100%),
+    radial-gradient(ellipse at 48% -12%, rgba(214, 251, 255, 0.48), transparent 42%);
+  mix-blend-mode: screen;
+}
+
+.first-descent-light {
+  top: -22%;
+  right: 18%;
+  bottom: auto;
+  left: auto;
+  width: 64%;
+  height: 96%;
+  background: linear-gradient(173deg, rgba(207, 250, 255, 0.2), rgba(98, 218, 241, 0.025) 62%, transparent 87%);
+  clip-path: polygon(25% 0, 81% 0, 55% 100%, 0 100%);
+  filter: blur(5px);
+  animation: first-descent-light-breathe 4.4s ease-in-out infinite alternate;
+}
+
+.first-descent-particles {
+  top: 57%;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  height: 25%;
+}
+
+.first-descent-particles i {
+  position: absolute;
+  top: 0;
+  left: calc(50% + var(--particle-offset, 0px));
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(219, 251, 255, 0.82);
+  box-shadow: 0 0 10px rgba(103, 229, 245, 0.9);
+  opacity: 0;
+  animation: first-descent-particle 2.45s ease-in infinite;
+}
+
+.first-descent-particles i:nth-child(1) { --particle-offset: -31px; animation-delay: -0.2s; }
+.first-descent-particles i:nth-child(2) { --particle-offset: -11px; animation-delay: -0.75s; }
+.first-descent-particles i:nth-child(3) { --particle-offset: 8px; animation-delay: -1.22s; }
+.first-descent-particles i:nth-child(4) { --particle-offset: 25px; animation-delay: -1.68s; }
+.first-descent-particles i:nth-child(5) { --particle-offset: 43px; animation-delay: -2.1s; }
+
+.first-descent-guide p {
+  position: absolute;
+  right: 0;
+  bottom: max(54px, calc(env(safe-area-inset-bottom) + 42px));
+  left: 0;
+  margin: 0;
+  color: rgba(226, 248, 250, 0.72);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.23em;
+  text-align: center;
+  text-shadow: 0 3px 20px rgba(0, 10, 32, 0.84);
+  animation: first-descent-copy 2.8s ease-in-out infinite alternate;
+}
+
 .gesture-copy {
   position: absolute;
   z-index: 4;
@@ -213,6 +321,10 @@ body {
   white-space: nowrap;
   text-shadow: 0 2px 16px #00091a;
   transition: opacity 0.5s ease;
+}
+
+#shallows-root[data-first-descent-phase="awaiting"] .gesture-copy {
+  opacity: 0;
 }
 
 .gesture-copy span {
@@ -245,6 +357,11 @@ body {
 
 #fish-hotspot.available { opacity: 1; }
 #fish-hotspot:active { transform: translate(-50%, -50%) scale(0.94); }
+
+#shallows-root[data-first-descent-phase="awaiting"] #fish-hotspot {
+  opacity: 0;
+  pointer-events: none;
+}
 
 .hotspot-ring {
   position: absolute;
@@ -355,8 +472,27 @@ body {
   100% { opacity: 0; transform: scale(1.28); }
 }
 
+@keyframes first-descent-light-breathe {
+  from { opacity: 0.56; transform: translate3d(-2%, -1%, 0) scale(0.98); }
+  to { opacity: 0.94; transform: translate3d(2%, 2%, 0) scale(1.04); }
+}
+
+@keyframes first-descent-particle {
+  0% { opacity: 0; transform: translate3d(0, -5px, 0) scale(0.72); }
+  24% { opacity: 0.86; }
+  100% { opacity: 0; transform: translate3d(0, 78px, 0) scale(1.35); }
+}
+
+@keyframes first-descent-copy {
+  from { opacity: 0.45; transform: translate3d(0, -2px, 0); }
+  to { opacity: 0.85; transform: translate3d(0, 3px, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reef-plate,
   .water-optics,
-  .hotspot-ring { animation: none; }
+  .hotspot-ring,
+  .first-descent-light,
+  .first-descent-particles i,
+  .first-descent-guide p { animation: none; }
 }

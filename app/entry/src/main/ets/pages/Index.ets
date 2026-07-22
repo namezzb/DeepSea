@@ -1,6 +1,8 @@
 import { webview } from '@kit.ArkWeb';
+import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LightShallowsSceneSession } from '../app/composition/ExplorationComposition';
+import { FirstDescentSession } from '../app/composition/FirstDescentComposition';
 import { RendererEvent } from '../features/exploration/application/ports/OceanRenderer';
 
 const DOMAIN: number = 0x0000;
@@ -55,8 +57,10 @@ struct Index {
   private controller: webview.WebviewController = new webview.WebviewController('deepsea-g1');
   private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
   private sceneSession: LightShallowsSceneSession = new LightShallowsSceneSession(this.controller);
+  private firstDescentSession: FirstDescentSession | null = null;
   @State private nativeStatus: string = '正在绑定 ArkWeb';
   @State private sceneContractStatus: string = '场景契约待装配';
+  @State private firstDescentStatus: string = '首次下潜提示正在初始化';
   @State private pageReady: boolean = false;
 
   aboutToAppear(): void {
@@ -77,7 +81,54 @@ struct Index {
     }
   }
 
-  private handleRendererEvent(payload: string): void {
+  private async initializeFirstDescentGuide(): Promise<void> {
+    try {
+      const state = await this.getFirstDescentSession().initialize();
+      this.firstDescentStatus = state === 'visible' ? '首次下潜提示已显示' : '首次下潜提示已完成';
+      hilog.info(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_STATE %{public}s', this.firstDescentStatus);
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.firstDescentStatus = '首次下潜提示不可用';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_COMMAND_FAILED %{public}s', message);
+    }
+  }
+
+  private async replayFirstDescentGuide(): Promise<void> {
+    try {
+      await this.getFirstDescentSession().replay();
+      this.firstDescentStatus = '首次下潜提示已显示';
+      hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F010_GUIDE_REPLAYED');
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.firstDescentStatus = '首次下潜提示不可用';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_COMMAND_FAILED %{public}s', message);
+    }
+  }
+
+  private async handleFirstDescentEvent(payload: string): Promise<boolean> {
+    try {
+      const completed: boolean = await this.getFirstDescentSession().completeFromRenderer(payload);
+      if (!completed) return false;
+      this.firstDescentStatus = '首次下潜提示已完成';
+      hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F010_GUIDE_COMPLETED');
+      return true;
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.firstDescentStatus = '首次下潜提示不可用';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_EVENT_REJECTED %{public}s', message);
+      return true;
+    }
+  }
+
+  private getFirstDescentSession(): FirstDescentSession {
+    if (this.firstDescentSession === null) {
+      const context: common.Context = this.getUIContext().getHostContext() as common.Context;
+      this.firstDescentSession = new FirstDescentSession(this.controller, context);
+    }
+    return this.firstDescentSession;
+  }
+
+  private handleObservationRendererEvent(payload: string): void {
     try {
       const event: RendererEvent = JSON.parse(payload) as RendererEvent;
       if (event.version !== 1 || event.type !== 'object-hit') return;
@@ -96,6 +147,12 @@ struct Index {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_RENDERER_EVENT_REJECTED %{public}s', message);
     }
+  }
+
+  private handleRendererEvent(payload: string): void {
+    this.handleFirstDescentEvent(payload).then((handled: boolean): void => {
+      if (!handled) this.handleObservationRendererEvent(payload);
+    });
   }
 
   private createLocalResponse(resource: Resource, mimeType: string): WebResourceResponse {
@@ -313,6 +370,7 @@ struct Index {
           hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_PAGE_END %{public}s', event.url);
           setTimeout(() => {
             this.enterLightShallowsScene();
+            this.initializeFirstDescentGuide();
             this.runNativeProbe('page-end');
           }, 1200);
         })
@@ -364,6 +422,11 @@ struct Index {
             .fontSize(9)
             .fontColor('#B9E8E1')
             .maxLines(1)
+          Text(this.firstDescentStatus)
+            .id('deepsea-f010-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
+            .maxLines(1)
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
@@ -376,6 +439,15 @@ struct Index {
           .backgroundColor('#55314B')
           .onClick(() => {
             this.runNativeProbe('manual-button');
+          })
+        Button('重播首次下潜提示')
+          .id('deepsea-f010-replay')
+          .height(28)
+          .fontSize(10)
+          .fontColor('#EAFDFC')
+          .backgroundColor('#55314B')
+          .onClick(() => {
+            this.replayFirstDescentGuide();
           })
       }
       .width('calc(100% - 32vp)')

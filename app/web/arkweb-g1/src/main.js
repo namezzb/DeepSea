@@ -14,6 +14,8 @@ const MAX_RENDER_PIXEL_RATIO = 1.7;
 const FRAME_WINDOW_MS = 10000;
 const MAX_ACTIVE_FRAME_DELTA_MS = 250;
 const MAX_FRAME_WINDOWS = 120;
+const FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX = 96;
+const FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO = 0.45;
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -57,6 +59,9 @@ const state = {
   nativeProbeCount: 0,
   lifecycle: 'initial',
   g1Ready: false,
+  firstDescent: {
+    phase: 'initial'
+  },
   events: []
 };
 
@@ -75,6 +80,7 @@ const cardClose = document.querySelector('#card-close');
 const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
+const firstDescentGuide = document.querySelector('#first-descent-guide');
 
 let renderer;
 let composer;
@@ -195,6 +201,71 @@ function addEvent(type, payload = {}) {
   if (state.events.length > 30) state.events.shift();
 }
 
+function setFirstDescentPhase(phase, reason = 'renderer') {
+  state.firstDescent.phase = phase;
+  shallowsRoot.dataset.firstDescentPhase = phase;
+  const guideVisible = phase === 'awaiting';
+  firstDescentGuide.setAttribute('aria-hidden', guideVisible ? 'false' : 'true');
+  addEvent('first-descent-phase', { phase, reason });
+}
+
+function isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx) {
+  return Number.isFinite(horizontalDistancePx) && Number.isFinite(verticalDistancePx) &&
+    verticalDistancePx >= FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX &&
+    horizontalDistancePx >= 0 &&
+    horizontalDistancePx <= verticalDistancePx * FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO;
+}
+
+function receiveFirstDescentCommand(rawCommand) {
+  let requestId = 'unknown-first-descent-request';
+  try {
+    let command = JSON.parse(rawCommand);
+    if (typeof command === 'string') command = JSON.parse(command);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== 1 || typeof command.type !== 'string' ||
+        typeof command.requestId !== 'string' || command.requestId.trim().length === 0) {
+      throw new Error('首次下潜命令缺少版本化 envelope。');
+    }
+    if (command.type === 'show-first-descent-guide') {
+      setFirstDescentPhase('awaiting', 'replay');
+      return JSON.stringify({ version: 1, type: 'first-descent-guide-visible', requestId });
+    }
+    if (command.type === 'hide-first-descent-guide') {
+      setFirstDescentPhase('completed', 'complete');
+      return JSON.stringify({ version: 1, type: 'first-descent-guide-hidden', requestId });
+    }
+    throw new Error(`未知首次下潜命令：${command.type}`);
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F010_GUIDE_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({ version: 1, type: 'first-descent-error', requestId });
+  }
+}
+
+function reportFirstDescentGesture(horizontalDistancePx, verticalDistancePx) {
+  if (state.firstDescent.phase !== 'awaiting') return false;
+  if (!isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx)) {
+    addEvent('first-descent-gesture-rejected', { horizontalDistancePx, verticalDistancePx });
+    return false;
+  }
+  const requestId = `first-descent-${Date.now()}`;
+  setFirstDescentPhase('completing', 'gesture');
+  const event = {
+    version: 1,
+    type: 'first-descent-completed',
+    requestId,
+    verticalDistancePx: Math.round(verticalDistancePx),
+    horizontalDistancePx: Math.round(horizontalDistancePx)
+  };
+  addEvent('first-descent-gesture-accepted', event);
+  if (window.deepSeaNative?.reportEvent) {
+    window.deepSeaNative.reportEvent(JSON.stringify(event));
+  } else {
+    setFirstDescentPhase('completed', 'browser-fallback');
+  }
+  return true;
+}
+
 function setCheck(key, value, message) {
   state.checks[key] = value;
   const item = document.querySelector(`[data-check="${key}"]`);
@@ -279,6 +350,13 @@ function snapshot() {
     selectionCount: state.selectionCount,
     nativeProbeCount: state.nativeProbeCount,
     lifecycle: state.lifecycle,
+    journey: {
+      firstDescent: {
+        phase: state.firstDescent.phase,
+        minimumVerticalDistancePx: FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX,
+        maximumHorizontalRatio: FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO
+      }
+    },
     rendering: {
       realtimeHeroFish: Boolean(heroFish),
       pbrCorals: Number(Boolean(heroCoral)),
@@ -782,6 +860,7 @@ async function reportSelection(instanceId) {
 function bindInteraction() {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  let firstDescentPointer = null;
   const pick = async (clientX, clientY) => {
     if (!speciesSystem) return;
     const rect = canvas.getBoundingClientRect();
@@ -795,8 +874,26 @@ function bindInteraction() {
       await reportSelection(subject?.userData.speciesId ?? hits[0].object.name ?? 'marine-life');
     }
   };
-  canvas.addEventListener('pointerup', (event) => pick(event.clientX, event.clientY));
-  hotspot.addEventListener('click', () => reportSelection('caribbean-reef-shark'));
+  canvas.addEventListener('pointerdown', (event) => {
+    if (state.firstDescent.phase !== 'awaiting') return;
+    firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (state.firstDescent.phase === 'awaiting') {
+      if (firstDescentPointer?.id === event.pointerId) {
+        const horizontalDistancePx = Math.abs(event.clientX - firstDescentPointer.x);
+        const verticalDistancePx = event.clientY - firstDescentPointer.y;
+        reportFirstDescentGesture(horizontalDistancePx, verticalDistancePx);
+      }
+      firstDescentPointer = null;
+      return;
+    }
+    if (state.firstDescent.phase === 'completing') return;
+    pick(event.clientX, event.clientY);
+  });
+  hotspot.addEventListener('click', () => {
+    if (state.firstDescent.phase === 'completed') reportSelection('caribbean-reef-shark');
+  });
   cardClose.addEventListener('click', closeObservationCard);
 }
 
@@ -860,6 +957,11 @@ document.addEventListener('visibilitychange', () => {
     at: Date.now()
   })}`);
 });
+
+window.deepSeaJourney = {
+  receiveCommand: (rawCommand) => receiveFirstDescentCommand(rawCommand)
+};
+setFirstDescentPhase('initial', 'boot');
 
 window.deepSeaGate = {
   getReport: () => JSON.stringify(snapshot()),

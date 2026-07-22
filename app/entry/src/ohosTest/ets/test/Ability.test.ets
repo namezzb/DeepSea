@@ -75,5 +75,35 @@ export default function abilityTest() {
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_G0_UI_ASSERTIONS_PASSED');
       done();
     });
+
+    it('shows the first-descent prompt and completes it with a real downward drag', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const want: Want = {
+        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
+        moduleName: 'entry',
+        abilityName: 'EntryAbility'
+      };
+      await delegator.startAbility(want);
+      await driver.delayMs(700);
+
+      const replay: Component = await driver.waitForComponent(ON.id('deepsea-f010-replay'), 10000);
+      await replay.click();
+      const prompt: Component = await driver.waitForComponent(ON.text('轻轻向下，潜入光里'), 5000);
+      expect(prompt !== undefined).assertTrue();
+
+      const displaySize = await driver.getDisplaySize();
+      const horizontalCenter: number = Math.floor(displaySize.x * 0.5);
+      await driver.drag(
+        horizontalCenter,
+        Math.floor(displaySize.y * 0.32),
+        horizontalCenter,
+        Math.floor(displaySize.y * 0.72),
+        900
+      );
+      const completed: Component = await driver.waitForComponent(ON.text('首次下潜提示已完成'), 5000);
+      expect(completed !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F010_UI_DRAG_COMPLETED');
+      done();
+    });
   });
 }

@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const explorationRoot = path.join(root, 'app/entry/src/main/ets/features/exploration');
+const featureRoots = ['exploration', 'journey'].map((feature) => ({
+  feature,
+  root: path.join(root, 'app/entry/src/main/ets/features', feature)
+}));
 
 function filesUnder(directory) {
   if (!fs.existsSync(directory)) return [];
@@ -12,12 +15,12 @@ function filesUnder(directory) {
   }).filter((entryPath) => entryPath.endsWith('.ets'));
 }
 
-function rejectImports(layer, patterns) {
-  for (const file of filesUnder(path.join(explorationRoot, layer))) {
+function rejectImports(feature, featureRoot, layer, patterns) {
+  for (const file of filesUnder(path.join(featureRoot, layer))) {
     const source = fs.readFileSync(file, 'utf8');
     for (const pattern of patterns) {
       if (pattern.test(source)) {
-        throw new Error(`${layer} 层越界依赖：${path.relative(root, file)} 命中 ${pattern}`);
+        throw new Error(`${feature}/${layer} 层越界依赖：${path.relative(root, file)} 命中 ${pattern}`);
       }
     }
   }
@@ -25,16 +28,18 @@ function rejectImports(layer, patterns) {
 
 const importFrom = (modulePattern) => new RegExp(`import\\s+[\\s\\S]*?from\\s+['\"]${modulePattern}`, 'm');
 
-rejectImports('domain', [
-  importFrom('@kit/'),
-  importFrom('@ohos/'),
-  importFrom('three'),
-  importFrom('.*infrastructure/')
-]);
-rejectImports('application', [
-  importFrom('@kit/'),
-  importFrom('@ohos/'),
-  importFrom('.*infrastructure/')
-]);
+for (const featureRoot of featureRoots) {
+  rejectImports(featureRoot.feature, featureRoot.root, 'domain', [
+    importFrom('@kit/'),
+    importFrom('@ohos/'),
+    importFrom('three'),
+    importFrom('.*infrastructure/')
+  ]);
+  rejectImports(featureRoot.feature, featureRoot.root, 'application', [
+    importFrom('@kit/'),
+    importFrom('@ohos/'),
+    importFrom('.*infrastructure/')
+  ]);
+}
 
-console.log('exploration DDD-lite 边界校验通过。');
+console.log('exploration/journey DDD-lite 边界校验通过。');
