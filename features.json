@@ -1,7 +1,7 @@
 {
   "$schema": "./features.schema.json",
   "schemaVersion": 2,
-  "updatedAt": "2026-07-21",
+  "updatedAt": "2026-07-22",
   "project": "深境（DeepSea）",
   "registryPurpose": "供长周期编码 agent 选择一个边界清晰的工作项，并以产品可观察结果或明确技术证据判断完成状态。",
   "selectionPolicy": {
@@ -189,7 +189,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 30,
-      "status": "implemented",
+      "status": "verified",
       "dependsOn": ["F-002"],
       "scope": [
         "至少 10 种浅海鱼类及其他生物；每种具有可测三维路线，并按骨骼动画或物种化可信形变产生游动。",
@@ -235,8 +235,8 @@
         }
       ],
       "verification": {
-        "state": "partial",
-        "checkedAt": "2026-07-21",
+        "state": "passed",
+        "checkedAt": "2026-07-22",
         "evidence": [
           "2026-07-20 — G1 曾使用 NPS Public Domain `Seafan` 真实摄影的 1800×2700 WebP 作为 2.5D 构图底板，并保留仓内设计裁切作为 `plate=design` A/B 基准；实时层为 1 条仅尾部高频形变、低频脊柱弯曲且沿头部方向游动的 OceanViz Grouper PBR 主角鱼、21 条分三组独立路径的 Barramundi 实例鱼、1 株 Smithsonian 摄影测量 PBR 珊瑚、水下粒子与光柱；底板不是自由镜头实时珊瑚花园，来源、哈希和边界写入 `app/web/arkweb-g1/ASSETS.md`。",
           "2026-07-20 — 所有视觉与模型载荷随包离线；私有 HTTPS 同源只允许已知 `$rawfile` 路径，未知路径返回 404，CSP 限制为 self/data/blob；Grouper 的 baseColor/normal/roughness、Barramundi 的 baseColor/normal 和 Corallium sp. 的 baseColor/normal/AO 均被设为实际加载条件。OceanViz Grouper 固定于 commit `80bcff2be7d9b617139631cc228fa5901bdc0883`，以 EUPL-1.2 随包保留许可与源文件入口；Smithsonian Corallium sp. 为 CC0、100k 三角面、2K 贴图标准 GLB，文件 SHA-256 为 `aa97bd6d3821299203a7ee0ea2a944cdf5b1dba30a473729d06fa01d5da62407`。",
@@ -276,7 +276,8 @@
           "2026-07-21 — 用户更换为另一台 Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23，HDC `FMRGK24522000171`）后，旧调试 Profile 两次以 `9568423 device is unauthorized` 拒绝安装；DevEco 刷新设备授权和 Profile 后，同一仓库状态以 `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-003` 全量通过。证据目录 `artifacts/test-runs/20260721-164020-feature-F-003`：Hypium/ArkXTest 2/2、Maleoon 910、motion-settled 42 fps、运动探针 215 -> 437、10/10 种位移与入镜、12/12 连续帧唯一、42 次 burst–coast 切换、最大侧倾 16.04°，尾部力度 0.227 -> 1.008、胸鳍力度 0.261 -> 1.079；纯水域动态 3/5 组通过，最大 16.61%、中位 12.18%，shader/WebGL/资源/网络禁止日志无命中。新机连续录屏 `artifacts/device-reviews/20260721-164504-f003/review.mp4` 为 13.396 秒、890×1920、14833076 bytes；机器门禁和画面完整性通过，但低模源资产解剖细节与用户电影级视觉签字仍未完成，因此保持 implemented/partial。",
           "2026-07-21 — 针对新机连续帧中主角鱼近黑且有白色背部条纹的问题，鱼类 PBR 在标准光照完成后加入 source-albedo 驱动、随视角和暗部变化的浅水散射；主鱼环境反射降至 0.38、粗糙度升至 0.82，并压缩镜面峰值。第一版 `artifacts/test-runs/20260721-170658-feature-F-003` 虽通过机器门禁但画面对比仍未达标，未被接受；第二版 `artifacts/test-runs/20260721-171325-feature-F-003` 在新 ALN-AL00 全量通过：Hypium/ArkXTest 2/2、运动探针 114 -> 231、尾部力度 0.275 -> 1.025、胸鳍力度 0.262 -> 1.046、10/10 种位移与入镜、12/12 连续帧唯一，纯水域动态 3/5 组通过且禁止日志无命中。最终截图与连续帧确认暗部体积可读、旧白条消失；`artifacts/device-reviews/20260721-172651-f003/review.mp4` 为 13.695 秒、890×1920、15565790 bytes。该轮没有增加鳞片、鳍条或源模型解剖，用户视觉签字前继续保持 partial。",
           "2026-07-22 — 淘汰虽有 152333 面但静态、粗糙且真机轮廓被截断的突额鹦嘴鱼摄影测量扫描；内部竞赛主角改为 DigitalLife3D 的具名加勒比礁鲨，运行时实测 21200 triangles、2 个 SkinnedMesh、33 joints、33 条动画轨、2.5 秒 clip、2 个内嵌 PBR 贴图部件。渲染层保留分部材质与上游骨骼动作，并用 `-X` 前向和窄幅前景路线保证鼻尖至尾鳍完整入镜。该资产为 CC BY-NC，只批准内部非商业竞赛，禁止进入发布构建。",
-          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-003` 在当前 Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、10/10 种位移且入镜、运动探针 197 -> 324、尾部力度 0.216 -> 1.034、胸鳍力度 0.261 -> 1.080，纯水域动态 4/5 组通过且禁止日志无命中；1260×2720 截图与 12 帧抽查确认骨骼鲨鱼完整可读。证据目录 `artifacts/test-runs/20260722-122527-feature-F-003`；真机连续视频 `artifacts/device-reviews/20260722-122834-f003/review.mp4` 为 13.354 秒、890×1920、14501378 bytes。机器链路通过但用户电影级视觉签字仍待完成，因此保持 implemented/partial。"
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-003` 在当前 Mate 60 Pro 全量通过：Hypium/ArkXTest 2/2、10/10 种位移且入镜、运动探针 197 -> 324、尾部力度 0.216 -> 1.034、胸鳍力度 0.261 -> 1.080，纯水域动态 4/5 组通过且禁止日志无命中；1260×2720 截图与 12 帧抽查确认骨骼鲨鱼完整可读。证据目录 `artifacts/test-runs/20260722-122527-feature-F-003`；真机连续视频 `artifacts/device-reviews/20260722-122834-f003/review.mp4` 为 13.354 秒、890×1920、14501378 bytes。",
+          "2026-07-22 — 用户在查看当前骨骼主角实现并确认其为完整 3D 模型、PBR 材质、蒙皮骨架与动画的整体载荷后，明确表示“这个路线确定下来之后接着 feature 的开发”。该结论作为 AC-01/AC-02 的视觉评审通过和 Spike 继续决策：固定“具名物种 + Rigged PBR GLB + 上游烘焙动作 + 完整轮廓 + 真机验收”为近景资产路线。此 verified 只证明 G1 黄金切片具备电影级写实幻想的可行方向，不外推四个生态带完整内容量、发布资产授权或 G2 持续性能。"
         ]
       }
     },
