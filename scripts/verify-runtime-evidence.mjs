@@ -117,6 +117,33 @@ if (logPath) {
     console.log(`生态观赏证据通过：可见帧不少于 ${ecologyEvidence.minimumVisibleFrames}，` +
       `${visits.size} 次进入、${routeVariants.size} 个确定性路线变体，且无相机/自动选择写入。`);
   }
+  const observationFocusEvidence = runtime.observationFocusEvidence;
+  if (observationFocusEvidence) {
+    const completionRegex = new RegExp(observationFocusEvidence.completionPattern, 'g');
+    let focusMatched = false;
+    let match;
+    while ((match = completionRegex.exec(log)) !== null) {
+      const targetId = match[1];
+      const zoomGestures = Number(match[3]);
+      const automaticPoseWrites = Number(match[4]);
+      const controlReturned = match[5] === 'true';
+      const cardRequested = Number(match[6]);
+      const completionReason = match[7];
+      if (targetId === observationFocusEvidence.targetId &&
+          zoomGestures >= observationFocusEvidence.minimumZoomGestures &&
+          automaticPoseWrites === 0 && controlReturned && cardRequested === 0 &&
+          completionReason === observationFocusEvidence.completionReason) {
+        focusMatched = true;
+        break;
+      }
+    }
+    if (!focusMatched) {
+      console.error('运行证据失败：F-040 未证明主角归属、真实 pinch、零自动姿态写入、自然归还控制且未提前请求观察卡。');
+      process.exit(1);
+    }
+    console.log(`观察聚焦证据通过：${observationFocusEvidence.targetId} 主角归属、` +
+      `pinch 不少于 ${observationFocusEvidence.minimumZoomGestures} 次、自然归还控制、零自动姿态写入且未请求观察卡。`);
+  }
 } else if ((runtime.rangeProbes ?? []).length > 0) {
   console.error('运行证据失败：范围探针需要 hilog。');
   process.exit(1);

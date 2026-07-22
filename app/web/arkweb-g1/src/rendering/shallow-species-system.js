@@ -709,6 +709,45 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         return Math.abs(projected.x) <= 0.92 && Math.abs(projected.y) <= 0.88 && projected.z >= -1 && projected.z <= 1;
       }).length;
     },
+    /**
+     * 仅返回真实投影进点击邻域的物种候选。具体 objectId、主角优先级和
+     * 信息路径由 ArkTS/F-040 决定，渲染器不把 Three.js 实例当产品对象。
+     */
+    candidatesAtScreenPoint(x, y, viewportWidth, viewportHeight) {
+      if (!(viewportWidth > 0) || !(viewportHeight > 0)) return [];
+      const closestBySpecies = new Map();
+      entities.forEach((entity) => {
+        const projected = entity.node.position.clone().project(camera);
+        if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1.08 || Math.abs(projected.y) > 1.08) return;
+        const screenX = (projected.x * 0.5 + 0.5) * viewportWidth;
+        const screenY = (-projected.y * 0.5 + 0.5) * viewportHeight;
+        const distancePx = Math.hypot(screenX - x, screenY - y);
+        const neighborhoodPx = entity.species.hero ? 170 : 118;
+        if (distancePx > neighborhoodPx) return;
+        const candidate = {
+          speciesId: entity.species.id,
+          proximity: Number((distancePx / neighborhoodPx).toFixed(4))
+        };
+        const previous = closestBySpecies.get(candidate.speciesId);
+        if (!previous || candidate.proximity < previous.proximity) {
+          closestBySpecies.set(candidate.speciesId, candidate);
+        }
+      });
+      return [...closestBySpecies.values()].sort((left, right) => left.proximity - right.proximity);
+    },
+    /** 供短时聚焦读取的实时世界位置；不暴露 Entity 或 Object3D 到 ArkTS。 */
+    representativePositionForSpecies(speciesId) {
+      const visible = entities.filter((entity) => {
+        if (entity.species.id !== speciesId) return false;
+        const projected = entity.node.position.clone().project(camera);
+        return projected.z >= -1 && projected.z <= 1;
+      });
+      const source = visible.length > 0 ? visible : entities.filter((entity) => entity.species.id === speciesId);
+      if (source.length === 0) return null;
+      const position = new THREE.Vector3();
+      source.forEach((entity) => position.add(entity.node.position));
+      return position.multiplyScalar(1 / source.length);
+    },
     update(time) {
       const delta = Math.min(Math.max(time - previousTime, 0), 0.05);
       previousTime = time;

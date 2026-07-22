@@ -35,6 +35,14 @@ import {
   LayeredEcologyProgram,
   validateLayeredEcologyProgram
 } from '../main/ets/features/ecology/domain/LayeredEcology';
+import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservation';
+import {
+  decodeObservationFocusCompletedEvent,
+  ObservationFocusRenderer,
+  ObservationFocusStarted
+} from '../main/ets/features/observation/application/ports/ObservationFocusRenderer';
+import { BeginObservationFocus } from '../main/ets/features/observation/application/usecases/ObservationFocusUseCases';
+import { ObservationFocusPlan } from '../main/ets/features/observation/domain/ObservationFocus';
 
 class FakeOceanRenderer implements OceanRenderer {
   async loadScene(scene: SceneDocument): Promise<RendererEvent> {
@@ -141,6 +149,22 @@ class FakeEcologyVisitLedger implements EcologyVisitLedger {
   async nextVisit(sceneId: string): Promise<EcologyVisit> {
     this.ordinal += 1;
     return { id: `${sceneId}.visit.${this.ordinal}`, sceneId, ordinal: this.ordinal };
+  }
+}
+
+class FakeObservationFocusRenderer implements ObservationFocusRenderer {
+  latestPlan: ObservationFocusPlan | null = null;
+
+  async begin(plan: ObservationFocusPlan): Promise<ObservationFocusStarted> {
+    this.latestPlan = plan;
+    return {
+      version: 1,
+      type: 'observation-focus-started',
+      requestId: plan.requestId,
+      sceneId: plan.sceneId,
+      targetId: plan.targetId,
+      targetKind: plan.targetKind
+    };
   }
 }
 
@@ -280,6 +304,71 @@ export default function localUnitTest() {
       expect(moved.pose.distance).assertEqual(6.6);
       expect(moved.boundaries.indexOf('yaw-right') >= 0).assertTrue();
       expect(moved.boundaries.indexOf('near') >= 0).assertTrue();
+      done();
+    });
+
+    it('naturally attributes dense taps to a nearby hero before group or phenomenon', 0, async (done: Function) => {
+      const renderer: FakeObservationFocusRenderer = new FakeObservationFocusRenderer();
+      const begin: BeginObservationFocus = new BeginObservationFocus(renderer);
+      const dense = await begin.execute(LIGHT_SHALLOWS_OBSERVATION_CATALOG, {
+        version: 1,
+        type: 'object-hit',
+        requestId: 'selection-dense-hero-1',
+        sceneId: 'light-shallows',
+        candidates: [
+          { targetId: 'light-shallows.school.european-anchovy', proximity: 0.02 },
+          { targetId: 'light-shallows.hero.caribbean-reef-shark', proximity: 0.88 },
+          { targetId: 'light-shallows.caustics', proximity: 0.01 }
+        ]
+      });
+      expect(dense.plan.targetId).assertEqual('light-shallows.hero.caribbean-reef-shark');
+      expect(dense.plan.targetKind).assertEqual('hero');
+      expect(dense.plan.preservesUserPose).assertTrue();
+      expect(dense.plan.allowsPinchZoom).assertTrue();
+      expect(dense.plan.allowsSelectionMenu).assertFalse();
+      expect(renderer.latestPlan?.targetId).assertEqual('light-shallows.hero.caribbean-reef-shark');
+
+      const fallback = await begin.execute(LIGHT_SHALLOWS_OBSERVATION_CATALOG, {
+        version: 1,
+        type: 'object-hit',
+        requestId: 'selection-group-fallback-1',
+        sceneId: 'light-shallows',
+        candidates: [
+          { targetId: 'light-shallows.caustics', proximity: 0.01 },
+          { targetId: 'light-shallows.group.damselfish', proximity: 0.92 }
+        ]
+      });
+      expect(fallback.plan.targetId).assertEqual('light-shallows.group.damselfish');
+      expect(fallback.plan.targetKind).assertEqual('group');
+
+      const completed = decodeObservationFocusCompletedEvent(JSON.stringify({
+        version: 1,
+        type: 'observation-focus-completed',
+        requestId: dense.plan.requestId,
+        sceneId: dense.plan.sceneId,
+        targetId: dense.plan.targetId,
+        targetKind: dense.plan.targetKind,
+        zoomGestureCount: 1,
+        automaticPoseWrites: 0,
+        returnedControl: true,
+        cardRequested: false,
+        completionReason: 'elapsed'
+      }));
+      expect(completed !== null).assertTrue();
+      const forcedPose = decodeObservationFocusCompletedEvent(JSON.stringify({
+        version: 1,
+        type: 'observation-focus-completed',
+        requestId: dense.plan.requestId,
+        sceneId: dense.plan.sceneId,
+        targetId: dense.plan.targetId,
+        targetKind: dense.plan.targetKind,
+        zoomGestureCount: 0,
+        automaticPoseWrites: 1,
+        returnedControl: true,
+        cardRequested: false,
+        completionReason: 'elapsed'
+      }));
+      expect(forcedPose === null).assertTrue();
       done();
     });
 

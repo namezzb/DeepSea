@@ -5,13 +5,14 @@ import { LightShallowsSceneSession } from '../app/composition/ExplorationComposi
 import { FirstDescentSession } from '../app/composition/FirstDescentComposition';
 import { LightShallowsLocalObservationSession } from '../app/composition/LocalObservationComposition';
 import { LightShallowsLayeredEcologySession } from '../app/composition/LayeredEcologyComposition';
+import { LightShallowsObservationFocusSession } from '../app/composition/ObservationFocusComposition';
 import {
   EcologyPresentationEvent,
   EcologyViewRevisedEvent,
   LayeredEcologyRendererReadyEvent,
   LayeredEcologyRuntimeEvent
 } from '../features/ecology/application/ports/LayeredEcologyRenderer';
-import { RendererEvent } from '../features/exploration/application/ports/OceanRenderer';
+import { ObservationFocusCompletedEvent } from '../features/observation/application/ports/ObservationFocusRenderer';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'DeepSeaG1';
@@ -66,6 +67,8 @@ struct Index {
   private bridge: DeepSeaNativeBridge = new DeepSeaNativeBridge(this.controller);
   private sceneSession: LightShallowsSceneSession = new LightShallowsSceneSession(this.controller);
   private localObservationSession: LightShallowsLocalObservationSession = new LightShallowsLocalObservationSession(this.controller);
+  private observationFocusSession: LightShallowsObservationFocusSession =
+    new LightShallowsObservationFocusSession(this.controller);
   private firstDescentSession: FirstDescentSession | null = null;
   private ecologySession: LightShallowsLayeredEcologySession | null = null;
   private ecologyEntered: boolean = false;
@@ -76,6 +79,8 @@ struct Index {
   @State private firstDescentStatus: string = '首次下潜提示正在初始化';
   @State private ecologyStatus: string = '分层生态待装配';
   @State private ecologyViewStatus: string = '观察视角保持用户控制';
+  @State private observationFocusStatus: string = '观察聚焦待点选';
+  @State private observationFocusZoomStatus: string = '观察聚焦缩放待验证';
   @State private pageReady: boolean = false;
 
   aboutToAppear(): void {
@@ -291,12 +296,60 @@ struct Index {
     }
   }
 
-  private async handleObservationRendererEvent(payload: string): Promise<void> {
+  private async handleObservationFocusCompletedEvent(payload: string): Promise<boolean> {
     try {
-      const event: RendererEvent = JSON.parse(payload) as RendererEvent;
-      if (event.version !== 1 || event.type !== 'object-hit') return;
-      const context = this.sceneSession.receiveRendererEvent(payload);
-      if (!context) return;
+      const completed: ObservationFocusCompletedEvent | null = this.observationFocusSession.receiveCompletedEvent(payload);
+      if (completed === null) return false;
+      this.observationFocusStatus = completed.returnedControl
+        ? '观察聚焦完成，镜头控制已归还'
+        : '观察聚焦已由用户接管';
+      this.observationFocusZoomStatus = completed.zoomGestureCount > 0 && completed.completionReason === 'elapsed'
+        ? '观察聚焦缩放已响应'
+        : completed.completionReason === 'user-drag'
+          ? '观察聚焦缩放被拖动中断'
+          : '观察聚焦缩放未响应';
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F040_FOCUS_COMPLETED target=%{public}s kind=%{public}s zoomGestures=%{public}d automaticPoseWrites=%{public}d controlReturned=%{public}s cardRequested=%{public}d reason=%{public}s',
+        completed.targetId,
+        completed.targetKind,
+        completed.zoomGestureCount,
+        completed.automaticPoseWrites,
+        completed.returnedControl ? 'true' : 'false',
+        completed.cardRequested ? 1 : 0,
+        completed.completionReason
+      );
+      return true;
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.observationFocusStatus = '观察聚焦完成事件被拒绝';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F040_FOCUS_EVENT_REJECTED %{public}s', message);
+      return true;
+    }
+  }
+
+  private async handleObservationRendererEvent(payload: string): Promise<boolean> {
+    try {
+      const focused = await this.observationFocusSession.beginFromRendererEvent(payload);
+      if (focused === null) return false;
+      this.observationFocusStatus = `正在扫描：${focused.targetId}`;
+      this.observationFocusZoomStatus = '观察聚焦缩放待验证';
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F040_FOCUS_STARTED target=%{public}s kind=%{public}s candidates=%{public}d preservesUserPose=%{public}d selectionMenu=%{public}d',
+        focused.targetId,
+        focused.targetKind,
+        focused.candidateCount,
+        1,
+        0
+      );
+      if (focused.targetKind === 'phenomenon') {
+        this.sceneContractStatus = `观察上下文：${focused.targetId}`;
+        return true;
+      }
+      const context = this.sceneSession.resolveSelectedObject(focused.requestId, focused.targetId);
       this.sceneContractStatus = `观察上下文：${context.objectId}`;
       hilog.info(
         DOMAIN,
@@ -319,9 +372,12 @@ struct Index {
         const message: string = error instanceof Error ? error.message : JSON.stringify(error);
         hilog.error(DOMAIN, TAG, 'DEEPSEA_F030_ECOLOGY_ATTENTION_FAILED %{public}s', message);
       }
+      return true;
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
-      hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_RENDERER_EVENT_REJECTED %{public}s', message);
+      this.observationFocusStatus = '观察聚焦不可用';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F040_FOCUS_FAILED %{public}s', message);
+      return true;
     }
   }
 
@@ -331,7 +387,10 @@ struct Index {
       this.handleLocalObservationEvent(payload).then((localObservationHandled: boolean): void => {
         if (localObservationHandled) return;
         this.handleEcologyRendererEvent(payload).then((ecologyHandled: boolean): void => {
-          if (!ecologyHandled) this.handleObservationRendererEvent(payload);
+          if (ecologyHandled) return;
+          this.handleObservationFocusCompletedEvent(payload).then((focusCompleted: boolean): void => {
+            if (!focusCompleted) this.handleObservationRendererEvent(payload);
+          });
         });
       });
     });
@@ -616,6 +675,20 @@ struct Index {
             .id('deepsea-f030-view-status')
             .fontSize(9)
             .fontColor('#B9E8E1')
+            .maxLines(1)
+          Text(this.observationFocusStatus)
+            .id('deepsea-f040-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
+            .maxLines(1)
+          // 真机 UI 回归只读取这一枚不可见的事实锚点；产品文案仍保持克制。
+          Text(this.observationFocusZoomStatus)
+            .id('deepsea-f040-zoom-status')
+            .width(1)
+            .height(1)
+            .fontSize(1)
+            .fontColor('#00000000')
+            .opacity(0.001)
             .maxLines(1)
           Text(this.firstDescentStatus)
             .id('deepsea-f010-status')

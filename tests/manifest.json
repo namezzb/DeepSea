@@ -405,6 +405,56 @@
           "minBytes": 180000
         }
       }
+    },
+    "F-040": {
+      "title": "直接点选、自然归属与观察聚焦",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f012-status",
+        "deepsea-f040-status"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "局部环视已就绪",
+          "观察聚焦待点选",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F040_FOCUS_STARTED",
+          "DEEPSEA_F040_FOCUS_COMPLETED"
+        ],
+        "observationFocusEvidence": {
+          "targetId": "light-shallows.hero.caribbean-reef-shark",
+          "minimumZoomGestures": 1,
+          "completionReason": "elapsed",
+          "completionPattern": "DEEPSEA_F040_FOCUS_COMPLETED target=([a-z0-9.-]+) kind=(hero|group|phenomenon) zoomGestures=([0-9]+) automaticPoseWrites=([0-9]+) controlReturned=(true|false) cardRequested=([0-9]+) reason=([a-z-]+)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F040_(FOCUS_(FAILED|EVENT_REJECTED|COMMAND_FAILED))",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

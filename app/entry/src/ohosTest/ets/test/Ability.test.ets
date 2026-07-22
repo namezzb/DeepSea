@@ -128,6 +128,15 @@ export default function abilityTest() {
         5000
       );
       expect(completed !== undefined).assertTrue();
+      // 纵向首潜或其输入收尾不能被错误计作 F-030 的横向停留；真正的生态
+      // dwell 由下一用例中的横向拖动触发。
+      const ecologyWaiting: Component = await waitForExactText(
+        driver,
+        'deepsea-f030-status',
+        '分层生态等待用户移动视角',
+        5000
+      );
+      expect(ecologyWaiting !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F010_UI_DRAG_COMPLETED');
       done();
     });
@@ -175,6 +184,32 @@ export default function abilityTest() {
       );
       expect(observationContext !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F030_UI_ECOLOGY_PRESENTED');
+      done();
+    });
+
+    it('focuses a direct observation with a real pinch and returns local camera control', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
+      const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
+      await hotspot.click();
+      const scanning: Component = await waitForExactText(
+        driver,
+        'deepsea-f040-status',
+        '正在扫描：light-shallows.hero.caribbean-reef-shark',
+        5000
+      );
+      expect(scanning !== undefined).assertTrue();
+      // TestKit 的 Component.pinchOut 是 SDK 声明的真实多指输入；这里覆盖
+      // F-040 仅在聚焦窗口内开放的轻微靠近，而非通过 JS 注入伪造手势。
+      await web.pinchOut(1.08);
+      const completed: Component = await waitForExactText(
+        driver,
+        'deepsea-f040-zoom-status',
+        '观察聚焦缩放已响应',
+        6000
+      );
+      expect(completed !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F040_UI_FOCUS_AND_PINCH_COMPLETED');
       done();
     });
 

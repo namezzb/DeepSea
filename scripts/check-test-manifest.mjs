@@ -106,6 +106,19 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     new RegExp(ecologyEvidence.presentationPattern, 'g');
     new RegExp(ecologyEvidence.reentryPattern, 'g');
   }
+  const observationFocusEvidence = runtime.observationFocusEvidence;
+  if (featureId === 'F-040' && !observationFocusEvidence) {
+    throw new Error('F-040 必须声明 observationFocusEvidence，验证主角归属、真实 pinch 与控制权归还。');
+  }
+  if (observationFocusEvidence) {
+    if (featureId !== 'F-040' || !/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(observationFocusEvidence.targetId ?? '') ||
+        !Number.isInteger(observationFocusEvidence.minimumZoomGestures) ||
+        observationFocusEvidence.minimumZoomGestures < 1 || observationFocusEvidence.completionReason !== 'elapsed' ||
+        !observationFocusEvidence.completionPattern) {
+      throw new Error(`${featureId} 的 observationFocusEvidence 无效。`);
+    }
+    new RegExp(observationFocusEvidence.completionPattern, 'g');
+  }
 }
 
 console.log('测试清单校验通过。');

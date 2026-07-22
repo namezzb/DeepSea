@@ -53,6 +53,43 @@ fi
 
 echo "生态观赏门禁受控故障验证通过：强制相机写入被拒绝"
 
+printf '%s' '{"features":{"FOCUS":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["FOCUS_STARTED","FOCUS_COMPLETED"],"forbiddenLogPatterns":["FATAL"],"observationFocusEvidence":{"targetId":"light-shallows.hero.caribbean-reef-shark","minimumZoomGestures":1,"completionReason":"elapsed","completionPattern":"FOCUS_COMPLETED target=([a-z0-9.-]+) kind=(hero|group|phenomenon) zoomGestures=([0-9]+) automaticPoseWrites=([0-9]+) controlReturned=(true|false) cardRequested=([0-9]+) reason=([a-z-]+)"}}}}}' > "$TMP/focus-manifest.json"
+printf '%s\n' \
+  'FOCUS_STARTED' \
+  'FOCUS_COMPLETED target=light-shallows.hero.caribbean-reef-shark kind=hero zoomGestures=1 automaticPoseWrites=0 controlReturned=true cardRequested=0 reason=elapsed' \
+  > "$TMP/focus-good.log"
+printf '%s\n' \
+  'FOCUS_STARTED' \
+  'FOCUS_COMPLETED target=light-shallows.hero.caribbean-reef-shark kind=hero zoomGestures=1 automaticPoseWrites=1 controlReturned=true cardRequested=0 reason=elapsed' \
+  > "$TMP/focus-forced-pose.log"
+printf '%s\n' \
+  'FOCUS_STARTED' \
+  'FOCUS_COMPLETED target=light-shallows.hero.caribbean-reef-shark kind=hero zoomGestures=1 automaticPoseWrites=0 controlReturned=true cardRequested=1 reason=elapsed' \
+  > "$TMP/focus-card.log"
+printf '%s\n' \
+  'FOCUS_STARTED' \
+  'FOCUS_COMPLETED target=light-shallows.hero.caribbean-reef-shark kind=hero zoomGestures=1 automaticPoseWrites=0 controlReturned=true cardRequested=0 reason=user-drag' \
+  > "$TMP/focus-interrupted.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/focus-manifest.json" FOCUS \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/focus-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/focus-manifest.json" FOCUS \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/focus-forced-pose.log" >/dev/null 2>&1; then
+  echo "错误：观察聚焦门禁接受了自动姿态写入" >&2
+  exit 1
+fi
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/focus-manifest.json" FOCUS \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/focus-card.log" >/dev/null 2>&1; then
+  echo "错误：观察聚焦门禁接受了提前观察卡请求" >&2
+  exit 1
+fi
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/focus-manifest.json" FOCUS \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/focus-interrupted.log" >/dev/null 2>&1; then
+  echo "错误：观察聚焦门禁接受了被拖动中断的 pinch" >&2
+  exit 1
+fi
+
+echo "观察聚焦门禁受控故障验证通过：自动姿态写入、提前观察卡与拖动中断均被拒绝"
+
 printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
   > "$TMP/frame-manifest.json"
 node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'

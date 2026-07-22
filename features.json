@@ -598,7 +598,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 100,
-      "status": "in_progress",
+      "status": "verified",
       "dependsOn": ["F-003", "F-005", "F-012", "F-030"],
       "scope": [
         "主角生物、群体和环境现象三类热点；高密度点击归属；扫描反馈；短时跟随；聚焦时轻微双指缩放。"
@@ -631,9 +631,12 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — observation 的纯 ArkTS domain/application 单元测试 7/7 通过：点击邻域内主角优先于群体和环境现象，聚焦计划保持用户姿态、允许轻微 pinch 且禁止选择菜单；完成事件拒绝自动姿态写入和提前观察卡。DDD-lite 边界检查同时通过，domain/application 未反向依赖 ArkUI、ArkWeb、Three.js 或设备 API。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-040` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：宿主 Hypium 7/7、ArkXTest 6/6。真实主角点选后 `selection-3` 聚焦完成记录 `zoomGestures=9`、`automaticPoseWrites=0`、`controlReturned=true`、`cardRequested=0`、`reason=elapsed`；纵向首潜未提前触发 F-030，后续真实横向观察才触发 dwell。运行证据运动探针 165→284，截图为 1260×2720、278512 bytes。证据目录 `artifacts/test-runs/20260722-201423-feature-F-040`。"
+        ]
       }
     },
     {
@@ -645,7 +648,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 110,
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": ["F-040"],
       "scope": [
         "主角、群体和环境三类观察卡；名称、环境、一个特征；科学展开与问答入口；空白处或下滑收起。"

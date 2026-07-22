@@ -20,6 +20,8 @@ const FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO = 0.45;
 const LOCAL_OBSERVATION_VERSION = 1;
 const LOCAL_OBSERVATION_DRAG_THRESHOLD_PX = 12;
 const LOCAL_OBSERVATION_BOUNDARY_EVENT_INTERVAL_MS = 420;
+const OBSERVATION_FOCUS_VERSION = 1;
+const OBSERVATION_FOCUS_DRAG_CANCEL_THRESHOLD_PX = 12;
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -75,6 +77,21 @@ const state = {
     boundaryEventCount: 0,
     lastBoundaryEventAt: 0
   },
+  observationFocus: {
+    phase: 'idle',
+    requestId: '',
+    sceneId: '',
+    targetId: '',
+    targetKind: '',
+    startedAt: 0,
+    scanDurationMs: 0,
+    followDurationMs: 0,
+    maximumZoomDelta: 0,
+    zoomDistanceDelta: 0,
+    zoomGestureCount: 0,
+    pinchInputSource: '',
+    completionReported: false
+  },
   ecology: {
     phase: 'unconfigured',
     programId: '',
@@ -95,8 +112,7 @@ const motionContract = document.querySelector('#motion-contract');
 const performanceContract = document.querySelector('#performance-contract');
 const hotspot = document.querySelector('#fish-hotspot');
 const gestureCopy = document.querySelector('.gesture-copy');
-const observationCard = document.querySelector('#observation-card');
-const cardClose = document.querySelector('#card-close');
+const observationFocus = document.querySelector('#observation-focus');
 const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
@@ -115,7 +131,6 @@ let particles;
 let sunlight;
 let coralBounce;
 let rayMaterials = [];
-let closeCardTimer;
 let shaderFailureReported = false;
 let activeSceneContract = null;
 let ecologyDirector;
@@ -372,8 +387,13 @@ function applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx) {
     boundaries,
     viewRevision: localObservation.viewRevision
   });
-  const ecologyViewEvent = ecologyDirector?.recordUserViewActivity(localObservation.viewRevision);
-  if (ecologyViewEvent) reportEcologyRuntimeEvent(ecologyViewEvent);
+  // F-030 的 dwell 只应来自用户主动的横向环视。纵向靠近属于 F-012 的
+  // 局部距离控制，不能因为首潜手势的收尾或一次靠近就提前触发生态呈现。
+  const isHorizontalObservation = Math.abs(horizontalDeltaPx) >= Math.max(1, Math.abs(verticalDeltaPx));
+  if (isHorizontalObservation) {
+    const ecologyViewEvent = ecologyDirector?.recordUserViewActivity(localObservation.viewRevision);
+    if (ecologyViewEvent) reportEcologyRuntimeEvent(ecologyViewEvent);
+  }
   reportLocalObservationBoundary(boundaries);
   return true;
 }
@@ -475,6 +495,14 @@ function snapshot() {
         pose: state.localObservation.pose,
         viewRevision: state.localObservation.viewRevision,
         boundaryEventCount: state.localObservation.boundaryEventCount
+      },
+      observationFocus: {
+        phase: state.observationFocus.phase,
+        targetId: state.observationFocus.targetId,
+        targetKind: state.observationFocus.targetKind,
+        zoomGestureCount: state.observationFocus.zoomGestureCount,
+        preservesUserPose: true,
+        cardRequested: false
       }
     },
     rendering: {
@@ -971,18 +999,150 @@ function verifyMotionContract(attempt = 0) {
   publishReport('motion-failed');
 }
 
-function openObservationCard() {
-  observationCard.classList.add('open');
-  observationCard.setAttribute('aria-hidden', 'false');
-  gestureCopy.style.opacity = '0';
-  window.clearTimeout(closeCardTimer);
-  closeCardTimer = window.setTimeout(closeObservationCard, 5200);
+function isObservationFocusActive() {
+  return state.observationFocus.phase === 'active' && state.observationFocus.requestId.length > 0;
 }
 
-function closeObservationCard() {
-  observationCard.classList.remove('open');
-  observationCard.setAttribute('aria-hidden', 'true');
+function isValidObservationFocusPlan(plan) {
+  return Boolean(plan) && plan.version === OBSERVATION_FOCUS_VERSION &&
+    typeof plan.requestId === 'string' && plan.requestId.length > 0 &&
+    typeof plan.sceneId === 'string' && plan.sceneId === activeSceneContract?.id &&
+    typeof plan.targetId === 'string' && plan.targetId.length > 0 &&
+    ['hero', 'group', 'phenomenon'].includes(plan.targetKind) &&
+    Number.isInteger(plan.scanDurationMs) && plan.scanDurationMs >= 300 && plan.scanDurationMs <= 1000 &&
+    Number.isInteger(plan.followDurationMs) && plan.followDurationMs >= 1200 && plan.followDurationMs <= 4000 &&
+    Number.isFinite(plan.maximumZoomDelta) && plan.maximumZoomDelta > 0 && plan.maximumZoomDelta <= 0.8 &&
+    plan.preservesUserPose === true && plan.allowsPinchZoom === true && plan.allowsSelectionMenu === false;
+}
+
+function observationTargetPosition(targetId) {
+  const sceneObject = activeSceneContract?.objects.find((candidate) => candidate.id === targetId);
+  if (sceneObject?.speciesId) return speciesSystem?.representativePositionForSpecies(sceneObject.speciesId) ?? null;
+  if (targetId === 'light-shallows.caustics') return new THREE.Vector3(-0.52, 1.08, -2.6);
+  if (targetId === 'light-shallows.surface-current') return new THREE.Vector3(0.82, 1.42, -3.1);
+  return null;
+}
+
+function updateObservationFocusVisual(targetPosition) {
+  if (!observationFocus) return;
+  let x = window.innerWidth * 0.5;
+  let y = window.innerHeight * 0.44;
+  if (targetPosition && camera) {
+    const projected = targetPosition.clone().project(camera);
+    if (projected.z >= -1 && projected.z <= 1) {
+      x = THREE.MathUtils.clamp((projected.x * 0.5 + 0.5) * window.innerWidth, 38, window.innerWidth - 38);
+      y = THREE.MathUtils.clamp((-projected.y * 0.5 + 0.5) * window.innerHeight, 50, window.innerHeight - 76);
+    }
+  }
+  observationFocus.style.left = `${x}px`;
+  observationFocus.style.top = `${y}px`;
+}
+
+function hideObservationFocusVisual() {
+  observationFocus?.classList.remove('active');
+  observationFocus?.setAttribute('aria-hidden', 'true');
   gestureCopy.style.opacity = '';
+}
+
+function reportObservationFocusCompleted(reason) {
+  const focus = state.observationFocus;
+  if (focus.completionReported || focus.requestId.length === 0) return;
+  focus.completionReported = true;
+  const event = {
+    version: OBSERVATION_FOCUS_VERSION,
+    type: 'observation-focus-completed',
+    requestId: focus.requestId,
+    sceneId: focus.sceneId,
+    targetId: focus.targetId,
+    targetKind: focus.targetKind,
+    zoomGestureCount: focus.zoomGestureCount,
+    // 只记录用户 pinch 写入的 local pose；聚焦本身不写 F-012 的用户姿态。
+    automaticPoseWrites: 0,
+    returnedControl: true,
+    // 观察卡由 F-041 在这个明确完成事件之后接入，F-040 绝不提前请求它。
+    cardRequested: false,
+    completionReason: reason
+  };
+  addEvent('observation-focus-completed', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+}
+
+function finishObservationFocus(reason = 'elapsed') {
+  if (!isObservationFocusActive()) return;
+  reportObservationFocusCompleted(reason);
+  state.observationFocus.phase = 'idle';
+  hideObservationFocusVisual();
+}
+
+function beginObservationFocus(plan) {
+  if (!isValidObservationFocusPlan(plan)) throw new Error('观察聚焦计划越出渲染器边界。');
+  const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === plan.targetId);
+  const knownPhenomenon = activeSceneContract?.phenomena.find((phenomenon) => phenomenon.id === plan.targetId);
+  if (!knownObject && !knownPhenomenon) throw new Error('观察聚焦命令引用了未知目标。');
+  if ((plan.targetKind === 'phenomenon') !== Boolean(knownPhenomenon)) {
+    throw new Error('观察聚焦目标类别与场景契约不一致。');
+  }
+  // 连续点选时旧的短时反馈直接让位给新的用户意图；不把旧事件误报为当前完成。
+  if (isObservationFocusActive()) hideObservationFocusVisual();
+  state.observationFocus = {
+    phase: 'active',
+    requestId: plan.requestId,
+    sceneId: plan.sceneId,
+    targetId: plan.targetId,
+    targetKind: plan.targetKind,
+    startedAt: Date.now(),
+    scanDurationMs: plan.scanDurationMs,
+    followDurationMs: plan.followDurationMs,
+    maximumZoomDelta: plan.maximumZoomDelta,
+    zoomDistanceDelta: 0,
+    zoomGestureCount: 0,
+    pinchInputSource: '',
+    completionReported: false
+  };
+  observationFocus?.classList.add('active');
+  observationFocus?.setAttribute('aria-hidden', 'false');
+  gestureCopy.style.opacity = '0';
+  addEvent('observation-focus-started', {
+    requestId: plan.requestId,
+    targetId: plan.targetId,
+    targetKind: plan.targetKind
+  });
+  detail.textContent = '正在确认观察对象';
+}
+
+function applyObservationFocusPinchZoom(distanceDeltaPx, inputSource) {
+  if (!isObservationFocusActive() || !isLocalObservationActive() || !Number.isFinite(distanceDeltaPx) ||
+      !['pointer', 'touch'].includes(inputSource)) return false;
+  const focus = state.observationFocus;
+  // Chromium may emit PointerEvent、TouchEvent，或两者。只让第一个实际改写
+  // 用户 pose 的输入流拥有这一次 pinch，避免同一笔真手势被累计两次。
+  if (focus.pinchInputSource && focus.pinchInputSource !== inputSource) return false;
+  const pose = state.localObservation.pose;
+  const space = state.localObservation.space;
+  if (!pose || !space) return false;
+  const desiredDelta = THREE.MathUtils.clamp(
+    focus.zoomDistanceDelta - distanceDeltaPx * 0.0042,
+    -focus.maximumZoomDelta,
+    focus.maximumZoomDelta
+  );
+  const requestedPoseDistance = pose.distance + desiredDelta - focus.zoomDistanceDelta;
+  const nextDistance = THREE.MathUtils.clamp(requestedPoseDistance, space.minimumDistance, space.maximumDistance);
+  const appliedDelta = nextDistance - pose.distance;
+  if (Math.abs(appliedDelta) < 0.002) return false;
+  focus.pinchInputSource = inputSource;
+  focus.zoomDistanceDelta += appliedDelta;
+  focus.zoomGestureCount += 1;
+  state.localObservation.pose = { yawDegrees: pose.yawDegrees, distance: nextDistance };
+  state.localObservation.viewRevision += 1;
+  addEvent('observation-focus-pinch-zoom', {
+    distance: Number(nextDistance.toFixed(3)),
+    zoomDistanceDelta: Number(focus.zoomDistanceDelta.toFixed(3)),
+    zoomGestureCount: focus.zoomGestureCount,
+    viewRevision: state.localObservation.viewRevision
+  });
+  // 聚焦的生态响应由 F-030 的 attention contract 处理；pinch 是 F-040 内的
+  // 用户缩放，不得伪装为一段新的横向 dwell。
+  return true;
 }
 
 function receiveRendererCommand(rawCommand) {
@@ -994,6 +1154,9 @@ function receiveRendererCommand(rawCommand) {
     if (typeof command.type === 'string' &&
         (command.type === 'configure-layered-ecology' || command.type === 'apply-ecology-directive')) {
       failureMarker = 'DEEPSEA_F030_ECOLOGY_COMMAND_FAILED';
+    }
+    if (command.type === 'begin-observation-focus') {
+      failureMarker = 'DEEPSEA_F040_FOCUS_COMMAND_FAILED';
     }
     if (command.version !== 1 || typeof command.type !== 'string' ||
         typeof command.requestId !== 'string' || typeof command.sceneId !== 'string') {
@@ -1035,6 +1198,21 @@ function receiveRendererCommand(rawCommand) {
     if (command.type === 'apply-ecology-directive') {
       return applyLayeredEcologyDirective(command.directive, command.requestId);
     }
+    if (command.type === 'begin-observation-focus') {
+      if (command.sceneId !== command.plan?.sceneId || command.objectId !== command.plan?.targetId ||
+          command.requestId !== command.plan?.requestId) {
+        throw new Error('观察聚焦命令的 envelope 与计划不一致。');
+      }
+      beginObservationFocus(command.plan);
+      return JSON.stringify({
+        version: OBSERVATION_FOCUS_VERSION,
+        type: 'observation-focus-started',
+        requestId: command.requestId,
+        sceneId: command.sceneId,
+        targetId: command.plan.targetId,
+        targetKind: command.plan.targetKind
+      });
+    }
     if (command.type === 'focus-object') {
       const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
       if (!knownObject || command.sceneId !== activeSceneContract?.id) throw new Error('聚焦命令引用了未知对象。');
@@ -1065,21 +1243,72 @@ function objectIdForSpecies(speciesId) {
   return activeSceneContract?.objects.find((sceneObject) => sceneObject.speciesId === speciesId)?.id ?? null;
 }
 
-async function reportSelection(instanceId) {
+function addObservationCandidate(candidateById, targetId, proximity) {
+  if (!targetId || !Number.isFinite(proximity) || proximity < 0 || proximity > 1) return;
+  const previous = candidateById.get(targetId);
+  if (previous === undefined || proximity < previous) candidateById.set(targetId, proximity);
+}
+
+function phenomenonCandidateAt(pointerContext) {
+  if (!pointerContext || !(pointerContext.width > 0) || !(pointerContext.height > 0)) return null;
+  const xRatio = pointerContext.x / pointerContext.width;
+  const yRatio = pointerContext.y / pointerContext.height;
+  if (yRatio <= 0.24 && xRatio >= 0.12 && xRatio <= 0.88) {
+    return { targetId: 'light-shallows.surface-current', proximity: Number((yRatio / 0.24).toFixed(4)) };
+  }
+  if (yRatio <= 0.56) {
+    return { targetId: 'light-shallows.caustics', proximity: Number((yRatio / 0.56).toFixed(4)) };
+  }
+  return null;
+}
+
+function collectObservationCandidates(instanceId, pointerContext) {
+  const candidateById = new Map();
+  const directlyHitObjectId = objectIdForSpecies(instanceId);
+  if (directlyHitObjectId) addObservationCandidate(candidateById, directlyHitObjectId, 0);
+  if (pointerContext && speciesSystem) {
+    const nearbySpecies = speciesSystem.candidatesAtScreenPoint(
+      pointerContext.x,
+      pointerContext.y,
+      pointerContext.width,
+      pointerContext.height
+    );
+    nearbySpecies.forEach((candidate) => {
+      addObservationCandidate(candidateById, objectIdForSpecies(candidate.speciesId), candidate.proximity);
+    });
+  }
+  if (candidateById.size === 0) {
+    const phenomenon = phenomenonCandidateAt(pointerContext);
+    if (phenomenon) addObservationCandidate(candidateById, phenomenon.targetId, phenomenon.proximity);
+  }
+  return [...candidateById.entries()]
+    .map(([targetId, proximity]) => ({ targetId, proximity }))
+    .sort((left, right) => left.proximity - right.proximity || left.targetId.localeCompare(right.targetId));
+}
+
+async function reportSelection(instanceId, pointerContext = null) {
+  const candidates = collectObservationCandidates(instanceId, pointerContext);
+  if (candidates.length === 0) return;
   state.selectionCount += 1;
-  openObservationCard();
   const requestId = `selection-${state.selectionCount}`;
-  const objectId = objectIdForSpecies(instanceId);
   const sceneId = activeSceneContract?.id ?? '';
-  addEvent('fish-selected', { instanceId, objectId, sceneId, selectionCount: state.selectionCount });
-  detail.textContent = `鱼群对象 ${instanceId} 已点选，等待 ArkTS 回执`;
+  const objectId = objectIdForSpecies(instanceId) ?? candidates[0].targetId;
+  addEvent('fish-selected', {
+    instanceId,
+    objectId,
+    sceneId,
+    selectionCount: state.selectionCount,
+    candidates
+  });
+  detail.textContent = '观察对象已点选，等待 ArkTS 确认';
   if (objectId && sceneId && window.deepSeaNative?.reportEvent) {
     window.deepSeaNative.reportEvent(JSON.stringify({
       version: 1,
       type: 'object-hit',
       requestId,
       sceneId,
-      objectId
+      objectId,
+      candidates
     }));
   }
   if (window.deepSeaNative?.handshake) {
@@ -1090,11 +1319,12 @@ async function reportSelection(instanceId) {
       instanceId,
       sceneId,
       objectId,
+      candidates,
       sequence: state.selectionCount,
       sentAt: Date.now()
     }));
     const response = await ack;
-    detail.textContent = `鱼群对象 ${instanceId} 已点选，ArkTS 回执 #${response.sequence}`;
+    detail.textContent = `观察对象已点选，ArkTS 回执 #${response.sequence}`;
     addEvent('selection-ack', { instanceId, sequence: response.sequence });
   }
 }
@@ -1104,6 +1334,11 @@ function bindInteraction() {
   const pointer = new THREE.Vector2();
   let firstDescentPointer = null;
   let localObservationPointer = null;
+  const focusPointers = new Map();
+  let focusPinchDistance = null;
+  let focusTouchPinchDistance = null;
+  let focusTouchGestureActive = false;
+  let focusTouchPinchSettledAt = 0;
   const updateLocalObservationPointer = (event) => {
     if (localObservationPointer?.id !== event.pointerId) return false;
     const horizontalDeltaPx = event.clientX - localObservationPointer.lastX;
@@ -1114,22 +1349,113 @@ function bindInteraction() {
     localObservationPointer.totalVerticalPx += verticalDeltaPx;
     return applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx);
   };
-  const pick = async (clientX, clientY) => {
-    if (!speciesSystem) return;
-    const rect = canvas.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(speciesSystem.intersectables, false);
-    if (hits.length) {
-      let subject = hits[0].object;
-      while (subject && !subject.userData.speciesId) subject = subject.parent;
-      await reportSelection(subject?.userData.speciesId ?? hits[0].object.name ?? 'marine-life');
+  const currentFocusPinchDistance = () => {
+    const pointers = [...focusPointers.values()];
+    if (pointers.length < 2) return null;
+    return Math.hypot(pointers[0].lastX - pointers[1].lastX, pointers[0].lastY - pointers[1].lastY);
+  };
+  const currentFocusTouchPinchDistance = (touches) => {
+    if (!touches || touches.length < 2) return null;
+    const first = touches.item ? touches.item(0) : touches[0];
+    const second = touches.item ? touches.item(1) : touches[1];
+    if (!first || !second) return null;
+    return Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  };
+  const shouldYieldPointerToTouchPinch = () => {
+    return focusTouchGestureActive ||
+      (focusTouchPinchSettledAt > 0 && Date.now() - focusTouchPinchSettledAt < 240);
+  };
+  const updateFocusTouchPinch = (event) => {
+    if (!isObservationFocusActive()) {
+      focusTouchPinchDistance = null;
+      focusTouchGestureActive = false;
+      focusTouchPinchSettledAt = 0;
+      return false;
     }
+    const distance = currentFocusTouchPinchDistance(event.touches);
+    if (distance === null) {
+      focusTouchPinchDistance = null;
+      return false;
+    }
+    focusTouchGestureActive = true;
+    focusTouchPinchSettledAt = 0;
+    if (focusTouchPinchDistance !== null) {
+      applyObservationFocusPinchZoom(distance - focusTouchPinchDistance, 'touch');
+    }
+    focusTouchPinchDistance = distance;
+    return true;
+  };
+  const updateFocusPointer = (event) => {
+    const focusPointer = focusPointers.get(event.pointerId);
+    if (!focusPointer) return false;
+    focusPointer.lastX = event.clientX;
+    focusPointer.lastY = event.clientY;
+    // ArkWeb 可以在同一笔双指 TouchEvent 后补发只有一个 pointerId 的
+    // PointerEvent；它的横向位移不是用户改为单指环视，不能中断聚焦。
+    if (shouldYieldPointerToTouchPinch()) return true;
+    if (focusPointers.size >= 2) {
+      const distance = currentFocusPinchDistance();
+      if (distance !== null) {
+        if (focusPinchDistance !== null) applyObservationFocusPinchZoom(distance - focusPinchDistance, 'pointer');
+        focusPinchDistance = distance;
+      }
+      return true;
+    }
+    const dragDistance = Math.hypot(event.clientX - focusPointer.startX, event.clientY - focusPointer.startY);
+    if (dragDistance < OBSERVATION_FOCUS_DRAG_CANCEL_THRESHOLD_PX) return true;
+    // 用户单指开始环视即立即终止短时跟随，随后同一笔拖动接管 F-012 的局部观察。
+    finishObservationFocus('user-drag');
+    focusPointers.delete(event.pointerId);
+    focusPinchDistance = null;
+    if (!isLocalObservationActive()) return true;
+    localObservationPointer = {
+      id: event.pointerId,
+      lastX: focusPointer.startX,
+      lastY: focusPointer.startY,
+      totalHorizontalPx: 0,
+      totalVerticalPx: 0
+    };
+    return updateLocalObservationPointer(event);
+  };
+  const pick = async (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    const pointerContext = {
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+      width: rect.width,
+      height: rect.height
+    };
+    let instanceId = '';
+    if (speciesSystem) {
+      pointer.x = (pointerContext.x / rect.width) * 2 - 1;
+      pointer.y = -(pointerContext.y / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(speciesSystem.intersectables, false);
+      if (hits.length) {
+        let subject = hits[0].object;
+        while (subject && !subject.userData.speciesId) subject = subject.parent;
+        instanceId = subject?.userData.speciesId ?? hits[0].object.name ?? '';
+      }
+    }
+    await reportSelection(instanceId, pointerContext);
   };
   canvas.addEventListener('pointerdown', (event) => {
     if (state.firstDescent.phase === 'awaiting') {
       firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      return;
+    }
+    if (isObservationFocusActive()) {
+      focusPointers.set(event.pointerId, {
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY
+      });
+      if (focusPointers.size >= 2) {
+        localObservationPointer = null;
+        focusPinchDistance = currentFocusPinchDistance();
+      }
+      canvas.setPointerCapture?.(event.pointerId);
       return;
     }
     if (!isLocalObservationActive()) return;
@@ -1143,6 +1469,10 @@ function bindInteraction() {
     canvas.setPointerCapture?.(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (focusPointers.has(event.pointerId)) {
+      if (updateFocusPointer(event)) event.preventDefault();
+      return;
+    }
     if (!localObservationPointer || localObservationPointer.id !== event.pointerId) return;
     if (updateLocalObservationPointer(event)) event.preventDefault();
   });
@@ -1156,7 +1486,15 @@ function bindInteraction() {
       firstDescentPointer = null;
       return;
     }
+    if (focusPointers.has(event.pointerId)) {
+      focusPointers.delete(event.pointerId);
+      if (focusPointers.size < 2) focusPinchDistance = null;
+      return;
+    }
     if (state.firstDescent.phase === 'completing') return;
+    // 某些 ArkWeb 版本只对多点输入派发 TouchEvent。若同时收到兼容的
+    // pointerup，不能把双指缩放的末尾误解释成一次普通点选。
+    if (shouldYieldPointerToTouchPinch()) return;
     if (localObservationPointer?.id === event.pointerId) {
       updateLocalObservationPointer(event);
       const totalDistancePx = Math.hypot(
@@ -1174,14 +1512,41 @@ function bindInteraction() {
   canvas.addEventListener('pointercancel', () => {
     localObservationPointer = null;
     firstDescentPointer = null;
+    focusPointers.clear();
+    focusPinchDistance = null;
+    focusTouchPinchDistance = null;
+    focusTouchGestureActive = false;
+    focusTouchPinchSettledAt = 0;
   });
+  // TestKit 与部分真实设备的 ArkWeb 多指路径会直接派发 TouchEvent；保留
+  // PointerEvent 路径给常规浏览器，同时在实际 pose 改写处去重。
+  canvas.addEventListener('touchstart', (event) => {
+    if (updateFocusTouchPinch(event)) event.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (event) => {
+    if (updateFocusTouchPinch(event)) event.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchend', (event) => {
+    if (event.touches.length < 2) {
+      const wasTouchPinch = focusTouchGestureActive;
+      focusTouchPinchDistance = null;
+      focusTouchGestureActive = false;
+      if (wasTouchPinch) focusTouchPinchSettledAt = Date.now();
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchcancel', () => {
+    const wasTouchPinch = focusTouchGestureActive;
+    focusTouchPinchDistance = null;
+    focusTouchGestureActive = false;
+    if (wasTouchPinch) focusTouchPinchSettledAt = Date.now();
+  }, { passive: false });
   hotspot.addEventListener('click', () => {
     if (state.firstDescent.phase === 'completed') reportSelection('caribbean-reef-shark');
   });
-  cardClose.addEventListener('click', closeObservationCard);
 }
 
 function applyObservationCamera(time) {
+  const baseLookAt = new THREE.Vector3();
   if (isLocalObservationActive()) {
     const { yawDegrees, distance } = state.localObservation.pose;
     const yawRadians = THREE.MathUtils.degToRad(yawDegrees);
@@ -1190,13 +1555,52 @@ function applyObservationCamera(time) {
     camera.position.x = orbitLateral + Math.sin(time * 0.12) * 0.06;
     camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.055;
     camera.position.z = distance + orbitDepth + Math.sin(time * 0.07) * 0.035;
-    camera.lookAt(Math.sin(yawRadians) * 0.24, -0.28, -0.3);
+    baseLookAt.set(Math.sin(yawRadians) * 0.24, -0.28, -0.3);
+  } else {
+    camera.position.x = Math.sin(time * 0.12) * 0.13;
+    camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.085;
+    camera.position.z = 8 + Math.sin(time * 0.07) * 0.055;
+    baseLookAt.set(Math.sin(time * 0.12) * 0.035, -0.28, -0.3);
+  }
+
+  if (isObservationFocusActive()) {
+    const focus = state.observationFocus;
+    const elapsedMs = Date.now() - focus.startedAt;
+    if (elapsedMs >= focus.scanDurationMs + focus.followDurationMs) {
+      finishObservationFocus('elapsed');
+    }
+  }
+  if (!isObservationFocusActive()) {
+    camera.lookAt(baseLookAt);
     return;
   }
-  camera.position.x = Math.sin(time * 0.12) * 0.13;
-  camera.position.y = 0.25 + Math.sin(time * 0.09) * 0.085;
-  camera.position.z = 8 + Math.sin(time * 0.07) * 0.055;
-  camera.lookAt(Math.sin(time * 0.12) * 0.035, -0.28, -0.3);
+
+  const focus = state.observationFocus;
+  const targetPosition = observationTargetPosition(focus.targetId);
+  const elapsedMs = Math.max(0, Date.now() - focus.startedAt);
+  const scanWeight = THREE.MathUtils.smoothstep(elapsedMs, 0, focus.scanDurationMs);
+  const followElapsedMs = Math.max(0, elapsedMs - focus.scanDurationMs);
+  const releaseWeight = 1 - THREE.MathUtils.smoothstep(
+    followElapsedMs,
+    focus.followDurationMs * 0.72,
+    focus.followDurationMs
+  );
+  const focusWeight = THREE.MathUtils.clamp(scanWeight * releaseWeight, 0, 1);
+  if (!targetPosition) {
+    updateObservationFocusVisual(null);
+    camera.lookAt(baseLookAt);
+    return;
+  }
+
+  const focusedLookAt = baseLookAt.clone().lerp(targetPosition, 0.68 * focusWeight);
+  const approach = targetPosition.clone().sub(camera.position);
+  const approachDistance = approach.length();
+  if (approachDistance > 0.001) {
+    approach.multiplyScalar(1 / approachDistance);
+    camera.position.addScaledVector(approach, Math.min(0.36, approachDistance * 0.08) * focusWeight);
+  }
+  camera.lookAt(focusedLookAt);
+  updateObservationFocusVisual(targetPosition);
 }
 
 function updateHeroHotspot() {

@@ -35,6 +35,18 @@ case "$MODE" in
     ;;
 esac
 
+# feature 是可写入 features.json 的完整产品验收，不能静默退回本机模拟器。
+# 日常 dev/ui 工程链路仍可沿用默认 Pura 90；只有 feature 闭环强制用户显式
+# 指定一台非本地 HDC 目标，确保“通过”始终有实体设备证据。
+if [[ "$MODE" == "feature" ]]; then
+  case "${DEEPSEA_HDC_TARGET:-}" in
+    ''|127.0.0.1:*|localhost:*|::1:*)
+      echo "功能真机验收必须显式设置非模拟器 DEEPSEA_HDC_TARGET；不会回退到 Pura 90。" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 node -e 'const m=require(process.argv[1]); if (!m.features[process.argv[2]]) process.exit(1)' \
   "$MANIFEST" "$FEATURE_ID" || {
     echo "测试清单中没有功能：$FEATURE_ID" >&2

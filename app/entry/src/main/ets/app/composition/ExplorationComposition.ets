@@ -22,6 +22,20 @@ export class LightShallowsSceneSession {
   receiveRendererEvent(payload: string): ObservationContext | null {
     const event: RendererEvent = this.renderer.acceptRendererEvent(payload);
     if (event.type !== 'object-hit') return null;
-    return this.resolveObservation.execute(LIGHT_SHALLOWS_SCENE, event);
+    return this.resolveSelectedObject(event.requestId, event.objectId);
+  }
+
+  /**
+   * F-040 已从候选邻域确定最终稳定 ID 后，仍由 exploration 的公开应用
+   * contract 把它投影为 F-005 观察上下文；不把 Three.js 选择细节泄漏进来。
+   */
+  resolveSelectedObject(requestId: string, objectId: string): ObservationContext {
+    return this.resolveObservation.execute(LIGHT_SHALLOWS_SCENE, {
+      version: 1,
+      type: 'object-hit',
+      requestId,
+      sceneId: LIGHT_SHALLOWS_SCENE.id,
+      objectId
+    });
   }
 }
