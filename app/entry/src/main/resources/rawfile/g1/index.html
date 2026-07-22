@@ -51,6 +51,21 @@
         <p>正在辨认</p>
       </section>
 
+      <section id="observation-card" class="observation-card" aria-live="polite" aria-hidden="true">
+        <article id="observation-card-panel" class="observation-card-panel" aria-label="观察卡">
+          <span class="observation-card-handle" aria-hidden="true"></span>
+          <p id="observation-card-environment" class="observation-card-environment"></p>
+          <h2 id="observation-card-name" class="observation-card-name"></h2>
+          <p id="observation-card-feature" class="observation-card-feature"></p>
+          <p id="observation-card-question" class="observation-card-question"><span aria-hidden="true"></span><span></span></p>
+          <div class="observation-card-actions" aria-label="观察卡入口">
+            <button id="observation-card-science" type="button">科学资料</button>
+            <span aria-hidden="true"></span>
+            <button id="observation-card-question-action" type="button">问一问</button>
+          </div>
+        </article>
+      </section>
+
       <section class="compatibility-contract" aria-live="polite">
         <strong id="gate-summary">正在验证离线三维链路</strong>
         <span id="fps-badge">-- fps · frames 0</span>

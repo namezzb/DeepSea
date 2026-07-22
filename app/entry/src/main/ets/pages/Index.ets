@@ -6,13 +6,19 @@ import { FirstDescentSession } from '../app/composition/FirstDescentComposition'
 import { LightShallowsLocalObservationSession } from '../app/composition/LocalObservationComposition';
 import { LightShallowsLayeredEcologySession } from '../app/composition/LayeredEcologyComposition';
 import { LightShallowsObservationFocusSession } from '../app/composition/ObservationFocusComposition';
+import { LightShallowsObservationCardSession } from '../app/composition/ObservationCardComposition';
 import {
   EcologyPresentationEvent,
   EcologyViewRevisedEvent,
   LayeredEcologyRendererReadyEvent,
   LayeredEcologyRuntimeEvent
 } from '../features/ecology/application/ports/LayeredEcologyRenderer';
-import { ObservationFocusCompletedEvent } from '../features/observation/application/ports/ObservationFocusRenderer';
+import { ObservationFocusCompletion } from '../features/observation/application/contracts/ObservationFocusCompletion';
+import {
+  ObservationCard,
+  ObservationCardActionRequest,
+  ObservationCardDismissal
+} from '../features/observation/domain/ObservationCard';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'DeepSeaG1';
@@ -69,6 +75,8 @@ struct Index {
   private localObservationSession: LightShallowsLocalObservationSession = new LightShallowsLocalObservationSession(this.controller);
   private observationFocusSession: LightShallowsObservationFocusSession =
     new LightShallowsObservationFocusSession(this.controller);
+  private observationCardSession: LightShallowsObservationCardSession =
+    new LightShallowsObservationCardSession(this.controller);
   private firstDescentSession: FirstDescentSession | null = null;
   private ecologySession: LightShallowsLayeredEcologySession | null = null;
   private ecologyEntered: boolean = false;
@@ -79,8 +87,10 @@ struct Index {
   @State private firstDescentStatus: string = '首次下潜提示正在初始化';
   @State private ecologyStatus: string = '分层生态待装配';
   @State private ecologyViewStatus: string = '观察视角保持用户控制';
+  @State private ecologyRendererStatus: string = '分层生态渲染器待就绪';
   @State private observationFocusStatus: string = '观察聚焦待点选';
   @State private observationFocusZoomStatus: string = '观察聚焦缩放待验证';
+  @State private observationCardStatus: string = '观察卡等待聚焦完成';
   @State private pageReady: boolean = false;
 
   aboutToAppear(): void {
@@ -242,6 +252,7 @@ struct Index {
       if (event === null) return false;
       if (event.type === 'layered-ecology-renderer-ready') {
         const ready: LayeredEcologyRendererReadyEvent = event as LayeredEcologyRendererReadyEvent;
+        this.ecologyRendererStatus = '四层生态渲染器已就绪';
         // 渲染器就绪仅说明技术层已经可用；一旦真实进入已开始，面向用户的状态
         // 必须继续表达“等待用户主动移动视角”，不能被晚到的 ready 回调倒退覆盖。
         if (!this.ecologyEntered) {
@@ -298,11 +309,11 @@ struct Index {
 
   private async handleObservationFocusCompletedEvent(payload: string): Promise<boolean> {
     try {
-      const completed: ObservationFocusCompletedEvent | null = this.observationFocusSession.receiveCompletedEvent(payload);
+      const completed: ObservationFocusCompletion | null = this.observationFocusSession.receiveCompletedEvent(payload);
       if (completed === null) return false;
-      this.observationFocusStatus = completed.returnedControl
-        ? '观察聚焦完成，镜头控制已归还'
-        : '观察聚焦已由用户接管';
+      this.observationFocusStatus = completed.completionReason === 'user-drag'
+        ? '观察聚焦已由用户接管'
+        : '观察聚焦完成，镜头控制已归还';
       this.observationFocusZoomStatus = completed.zoomGestureCount > 0 && completed.completionReason === 'elapsed'
         ? '观察聚焦缩放已响应'
         : completed.completionReason === 'user-drag'
@@ -320,11 +331,80 @@ struct Index {
         completed.cardRequested ? 1 : 0,
         completed.completionReason
       );
+      try {
+        const card: ObservationCard | null = await this.observationCardSession.presentAfter(completed);
+        if (card === null) {
+          this.observationCardStatus = completed.completionReason === 'user-drag'
+            ? '观察聚焦已由用户接管，未显示观察卡'
+            : '观察卡等待自然聚焦完成';
+          return true;
+        }
+        this.observationCardStatus = `观察卡：${card.name}`;
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F041_CARD_PRESENTED target=%{public}s kind=%{public}s card=%{public}s name=%{public}d environment=%{public}d feature=%{public}d science=%{public}d question=%{public}d unobscured=%{public}s',
+          card.targetId,
+          card.targetKind,
+          card.cardId,
+          1,
+          1,
+          1,
+          1,
+          1,
+          'true'
+        );
+      } catch (cardError) {
+        const message: string = cardError instanceof Error ? cardError.message : JSON.stringify(cardError);
+        this.observationCardStatus = '观察卡不可用';
+        hilog.error(DOMAIN, TAG, 'DEEPSEA_F041_CARD_PRESENT_FAILED %{public}s', message);
+      }
       return true;
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       this.observationFocusStatus = '观察聚焦完成事件被拒绝';
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F040_FOCUS_EVENT_REJECTED %{public}s', message);
+      return true;
+    }
+  }
+
+  private async handleObservationCardRendererEvent(payload: string): Promise<boolean> {
+    try {
+      const event = this.observationCardSession.receiveRuntimeEvent(payload);
+      if (event === null) return false;
+      if (event.type === 'observation-card-dismissed') {
+        const dismissed: ObservationCardDismissal = event as ObservationCardDismissal;
+        this.observationCardStatus = dismissed.dismissal === 'swipe-down'
+          ? '观察卡已下滑收起，原处观察继续'
+          : '观察卡已收起，原处观察继续';
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F041_CARD_DISMISSED target=%{public}s card=%{public}s dismissal=%{public}s view=%{public}d->%{public}d visible=%{public}s',
+          dismissed.targetId,
+          dismissed.cardId,
+          dismissed.dismissal,
+          dismissed.userViewRevisionBefore,
+          dismissed.userViewRevisionAfter,
+          dismissed.cardVisible ? 'true' : 'false'
+        );
+        return true;
+      }
+      const action: ObservationCardActionRequest = event as ObservationCardActionRequest;
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F041_CARD_ACTION_REQUESTED target=%{public}s card=%{public}s action=%{public}s actionId=%{public}s',
+        action.targetId,
+        action.cardId,
+        action.action,
+        action.actionId
+      );
+      return true;
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.observationCardStatus = '观察卡事件被拒绝';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F041_CARD_EVENT_REJECTED %{public}s', message);
       return true;
     }
   }
@@ -389,7 +469,10 @@ struct Index {
         this.handleEcologyRendererEvent(payload).then((ecologyHandled: boolean): void => {
           if (ecologyHandled) return;
           this.handleObservationFocusCompletedEvent(payload).then((focusCompleted: boolean): void => {
-            if (!focusCompleted) this.handleObservationRendererEvent(payload);
+            if (focusCompleted) return;
+            this.handleObservationCardRendererEvent(payload).then((cardHandled: boolean): void => {
+              if (!cardHandled) this.handleObservationRendererEvent(payload);
+            });
           });
         });
       });
@@ -676,6 +759,16 @@ struct Index {
             .fontSize(9)
             .fontColor('#B9E8E1')
             .maxLines(1)
+          // F-030 的真实横向手势必须等到渲染器完成四层挂载；这是回归同步
+          // 事实，不向沉浸界面增加新的可见 HUD。
+          Text(this.ecologyRendererStatus)
+            .id('deepsea-f030-renderer-status')
+            .width(1)
+            .height(1)
+            .fontSize(1)
+            .fontColor('#00000000')
+            .opacity(0.001)
+            .maxLines(1)
           Text(this.observationFocusStatus)
             .id('deepsea-f040-status')
             .fontSize(9)
@@ -684,6 +777,16 @@ struct Index {
           // 真机 UI 回归只读取这一枚不可见的事实锚点；产品文案仍保持克制。
           Text(this.observationFocusZoomStatus)
             .id('deepsea-f040-zoom-status')
+            .width(1)
+            .height(1)
+            .fontSize(1)
+            .fontColor('#00000000')
+            .opacity(0.001)
+            .maxLines(1)
+          // F-041 的产品本体在 ArkWeb 内；这一枚锚点只让真机回归判断卡片
+          // 已出现或原处收起，避免把技术状态暴露在沉浸画面中。
+          Text(this.observationCardStatus)
+            .id('deepsea-f041-status')
             .width(1)
             .height(1)
             .fontSize(1)

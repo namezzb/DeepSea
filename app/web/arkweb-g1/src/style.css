@@ -467,6 +467,156 @@ body {
   white-space: nowrap;
 }
 
+/* F-041：底部信息层只承接一次自然聚焦，不做百科页，也不吞没主体。 */
+.observation-card {
+  position: absolute;
+  z-index: 9;
+  right: 29px;
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+  left: 16px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, calc(100% + 28px), 0);
+  transition: opacity 260ms ease, transform 420ms cubic-bezier(0.16, 0.82, 0.2, 1), visibility 0s linear 420ms;
+}
+
+.observation-card.active {
+  visibility: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 220ms ease, transform 440ms cubic-bezier(0.16, 0.82, 0.2, 1);
+}
+
+.observation-card-panel {
+  min-height: 174px;
+  padding: 13px 16px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(189, 227, 239, 0.36);
+  border-radius: 18px;
+  color: rgba(239, 250, 251, 0.96);
+  background:
+    linear-gradient(137deg, rgba(8, 35, 67, 0.91), rgba(2, 16, 39, 0.86) 68%, rgba(0, 11, 30, 0.92)),
+    rgba(2, 15, 36, 0.9);
+  box-shadow: 0 16px 42px rgba(0, 5, 21, 0.38), inset 0 1px 0 rgba(214, 249, 252, 0.08);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+}
+
+.observation-card-handle {
+  display: block;
+  width: 23px;
+  height: 2px;
+  margin: 0 auto 10px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 158, 104, 0.48), rgba(255, 196, 148, 0.98), rgba(255, 158, 104, 0.48));
+  box-shadow: 0 0 8px rgba(255, 161, 105, 0.52);
+}
+
+.observation-card-environment,
+.observation-card-name,
+.observation-card-feature,
+.observation-card-question { margin: 0; }
+
+.observation-card-environment {
+  color: rgba(185, 222, 229, 0.72);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.observation-card-name {
+  margin-top: 5px;
+  color: rgba(246, 253, 253, 0.98);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: clamp(17px, 4.4vw, 21px);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.observation-card-feature {
+  margin-top: 7px;
+  color: rgba(219, 240, 242, 0.8);
+  font-size: 11px;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+}
+
+.observation-card-question {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  margin-top: 9px;
+  padding: 6px 9px;
+  overflow: hidden;
+  border: 1px solid rgba(157, 210, 223, 0.26);
+  border-radius: 8px;
+  color: rgba(224, 244, 245, 0.83);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.observation-card-question > span:first-child {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffc49e;
+  box-shadow: 0 0 7px rgba(255, 160, 101, 0.92);
+}
+
+.observation-card-question > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.observation-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  height: 38px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(171, 215, 225, 0.34);
+  border-radius: 8px;
+}
+
+.observation-card-actions > span {
+  width: 1px;
+  height: 15px;
+  background: rgba(183, 219, 227, 0.3);
+}
+
+.observation-card-actions button {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  color: rgba(231, 247, 248, 0.86);
+  background: transparent;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  outline: none;
+}
+
+.observation-card-actions button:active {
+  color: #ffffff;
+  background: rgba(108, 207, 224, 0.1);
+}
+
+@media (max-height: 680px) {
+  .observation-card-panel { min-height: 154px; padding-top: 10px; }
+  .observation-card-handle { margin-bottom: 7px; }
+  .observation-card-feature { margin-top: 5px; }
+  .observation-card-question { margin-top: 6px; }
+  .observation-card-actions { margin-top: 7px; }
+}
+
 .compatibility-contract {
   position: absolute;
   top: 0;

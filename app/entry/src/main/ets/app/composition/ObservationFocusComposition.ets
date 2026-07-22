@@ -1,9 +1,12 @@
 import { webview } from '@kit.ArkWeb';
 import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../../features/observation/application/contracts/LightShallowsObservation';
 import {
+  createObservationFocusCompletion,
+  ObservationFocusCompletion
+} from '../../features/observation/application/contracts/ObservationFocusCompletion';
+import {
   decodeObservationFocusCompletedEvent,
-  decodeObservationSelection,
-  ObservationFocusCompletedEvent
+  decodeObservationSelection
 } from '../../features/observation/application/ports/ObservationFocusRenderer';
 import { BeginObservationFocus } from '../../features/observation/application/usecases/ObservationFocusUseCases';
 import { ObservationTargetKind } from '../../features/observation/domain/ObservationFocus';
@@ -44,7 +47,7 @@ export class LightShallowsObservationFocusSession {
     };
   }
 
-  receiveCompletedEvent(payload: string): ObservationFocusCompletedEvent | null {
+  receiveCompletedEvent(payload: string): ObservationFocusCompletion | null {
     const event = decodeObservationFocusCompletedEvent(payload);
     if (event === null) return null;
     if (event.requestId !== this.activeRequestId || event.sceneId !== this.activeSceneId ||
@@ -54,6 +57,16 @@ export class LightShallowsObservationFocusSession {
     this.activeRequestId = '';
     this.activeSceneId = '';
     this.activeTargetId = '';
-    return event;
+    return createObservationFocusCompletion(
+      event.requestId,
+      event.sceneId,
+      event.targetId,
+      event.targetKind,
+      event.zoomGestureCount,
+      event.automaticPoseWrites,
+      event.returnedControl,
+      event.cardRequested,
+      event.completionReason
+    );
   }
 }

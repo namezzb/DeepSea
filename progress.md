@@ -6,12 +6,12 @@
 ## 当前焦点
 
 - 当前功能：`F-041` — 轻量观察卡与原处收起。
-- 状态：`in_progress`。F-040 已验证的完成事件是唯一进入观察卡的输入；卡片必须保留对象、环境和一个值得追问的特征，并在空白点按或下滑后回到同一海洋位置与观看方向，不得重建 F-040 聚焦或做成百科弹窗。
-- 最近验证：2026-07-22 — F-040 已标记 `verified/passed`：observation 纯 ArkTS domain/application 单元测试 7/7 与 DDD-lite 边界通过；Mate 60 Pro 全量验收中宿主 Hypium 7/7、ArkXTest 6/6。真实点选加勒比礁鲨后，双指缩放完成记录为 `zoomGestures=9`、`automaticPoseWrites=0`、`controlReturned=true`、`cardRequested=0`、`reason=elapsed`；纵向首潜未触发 F-030 dwell，真实横向观察才会触发。运动探针 165→284，1260×2720 截图为 278512 bytes。证据在 `artifacts/test-runs/20260722-201423-feature-F-040/`。
+- 状态：`verified/passed`。F-040 的自然完成事件是唯一进入观察卡的输入；卡片只保留对象、环境和一个可追问特征，空白点按或下滑均在同一海洋位置与观看方向回到纯海洋，不重建聚焦，也不做百科弹窗。
+- 最近验证：2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-041` 在 Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：宿主 Hypium 8/8、ArkXTest 7/7、运行证据契约通过。自然聚焦卡片的名称/环境/特征/科学资料/问一问入口均由 renderer 回执确认且主体无遮挡；6 次真实收起覆盖空白点按与下滑，并保持 view 13→13、18→18。前序卡片收起后 F-030 仍完成 25 帧生态呈现、无相机写入；F-040 的零自动姿态写入、控制归还和未提前请求卡片均来自稳定完成契约。运动探针 67→162，证据在 `artifacts/test-runs/20260722-212752-feature-F-041/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。用户已把当前实体目标更换为另一台 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23，HDC `FMRGK24522000171`）；旧 ALN-AL80 的通过结果只保留为历史回归证据，不代表新机验收。`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=FMRGK24522000171`。`./run.sh review F-003` 还会拒绝模拟器与非 Mate 60 Pro，并归档 10–15 秒系统录屏到 `artifacts/device-reviews/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：只读取 F-041 的观察卡、原处收起与后续科学/问答入口验收 seam、ADR 与 PRD；先定义纯 ArkTS 的卡片内容与关闭状态，再经 F-040 完成事件接入 ArkWeb。F-004 在核心功能完成后、F-081 自动品质适配前恢复处理。
+- 下一步：按注册表选择 `F-042` — 可追溯科学展开层；只读取观察卡、随包内容登记和科学展开的验收 seam，保持它从卡片主动进入并原处返回。F-004 在核心功能完成后、F-081 自动品质适配前恢复处理。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -70,4 +70,5 @@
 - 2026-07-22 — F-012 生态观察域局部环视与靠近控制完成：引入纯 ArkTS 的局部观察空间、应用端 renderer port 和 ArkWeb 相机 adapter；单指横向拖动只在 `light-shallows` 的 ±24° 局部轨道内移动，纵向靠近限制为 6.6–8.6，没有角色、驾驶舱或跨海域自由飞行。Mate 60 Pro 全量验收通过：Hypium 5/5、ArkXTest 4/4，真实横向拖动得到 `yaw=-24.00`、`yaw-left` 边界事件；强制停止重启后局部环视重新装配，运动探针 103→208，1260×2720 截图已归档于 `artifacts/test-runs/20260722-171707-feature-F-012/`；焦点切换至 F-030。
 - 2026-07-22 — F-030 分层生态行为与非强制观赏保障完成：以 feature-first DDD-lite 建立纯 ArkTS 的四层生态程序、有限 scene cue、ArkData 访问序号和 ArkWeb adapter；真实横向观察才触发 dwell，渲染侧连续可见 12 帧/1.1 秒后才上报呈现，禁止相机写入、自动选择和主角路线改写。Mate 60 Pro 全量验收通过：宿主 Hypium 6/6、ArkXTest 5/5；真实呈现为 39 帧，view/selection 不变且三类禁止写入皆为 0，两次强制停止并重启形成 visit=10/11 的不同路线变体，运动探针 132→254、1260×2720 截图通过。测试 runner 同时修复 UI 完成后默认约 15 分钟等待，并将手势事件与重访日志分快照归档后合并验证；焦点切换至 F-040。
 - 2026-07-22 — F-040 直接点选、自然归属与观察聚焦完成：以 feature-first DDD-lite 建立主角／群体／环境候选的纯 ArkTS 归属规则、ArkWeb renderer port 和短时扫描／轻柔跟随 adapter；F-040 只接收用户主动点选，主角优先，双指缩放只在聚焦内生效，观察卡由后续 F-041 接入。Mate 60 Pro 全量验收通过：宿主 Hypium 7/7、ArkXTest 6/6，真实主角聚焦记录 `zoomGestures=9`、自动姿态写入 0、控制归还、未请求卡片且自然结束；同时修复 ArkWeb TouchEvent／PointerEvent 兼容路径把 pinch 尾部误当单指拖动，以及纵向首潜错误触发 F-030 dwell 的边界。运动探针 165→284、1260×2720 截图通过，证据在 `artifacts/test-runs/20260722-201423-feature-F-040/`；焦点切换至 F-041。
+- 2026-07-22 — F-041 轻量观察卡与原处收起完成：观察 feature 内新增纯 ArkTS 卡片内容／收起规则和 ArkWeb renderer port，F-040 的自然完成事件才可生成 hero/group/phenomenon 卡片；底部薄卡显示名称、环境、一个特征及科学资料／问一问入口，空白点按或下滑只收起信息层、保持用户视角。Mate 60 Pro 全量验收通过：宿主 Hypium 8/8、ArkXTest 7/7；真实日志证明全部内容字段、主体无遮挡，以及 6 次空白点按／下滑的 view 13→13、18→18。完成契约还显式保留自动姿态写入为零、控制归还和未提前请求观察卡的已校验事实，日志不再硬编码这些证据。测试修复了前序点选自然完成后卡片会正确接管后续横向手势的共享会话边界，改为在下一个生态用例前真实收起并精确断言。证据在 `artifacts/test-runs/20260722-212752-feature-F-041/`；下一项为 F-042。
 - 2026-07-22 — 新增独立本地 Agent 开发面板：通过 ./run.sh dashboard 在 127.0.0.1 启动只读 H5，集中显示 features.json 统计、当前焦点、依赖就绪队列、progress/memory 更新、Git 信号与功能详情；文件监听和同源 SSE 会在保存三份状态文件后自动刷新。node tools/agent-progress-dashboard/test-dashboard.mjs 已验证静态页、API、SSE 与 features.json 临时结构不完整后的自动恢复，./run.sh check 通过；该工具不进入 HAP，也不改变当前 F-006 焦点。

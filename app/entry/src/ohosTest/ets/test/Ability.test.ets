@@ -83,6 +83,29 @@ export default function abilityTest() {
       );
       expect(observationContext !== undefined).assertTrue();
 
+      // F-002 的真实点选会自然进入 F-040，并在完成后得到 F-041 卡片。
+      // 等待这个稳定终态再通过真实空白水域点按收起，避免把后台卡片留给
+      // 后续 F-030 的独立横向观察验收。
+      const firstCard: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        8000
+      );
+      expect(firstCard !== undefined).assertTrue();
+      const displaySize = await driver.getDisplaySize();
+      await driver.click(
+        Math.floor(displaySize.x * 0.83),
+        Math.floor(displaySize.y * 0.42)
+      );
+      const cardDismissed: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已收起，原处观察继续',
+        5000
+      );
+      expect(cardDismissed !== undefined).assertTrue();
+
       await driver.pressHome();
       await driver.delayMs(600);
       await delegator.startAbility(want);
@@ -153,12 +176,26 @@ export default function abilityTest() {
         10000
       );
       expect(await ecologyStatusBeforeMove.getText()).assertEqual('分层生态等待用户移动视角');
+      const ecologyRendererReady: Component = await waitForExactText(
+        driver,
+        'deepsea-f030-renderer-status',
+        '四层生态渲染器已就绪',
+        10000
+      );
+      expect(ecologyRendererReady !== undefined).assertTrue();
+      const cardDismissedBeforeEcology: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已收起，原处观察继续',
+        5000
+      );
+      expect(cardDismissedBeforeEcology !== undefined).assertTrue();
 
       await driver.drag(
-        Math.floor(displaySize.x * 0.70),
-        Math.floor(displaySize.y * 0.48),
-        Math.floor(displaySize.x * 0.54),
-        Math.floor(displaySize.y * 0.48),
+        Math.floor(displaySize.x * 0.20),
+        Math.floor(displaySize.y * 0.64),
+        Math.floor(displaySize.x * 0.45),
+        Math.floor(displaySize.y * 0.64),
         900
       );
       const offered: Component = await waitForExactText(
@@ -210,6 +247,61 @@ export default function abilityTest() {
       );
       expect(completed !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F040_UI_FOCUS_AND_PINCH_COMPLETED');
+      done();
+    });
+
+    it('shows a lightweight observation card and restores the same sea view on swipe or blank tap', 0, async (done: Function) => {
+      const driver = Driver.create();
+      // 前一用例的真实 F-040 聚焦自然结束后，F-041 才有资格自动浮出卡片；
+      // 不通过 JS 注入或直接改状态伪造这个信息路径。
+      const firstCard: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        8000
+      );
+      expect(firstCard !== undefined).assertTrue();
+
+      const displaySize = await driver.getDisplaySize();
+      const blankWaterX: number = Math.floor(displaySize.x * 0.83);
+      const blankWaterY: number = Math.floor(displaySize.y * 0.42);
+      // ArkWeb 的卡片文字不是稳定的 UiTest 节点；以卡片已呈现的原生事实
+      // 加真实空白水域点按验证收起，内容和入口由 renderer 回执及运行日志验证。
+      await driver.click(blankWaterX, blankWaterY);
+      const blankDismissed: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已收起，原处观察继续',
+        5000
+      );
+      expect(blankDismissed !== undefined).assertTrue();
+
+      const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
+      await hotspot.click();
+      const secondCard: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        8000
+      );
+      expect(secondCard !== undefined).assertTrue();
+      // 从同一片无控件水域向下拖动：卡片打开时该手势直接收起信息层，
+      // 不将其转交为新的镜头移动或对象点选。
+      await driver.drag(
+        blankWaterX,
+        blankWaterY,
+        blankWaterX,
+        Math.min(Math.floor(displaySize.y - 18), blankWaterY + Math.floor(displaySize.y * 0.20)),
+        900
+      );
+      const swipeDismissed: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已下滑收起，原处观察继续',
+        5000
+      );
+      expect(swipeDismissed !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F041_UI_CARD_AND_DISMISS_COMPLETED');
       done();
     });
 

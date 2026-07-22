@@ -90,6 +90,29 @@ fi
 
 echo "观察聚焦门禁受控故障验证通过：自动姿态写入、提前观察卡与拖动中断均被拒绝"
 
+printf '%s' '{"features":{"CARD":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["CARD_PRESENTED","CARD_DISMISSED"],"forbiddenLogPatterns":["FATAL"],"observationCardEvidence":{"targetId":"light-shallows.hero.caribbean-reef-shark","minimumDismissals":2,"presentationPattern":"CARD_PRESENTED target=([a-z0-9.-]+) kind=(hero|group|phenomenon) card=([a-z0-9.-]+) name=([0-9]+) environment=([0-9]+) feature=([0-9]+) science=([0-9]+) question=([0-9]+) unobscured=(true|false)","dismissalPattern":"CARD_DISMISSED target=([a-z0-9.-]+) card=([a-z0-9.-]+) dismissal=(blank-tap|swipe-down) view=([0-9]+)->([0-9]+) visible=(true|false)"}}}}}' > "$TMP/card-manifest.json"
+printf '%s\n' \
+  'CARD_PRESENTED target=light-shallows.hero.caribbean-reef-shark kind=hero card=observation-card.selection-card-1 name=1 environment=1 feature=1 science=1 question=1 unobscured=true' \
+  'CARD_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 dismissal=swipe-down view=5->5 visible=false' \
+  'CARD_PRESENTED target=light-shallows.hero.caribbean-reef-shark kind=hero card=observation-card.selection-card-2 name=1 environment=1 feature=1 science=1 question=1 unobscured=true' \
+  'CARD_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-2 dismissal=blank-tap view=5->5 visible=false' \
+  > "$TMP/card-good.log"
+printf '%s\n' \
+  'CARD_PRESENTED target=light-shallows.hero.caribbean-reef-shark kind=hero card=observation-card.selection-card-1 name=1 environment=1 feature=1 science=1 question=1 unobscured=true' \
+  'CARD_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 dismissal=swipe-down view=5->6 visible=false' \
+  'CARD_PRESENTED target=light-shallows.hero.caribbean-reef-shark kind=hero card=observation-card.selection-card-2 name=1 environment=1 feature=1 science=1 question=1 unobscured=true' \
+  'CARD_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-2 dismissal=blank-tap view=5->5 visible=false' \
+  > "$TMP/card-revised-view.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/card-manifest.json" CARD \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/card-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/card-manifest.json" CARD \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/card-revised-view.log" >/dev/null 2>&1; then
+  echo "错误：观察卡门禁接受了改写观察视角后的收起" >&2
+  exit 1
+fi
+
+echo "观察卡门禁受控故障验证通过：内容、入口、主体无遮挡与原处收起均被校验"
+
 printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
   > "$TMP/frame-manifest.json"
 node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'

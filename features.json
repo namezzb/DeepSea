@@ -648,7 +648,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 110,
-      "status": "in_progress",
+      "status": "verified",
       "dependsOn": ["F-040"],
       "scope": [
         "主角、群体和环境三类观察卡；名称、环境、一个特征；科学展开与问答入口；空白处或下滑收起。"
@@ -681,9 +681,12 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — observation 纯 ArkTS domain/application 单元测试 8/8 通过：自然完成的 F-040 事件才会生成 hero/group/phenomenon 三类轻量观察卡；用户拖动接管不会出卡；内容、同一视角收起和后续入口契约均被校验，DDD-lite 边界检查同时通过。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-041` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：ArkXTest 7/7、运动探针 67→162。真实自然聚焦后的卡片回执包含名称、环境、特征、科学资料和问一问入口，且主体未被遮挡；6 次真实原处收起覆盖空白点按与下滑，日志证明 view 13→13、18→18。F-030 在此前收起后仍以 25 帧呈现且 camera writes 为 0；F-040 的零自动姿态写入、控制归还和未请求卡片由稳定完成契约传递到日志。证据目录 `artifacts/test-runs/20260722-212752-feature-F-041`。"
+        ]
       }
     },
     {

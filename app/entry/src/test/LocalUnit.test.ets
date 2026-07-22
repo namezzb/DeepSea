@@ -36,11 +36,24 @@ import {
   validateLayeredEcologyProgram
 } from '../main/ets/features/ecology/domain/LayeredEcology';
 import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservation';
+import { LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservationCards';
+import { createObservationFocusCompletion } from '../main/ets/features/observation/application/contracts/ObservationFocusCompletion';
+import {
+  ObservationCard,
+  ObservationCardDismissal,
+  validateObservationCardActionRequest,
+  validateObservationCardDismissal
+} from '../main/ets/features/observation/domain/ObservationCard';
+import {
+  ObservationCardPresented,
+  ObservationCardRenderer
+} from '../main/ets/features/observation/application/ports/ObservationCardRenderer';
 import {
   decodeObservationFocusCompletedEvent,
   ObservationFocusRenderer,
   ObservationFocusStarted
 } from '../main/ets/features/observation/application/ports/ObservationFocusRenderer';
+import { PresentObservationCard } from '../main/ets/features/observation/application/usecases/ObservationCardUseCases';
 import { BeginObservationFocus } from '../main/ets/features/observation/application/usecases/ObservationFocusUseCases';
 import { ObservationFocusPlan } from '../main/ets/features/observation/domain/ObservationFocus';
 
@@ -164,6 +177,29 @@ class FakeObservationFocusRenderer implements ObservationFocusRenderer {
       sceneId: plan.sceneId,
       targetId: plan.targetId,
       targetKind: plan.targetKind
+    };
+  }
+}
+
+class FakeObservationCardRenderer implements ObservationCardRenderer {
+  latestCard: ObservationCard | null = null;
+
+  async present(card: ObservationCard): Promise<ObservationCardPresented> {
+    this.latestCard = card;
+    return {
+      version: 1,
+      type: 'observation-card-presented',
+      cardId: card.cardId,
+      requestId: card.requestId,
+      sceneId: card.sceneId,
+      targetId: card.targetId,
+      nameVisible: true,
+      environmentVisible: true,
+      featureVisible: true,
+      scienceEntryVisible: true,
+      questionEntryVisible: true,
+      primarySubjectClear: true,
+      userViewRevision: 5
     };
   }
 }
@@ -369,6 +405,124 @@ export default function localUnitTest() {
         completionReason: 'elapsed'
       }));
       expect(forcedPose === null).assertTrue();
+      done();
+    });
+
+    it('keeps observation cards lightweight and dismissible at the same user view', 0, async (done: Function) => {
+      const renderer: FakeObservationCardRenderer = new FakeObservationCardRenderer();
+      const present: PresentObservationCard = new PresentObservationCard(renderer);
+      const heroCompletion = createObservationFocusCompletion(
+        'selection-card-hero-1',
+        'light-shallows',
+        'light-shallows.hero.caribbean-reef-shark',
+        'hero',
+        2,
+        0,
+        true,
+        false,
+        'elapsed'
+      );
+      const hero: ObservationCard | null = await present.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        heroCompletion
+      );
+      expect(hero !== null).assertTrue();
+      const heroCard: ObservationCard = hero as ObservationCard;
+      expect(heroCard.name).assertEqual('加勒比礁鲨');
+      expect(heroCard.environment.includes('珊瑚礁')).assertTrue();
+      expect(heroCard.feature.length > 0).assertTrue();
+      expect(renderer.latestCard?.cardId).assertEqual('observation-card.selection-card-hero-1');
+
+      const group: ObservationCard | null = await present.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        createObservationFocusCompletion(
+          'selection-card-group-1',
+          'light-shallows',
+          'light-shallows.school.european-anchovy',
+          'group',
+          0,
+          0,
+          true,
+          false,
+          'elapsed'
+        )
+      );
+      expect(group?.name).assertEqual('欧洲鳀鱼群');
+
+      const phenomenon: ObservationCard | null = await present.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        createObservationFocusCompletion(
+          'selection-card-phenomenon-1',
+          'light-shallows',
+          'light-shallows.caustics',
+          'phenomenon',
+          0,
+          0,
+          true,
+          false,
+          'elapsed'
+        )
+      );
+      expect(phenomenon?.name).assertEqual('水面折光');
+
+      const interrupted: ObservationCard | null = await present.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        createObservationFocusCompletion(
+          'selection-card-interrupted-1',
+          'light-shallows',
+          'light-shallows.hero.caribbean-reef-shark',
+          'hero',
+          0,
+          0,
+          true,
+          false,
+          'user-drag'
+        )
+      );
+      expect(interrupted === null).assertTrue();
+
+      const originalViewDismissal: ObservationCardDismissal = {
+        version: 1,
+        type: 'observation-card-dismissed',
+        cardId: heroCard.cardId,
+        requestId: heroCard.requestId,
+        sceneId: heroCard.sceneId,
+        targetId: heroCard.targetId,
+        dismissal: 'blank-tap',
+        userViewRevisionBefore: 5,
+        userViewRevisionAfter: 5,
+        cardVisible: false
+      };
+      validateObservationCardDismissal(heroCard, originalViewDismissal);
+      validateObservationCardActionRequest(heroCard, {
+        version: 1,
+        type: 'observation-card-action-requested',
+        cardId: heroCard.cardId,
+        requestId: heroCard.requestId,
+        sceneId: heroCard.sceneId,
+        targetId: heroCard.targetId,
+        action: 'question',
+        actionId: heroCard.questionActionId
+      });
+
+      let revisedViewRejected: boolean = false;
+      try {
+        validateObservationCardDismissal(heroCard, {
+          version: originalViewDismissal.version,
+          type: originalViewDismissal.type,
+          cardId: originalViewDismissal.cardId,
+          requestId: originalViewDismissal.requestId,
+          sceneId: originalViewDismissal.sceneId,
+          targetId: originalViewDismissal.targetId,
+          dismissal: 'swipe-down',
+          userViewRevisionBefore: originalViewDismissal.userViewRevisionBefore,
+          userViewRevisionAfter: 6,
+          cardVisible: originalViewDismissal.cardVisible
+        });
+      } catch (_error) {
+        revisedViewRejected = true;
+      }
+      expect(revisedViewRejected).assertTrue();
       done();
     });
 

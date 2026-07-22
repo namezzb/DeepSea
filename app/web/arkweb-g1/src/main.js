@@ -22,6 +22,8 @@ const LOCAL_OBSERVATION_DRAG_THRESHOLD_PX = 12;
 const LOCAL_OBSERVATION_BOUNDARY_EVENT_INTERVAL_MS = 420;
 const OBSERVATION_FOCUS_VERSION = 1;
 const OBSERVATION_FOCUS_DRAG_CANCEL_THRESHOLD_PX = 12;
+const OBSERVATION_CARD_VERSION = 1;
+const OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX = 42;
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -92,6 +94,12 @@ const state = {
     pinchInputSource: '',
     completionReported: false
   },
+  observationCard: {
+    phase: 'hidden',
+    card: null,
+    presentedViewRevision: 0,
+    presentedPose: null
+  },
   ecology: {
     phase: 'unconfigured',
     programId: '',
@@ -113,6 +121,14 @@ const performanceContract = document.querySelector('#performance-contract');
 const hotspot = document.querySelector('#fish-hotspot');
 const gestureCopy = document.querySelector('.gesture-copy');
 const observationFocus = document.querySelector('#observation-focus');
+const observationCard = document.querySelector('#observation-card');
+const observationCardPanel = document.querySelector('#observation-card-panel');
+const observationCardEnvironment = document.querySelector('#observation-card-environment');
+const observationCardName = document.querySelector('#observation-card-name');
+const observationCardFeature = document.querySelector('#observation-card-feature');
+const observationCardQuestion = document.querySelector('#observation-card-question > span:last-child');
+const observationCardScience = document.querySelector('#observation-card-science');
+const observationCardQuestionAction = document.querySelector('#observation-card-question-action');
 const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
@@ -1003,6 +1019,42 @@ function isObservationFocusActive() {
   return state.observationFocus.phase === 'active' && state.observationFocus.requestId.length > 0;
 }
 
+function isObservationCardActive() {
+  return state.observationCard.phase === 'visible' && Boolean(state.observationCard.card);
+}
+
+function isStableObservationCardId(value) {
+  return typeof value === 'string' && /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(value);
+}
+
+function isEditorialCardText(value, maximumLength) {
+  return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maximumLength;
+}
+
+function isValidObservationCard(card) {
+  return Boolean(card) && card.version === OBSERVATION_CARD_VERSION &&
+    isStableObservationCardId(card.cardId) && isStableObservationCardId(card.requestId) &&
+    typeof card.sceneId === 'string' && card.sceneId === activeSceneContract?.id &&
+    isStableObservationCardId(card.targetId) && ['hero', 'group', 'phenomenon'].includes(card.targetKind) &&
+    card.cardId === `observation-card.${card.requestId}` &&
+    isEditorialCardText(card.name, 36) && isEditorialCardText(card.environment, 72) &&
+    isEditorialCardText(card.feature, 120) && isEditorialCardText(card.questionPrompt, 120) &&
+    isStableObservationCardId(card.scienceActionId) && isStableObservationCardId(card.questionActionId);
+}
+
+function observationCardPoseSnapshot() {
+  const pose = state.localObservation.pose;
+  if (!pose || !Number.isFinite(pose.yawDegrees) || !Number.isFinite(pose.distance)) return null;
+  return {
+    yawDegrees: Number(pose.yawDegrees.toFixed(4)),
+    distance: Number(pose.distance.toFixed(4))
+  };
+}
+
+function isSameObservationCardPose(first, second) {
+  return Boolean(first) && Boolean(second) && first.yawDegrees === second.yawDegrees && first.distance === second.distance;
+}
+
 function isValidObservationFocusPlan(plan) {
   return Boolean(plan) && plan.version === OBSERVATION_FOCUS_VERSION &&
     typeof plan.requestId === 'string' && plan.requestId.length > 0 &&
@@ -1021,6 +1073,131 @@ function observationTargetPosition(targetId) {
   if (targetId === 'light-shallows.caustics') return new THREE.Vector3(-0.52, 1.08, -2.6);
   if (targetId === 'light-shallows.surface-current') return new THREE.Vector3(0.82, 1.42, -3.1);
   return null;
+}
+
+/**
+ * 卡片使用不参与 CSS transform 的布局顶点判断主体是否仍在其上方。F-040
+ * 已把确认对象留在中部，这里把这一视觉承诺转成可审计的 renderer 回执。
+ */
+function isPrimarySubjectClearOfObservationCard(card) {
+  const targetPosition = observationTargetPosition(card.targetId);
+  if (!targetPosition || !camera || !observationCard || !observationCardPanel) return false;
+  const projected = targetPosition.clone().project(camera);
+  if (projected.z < -1 || projected.z > 1) return false;
+  const targetY = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+  const cardTop = observationCard.offsetTop + observationCardPanel.offsetTop;
+  return targetY < cardTop - 16;
+}
+
+function presentObservationCard(card) {
+  if (!isValidObservationCard(card)) throw new Error('观察卡命令越出渲染器边界。');
+  if (isObservationFocusActive()) throw new Error('观察聚焦尚未完成，不能提前显示观察卡。');
+  if (isObservationCardActive()) throw new Error('上一张观察卡尚未收起。');
+  const pose = observationCardPoseSnapshot();
+  if (!pose || !isLocalObservationActive()) throw new Error('观察卡缺少可保持的用户观察位置。');
+  if (!observationCard || !observationCardPanel || !observationCardEnvironment || !observationCardName ||
+      !observationCardFeature || !observationCardQuestion || !observationCardScience || !observationCardQuestionAction) {
+    throw new Error('观察卡 DOM 尚未就绪。');
+  }
+  observationCardEnvironment.textContent = card.environment;
+  observationCardName.textContent = card.name;
+  observationCardFeature.textContent = card.feature;
+  observationCardQuestion.textContent = card.questionPrompt;
+  observationCardScience.setAttribute('aria-label', `查看${card.name}的科学资料`);
+  observationCardQuestionAction.setAttribute('aria-label', `向${card.name}提问`);
+  state.observationCard = {
+    phase: 'visible',
+    card,
+    presentedViewRevision: state.localObservation.viewRevision,
+    presentedPose: pose
+  };
+  observationCard.classList.add('active');
+  observationCard.setAttribute('aria-hidden', 'false');
+  hotspot.style.pointerEvents = 'none';
+  gestureCopy.style.opacity = '0';
+  const primarySubjectClear = isPrimarySubjectClearOfObservationCard(card);
+  if (!primarySubjectClear) {
+    observationCard.classList.remove('active');
+    observationCard.setAttribute('aria-hidden', 'true');
+    hotspot.style.pointerEvents = '';
+    gestureCopy.style.opacity = '';
+    state.observationCard = { phase: 'hidden', card: null, presentedViewRevision: 0, presentedPose: null };
+    throw new Error('底部观察卡会遮挡当前主体。');
+  }
+  addEvent('observation-card-presented', {
+    cardId: card.cardId,
+    targetId: card.targetId,
+    targetKind: card.targetKind,
+    userViewRevision: state.localObservation.viewRevision,
+    primarySubjectClear
+  });
+  detail.textContent = `正在观察：${card.name}`;
+  return {
+    version: OBSERVATION_CARD_VERSION,
+    type: 'observation-card-presented',
+    cardId: card.cardId,
+    requestId: card.requestId,
+    sceneId: card.sceneId,
+    targetId: card.targetId,
+    nameVisible: true,
+    environmentVisible: true,
+    featureVisible: true,
+    scienceEntryVisible: true,
+    questionEntryVisible: true,
+    primarySubjectClear,
+    userViewRevision: state.localObservation.viewRevision
+  };
+}
+
+function dismissObservationCard(dismissal) {
+  if (!isObservationCardActive() || !['blank-tap', 'swipe-down'].includes(dismissal)) return false;
+  const active = state.observationCard;
+  const card = active.card;
+  const poseAfter = observationCardPoseSnapshot();
+  const userViewRevisionAfter = state.localObservation.viewRevision;
+  const preservedPose = isSameObservationCardPose(active.presentedPose, poseAfter) &&
+    active.presentedViewRevision === userViewRevisionAfter;
+  observationCard?.classList.remove('active');
+  observationCard?.setAttribute('aria-hidden', 'true');
+  hotspot.style.pointerEvents = '';
+  gestureCopy.style.opacity = '';
+  state.observationCard = { phase: 'hidden', card: null, presentedViewRevision: 0, presentedPose: null };
+  const event = {
+    version: OBSERVATION_CARD_VERSION,
+    type: 'observation-card-dismissed',
+    cardId: card.cardId,
+    requestId: card.requestId,
+    sceneId: card.sceneId,
+    targetId: card.targetId,
+    dismissal,
+    userViewRevisionBefore: active.presentedViewRevision,
+    userViewRevisionAfter,
+    cardVisible: false,
+    preservedPose
+  };
+  addEvent('observation-card-dismissed', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  detail.textContent = '回到纯海洋';
+  return preservedPose;
+}
+
+function requestObservationCardAction(action) {
+  if (!isObservationCardActive() || (action !== 'science' && action !== 'question')) return false;
+  const card = state.observationCard.card;
+  const actionId = action === 'science' ? card.scienceActionId : card.questionActionId;
+  const event = {
+    version: OBSERVATION_CARD_VERSION,
+    type: 'observation-card-action-requested',
+    cardId: card.cardId,
+    requestId: card.requestId,
+    sceneId: card.sceneId,
+    targetId: card.targetId,
+    action,
+    actionId
+  };
+  addEvent('observation-card-action-requested', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  return true;
 }
 
 function updateObservationFocusVisual(targetPosition) {
@@ -1158,6 +1335,9 @@ function receiveRendererCommand(rawCommand) {
     if (command.type === 'begin-observation-focus') {
       failureMarker = 'DEEPSEA_F040_FOCUS_COMMAND_FAILED';
     }
+    if (command.type === 'present-observation-card') {
+      failureMarker = 'DEEPSEA_F041_CARD_COMMAND_FAILED';
+    }
     if (command.version !== 1 || typeof command.type !== 'string' ||
         typeof command.requestId !== 'string' || typeof command.sceneId !== 'string') {
       throw new Error('渲染器命令缺少版本化 envelope。');
@@ -1212,6 +1392,13 @@ function receiveRendererCommand(rawCommand) {
         targetId: command.plan.targetId,
         targetKind: command.plan.targetKind
       });
+    }
+    if (command.type === 'present-observation-card') {
+      if (command.sceneId !== command.card?.sceneId || command.objectId !== command.card?.targetId ||
+          command.requestId !== command.card?.requestId) {
+        throw new Error('观察卡命令的 envelope 与卡片内容不一致。');
+      }
+      return JSON.stringify(presentObservationCard(command.card));
     }
     if (command.type === 'focus-object') {
       const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
@@ -1334,6 +1521,7 @@ function bindInteraction() {
   const pointer = new THREE.Vector2();
   let firstDescentPointer = null;
   let localObservationPointer = null;
+  let observationCardCanvasPointer = null;
   const focusPointers = new Map();
   let focusPinchDistance = null;
   let focusTouchPinchDistance = null;
@@ -1444,6 +1632,11 @@ function bindInteraction() {
       firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
       return;
     }
+    if (isObservationCardActive()) {
+      observationCardCanvasPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      canvas.setPointerCapture?.(event.pointerId);
+      return;
+    }
     if (isObservationFocusActive()) {
       focusPointers.set(event.pointerId, {
         startX: event.clientX,
@@ -1469,6 +1662,7 @@ function bindInteraction() {
     canvas.setPointerCapture?.(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (observationCardCanvasPointer?.id === event.pointerId) return;
     if (focusPointers.has(event.pointerId)) {
       if (updateFocusPointer(event)) event.preventDefault();
       return;
@@ -1484,6 +1678,18 @@ function bindInteraction() {
         reportFirstDescentGesture(horizontalDistancePx, verticalDistancePx);
       }
       firstDescentPointer = null;
+      return;
+    }
+    if (observationCardCanvasPointer?.id === event.pointerId) {
+      const horizontalDistancePx = Math.abs(event.clientX - observationCardCanvasPointer.x);
+      const verticalDistancePx = event.clientY - observationCardCanvasPointer.y;
+      observationCardCanvasPointer = null;
+      if (verticalDistancePx >= OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX &&
+          verticalDistancePx >= horizontalDistancePx) {
+        dismissObservationCard('swipe-down');
+      } else if (Math.hypot(horizontalDistancePx, verticalDistancePx) < LOCAL_OBSERVATION_DRAG_THRESHOLD_PX) {
+        dismissObservationCard('blank-tap');
+      }
       return;
     }
     if (focusPointers.has(event.pointerId)) {
@@ -1512,6 +1718,7 @@ function bindInteraction() {
   canvas.addEventListener('pointercancel', () => {
     localObservationPointer = null;
     firstDescentPointer = null;
+    observationCardCanvasPointer = null;
     focusPointers.clear();
     focusPinchDistance = null;
     focusTouchPinchDistance = null;
@@ -1541,7 +1748,44 @@ function bindInteraction() {
     if (wasTouchPinch) focusTouchPinchSettledAt = Date.now();
   }, { passive: false });
   hotspot.addEventListener('click', () => {
-    if (state.firstDescent.phase === 'completed') reportSelection('caribbean-reef-shark');
+    if (state.firstDescent.phase === 'completed' && !isObservationCardActive()) {
+      reportSelection('caribbean-reef-shark');
+    }
+  });
+
+  let observationCardPanelPointer = null;
+  observationCardPanel?.addEventListener('pointerdown', (event) => {
+    if (!isObservationCardActive()) return;
+    observationCardPanelPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    observationCardPanel?.setPointerCapture?.(event.pointerId);
+    event.stopPropagation();
+  });
+  observationCardPanel?.addEventListener('pointermove', (event) => {
+    if (observationCardPanelPointer?.id !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  observationCardPanel?.addEventListener('pointerup', (event) => {
+    if (observationCardPanelPointer?.id !== event.pointerId) return;
+    const horizontalDistancePx = Math.abs(event.clientX - observationCardPanelPointer.x);
+    const verticalDistancePx = event.clientY - observationCardPanelPointer.y;
+    observationCardPanelPointer = null;
+    if (verticalDistancePx >= OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX &&
+        verticalDistancePx >= horizontalDistancePx) {
+      dismissObservationCard('swipe-down');
+    }
+    event.stopPropagation();
+  });
+  observationCardPanel?.addEventListener('pointercancel', () => {
+    observationCardPanelPointer = null;
+  });
+  observationCardScience?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    requestObservationCardAction('science');
+  });
+  observationCardQuestionAction?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    requestObservationCardAction('question');
   });
 }
 

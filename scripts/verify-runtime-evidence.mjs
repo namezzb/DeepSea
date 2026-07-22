@@ -144,6 +144,57 @@ if (logPath) {
     console.log(`观察聚焦证据通过：${observationFocusEvidence.targetId} 主角归属、` +
       `pinch 不少于 ${observationFocusEvidence.minimumZoomGestures} 次、自然归还控制、零自动姿态写入且未请求观察卡。`);
   }
+  const observationCardEvidence = runtime.observationCardEvidence;
+  if (observationCardEvidence) {
+    const presentationRegex = new RegExp(observationCardEvidence.presentationPattern, 'g');
+    const presentedCardIds = new Set();
+    let presented = false;
+    let presentationMatch;
+    while ((presentationMatch = presentationRegex.exec(log)) !== null) {
+      const targetId = presentationMatch[1];
+      const cardId = presentationMatch[3];
+      const nameVisible = Number(presentationMatch[4]);
+      const environmentVisible = Number(presentationMatch[5]);
+      const featureVisible = Number(presentationMatch[6]);
+      const scienceEntryVisible = Number(presentationMatch[7]);
+      const questionEntryVisible = Number(presentationMatch[8]);
+      const unobscured = presentationMatch[9] === 'true';
+      if (targetId === observationCardEvidence.targetId && nameVisible === 1 && environmentVisible === 1 &&
+          featureVisible === 1 && scienceEntryVisible === 1 && questionEntryVisible === 1 && unobscured) {
+        presented = true;
+        presentedCardIds.add(cardId);
+      }
+    }
+    if (!presented) {
+      console.error('运行证据失败：F-041 未证明名称、环境、特征、两个入口与主体无遮挡同时成立。');
+      process.exit(1);
+    }
+
+    const dismissalRegex = new RegExp(observationCardEvidence.dismissalPattern, 'g');
+    const dismissalKinds = new Set();
+    let validDismissalCount = 0;
+    let dismissalMatch;
+    while ((dismissalMatch = dismissalRegex.exec(log)) !== null) {
+      const targetId = dismissalMatch[1];
+      const cardId = dismissalMatch[2];
+      const dismissal = dismissalMatch[3];
+      const viewBefore = Number(dismissalMatch[4]);
+      const viewAfter = Number(dismissalMatch[5]);
+      const stillVisible = dismissalMatch[6] === 'true';
+      if (targetId === observationCardEvidence.targetId && presentedCardIds.has(cardId) &&
+          viewBefore === viewAfter && !stillVisible) {
+        validDismissalCount += 1;
+        dismissalKinds.add(dismissal);
+      }
+    }
+    if (validDismissalCount < observationCardEvidence.minimumDismissals ||
+        !dismissalKinds.has('blank-tap') || !dismissalKinds.has('swipe-down')) {
+      console.error('运行证据失败：F-041 未证明空白点按与下滑均能原处收起观察卡。');
+      process.exit(1);
+    }
+    console.log(`观察卡证据通过：${observationCardEvidence.targetId} 已显示轻量内容和两个入口，` +
+      `${validDismissalCount} 次原处收起覆盖空白点按与下滑。`);
+  }
 } else if ((runtime.rangeProbes ?? []).length > 0) {
   console.error('运行证据失败：范围探针需要 hilog。');
   process.exit(1);

@@ -119,6 +119,20 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     }
     new RegExp(observationFocusEvidence.completionPattern, 'g');
   }
+  const observationCardEvidence = runtime.observationCardEvidence;
+  if (featureId === 'F-041' && !observationCardEvidence) {
+    throw new Error('F-041 必须声明 observationCardEvidence，验证轻量内容、主体无遮挡与原处收起。');
+  }
+  if (observationCardEvidence) {
+    if (featureId !== 'F-041' || !/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(observationCardEvidence.targetId ?? '') ||
+        !Number.isInteger(observationCardEvidence.minimumDismissals) ||
+        observationCardEvidence.minimumDismissals < 1 || !observationCardEvidence.presentationPattern ||
+        !observationCardEvidence.dismissalPattern) {
+      throw new Error(`${featureId} 的 observationCardEvidence 无效。`);
+    }
+    new RegExp(observationCardEvidence.presentationPattern, 'g');
+    new RegExp(observationCardEvidence.dismissalPattern, 'g');
+  }
 }
 
 console.log('测试清单校验通过。');

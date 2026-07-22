@@ -365,7 +365,8 @@
         "deepsea-g0-web",
         "deepsea-f012-status",
         "deepsea-f030-status",
-        "deepsea-f030-view-status"
+        "deepsea-f030-view-status",
+        "deepsea-f030-renderer-status"
       ],
       "runtime": {
         "requiredTexts": [
@@ -441,6 +442,57 @@
         },
         "forbiddenLogPatterns": [
           "DEEPSEA_F040_(FOCUS_(FAILED|EVENT_REJECTED|COMMAND_FAILED))",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-041": {
+      "title": "轻量观察卡与原处收起",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f040-status",
+        "deepsea-f041-status"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "局部环视已就绪",
+          "观察卡等待聚焦完成",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F041_CARD_PRESENTED",
+          "DEEPSEA_F041_CARD_DISMISSED",
+          "DEEPSEA_F041_UI_CARD_AND_DISMISS_COMPLETED"
+        ],
+        "observationCardEvidence": {
+          "targetId": "light-shallows.hero.caribbean-reef-shark",
+          "minimumDismissals": 2,
+          "presentationPattern": "DEEPSEA_F041_CARD_PRESENTED target=([a-z0-9.-]+) kind=(hero|group|phenomenon) card=([a-z0-9.-]+) name=([0-9]+) environment=([0-9]+) feature=([0-9]+) science=([0-9]+) question=([0-9]+) unobscured=(true|false)",
+          "dismissalPattern": "DEEPSEA_F041_CARD_DISMISSED target=([a-z0-9.-]+) card=([a-z0-9.-]+) dismissal=(blank-tap|swipe-down) view=([0-9]+)->([0-9]+) visible=(true|false)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F041_CARD_(PRESENT_FAILED|EVENT_REJECTED|COMMAND_FAILED)",
           "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
