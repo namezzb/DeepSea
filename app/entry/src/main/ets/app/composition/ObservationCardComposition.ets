@@ -9,6 +9,10 @@ import {
   validateObservationCardDismissal
 } from '../../features/observation/domain/ObservationCard';
 import {
+  createObservationCardScienceEntryIntent,
+  ObservationCardScienceEntryIntent
+} from '../../features/observation/application/contracts/ObservationCardScienceEntry';
+import {
   decodeObservationCardRuntimeEvent,
   ObservationCardRuntimeEvent
 } from '../../features/observation/application/ports/ObservationCardRenderer';
@@ -49,6 +53,12 @@ export class LightShallowsObservationCardSession {
     }
     validateObservationCardActionRequest(card, event as ObservationCardActionRequest);
     return event;
+  }
+
+  /** 只把已校验的科学入口公开给 knowledge，不泄漏当前卡片实体。 */
+  createScienceEntryIntent(request: ObservationCardActionRequest): ObservationCardScienceEntryIntent {
+    if (this.activeCard === null) throw new Error('科学资料入口不属于当前观察卡。');
+    return createObservationCardScienceEntryIntent(this.activeCard, request);
   }
 
   getActiveCard(): ObservationCard | null {

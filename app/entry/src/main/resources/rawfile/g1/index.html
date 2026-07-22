@@ -66,6 +66,38 @@
         </article>
       </section>
 
+      <section id="science-sheet" class="science-sheet" aria-live="polite" aria-hidden="true">
+        <article id="science-sheet-panel" class="science-sheet-panel" aria-label="科学展开层">
+          <header class="science-sheet-header">
+            <p>来自观察卡 · <span id="science-sheet-target"></span></p>
+            <button id="science-sheet-close" type="button">返回观察卡</button>
+          </header>
+          <dl class="science-sheet-facts">
+            <div>
+              <dt>学名</dt>
+              <dd id="science-sheet-scientific-name"></dd>
+            </div>
+            <div>
+              <dt>典型深度</dt>
+              <dd id="science-sheet-typical-depth"></dd>
+            </div>
+            <div>
+              <dt>出处</dt>
+              <dd id="science-sheet-source-name"></dd>
+            </div>
+            <div class="science-sheet-meta">
+              <dt>更新</dt>
+              <dd id="science-sheet-updated-at"></dd>
+              <dt>审核</dt>
+              <dd id="science-sheet-review-status"></dd>
+            </div>
+          </dl>
+          <a id="science-sheet-source-link" class="science-sheet-source-link" href="https://deepsea.local" rel="noopener">查看出处链接</a>
+          <p id="science-sheet-source-url" class="science-sheet-source-url"></p>
+          <p id="science-sheet-editorial-context" class="science-sheet-editorial-context"></p>
+        </article>
+      </section>
+
       <section class="compatibility-contract" aria-live="polite">
         <strong id="gate-summary">正在验证离线三维链路</strong>
         <span id="fps-badge">-- fps · frames 0</span>

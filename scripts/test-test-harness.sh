@@ -113,6 +113,27 @@ fi
 
 echo "观察卡门禁受控故障验证通过：内容、入口、主体无遮挡与原处收起均被校验"
 
+printf '%s' '{"features":{"SCIENCE":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["SHEET_PRESENTED","SOURCE_LINK","SHEET_DISMISSED"],"forbiddenLogPatterns":["FATAL"],"scienceSheetEvidence":{"targetId":"light-shallows.hero.caribbean-reef-shark","contentId":"species.carcharhinus-perezi","sourceId":"source.fishbase.carcharhinus-perezi-depth","sourceUrl":"https://www.fishbase.se/summary/Carcharhinus-perezi.html","reviewStatus":"internal-only","presentationPattern":"SHEET_PRESENTED target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) content=([a-z0-9.-]+) scientificName=([0-9]+) typicalDepth=([0-9]+) source=([0-9]+) updated=([0-9]+) review=([a-z-]+) editorial=([0-9]+) cardVisible=(true|false) sheetVisible=(true|false) view=([0-9]+)","sourcePattern":"SOURCE_LINK target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) source=([a-z0-9.-]+) url=(https://[^\\s]+)","dismissalPattern":"SHEET_DISMISSED target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) view=([0-9]+)->([0-9]+) cardVisible=(true|false) sheetVisible=(true|false)"}}}}}' > "$TMP/science-manifest.json"
+printf '%s\n' \
+  'SHEET_PRESENTED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 content=species.carcharhinus-perezi scientificName=1 typicalDepth=1 source=1 updated=1 review=internal-only editorial=1 cardVisible=true sheetVisible=true view=5' \
+  'SOURCE_LINK target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 source=source.fishbase.carcharhinus-perezi-depth url=https://www.fishbase.se/summary/Carcharhinus-perezi.html' \
+  'SHEET_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 view=5->5 cardVisible=true sheetVisible=false' \
+  > "$TMP/science-good.log"
+printf '%s\n' \
+  'SHEET_PRESENTED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 content=species.carcharhinus-perezi scientificName=1 typicalDepth=1 source=1 updated=1 review=internal-only editorial=1 cardVisible=true sheetVisible=true view=5' \
+  'SOURCE_LINK target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 source=source.fishbase.carcharhinus-perezi-depth url=https://www.fishbase.se/summary/Carcharhinus-perezi.html' \
+  'SHEET_DISMISSED target=light-shallows.hero.caribbean-reef-shark card=observation-card.selection-card-1 sheet=science-sheet.observation-card.selection-card-1 view=5->6 cardVisible=true sheetVisible=false' \
+  > "$TMP/science-revised-view.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/science-manifest.json" SCIENCE \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/science-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/science-manifest.json" SCIENCE \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/science-revised-view.log" >/dev/null 2>&1; then
+  echo "错误：科学展开门禁接受了改写观察视角后的返回" >&2
+  exit 1
+fi
+
+echo "科学展开门禁受控故障验证通过：事实、出处链接与原卡原处返回均被校验"
+
 printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
   > "$TMP/frame-manifest.json"
 node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'

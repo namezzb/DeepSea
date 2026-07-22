@@ -195,6 +195,84 @@ if (logPath) {
     console.log(`观察卡证据通过：${observationCardEvidence.targetId} 已显示轻量内容和两个入口，` +
       `${validDismissalCount} 次原处收起覆盖空白点按与下滑。`);
   }
+  const scienceSheetEvidence = runtime.scienceSheetEvidence;
+  if (scienceSheetEvidence) {
+    const presentationRegex = new RegExp(scienceSheetEvidence.presentationPattern, 'g');
+    const presentedSheets = new Map();
+    let presentationMatch;
+    while ((presentationMatch = presentationRegex.exec(log)) !== null) {
+      const targetId = presentationMatch[1];
+      const cardId = presentationMatch[2];
+      const sheetId = presentationMatch[3];
+      const contentId = presentationMatch[4];
+      const scientificNameVisible = Number(presentationMatch[5]);
+      const typicalDepthVisible = Number(presentationMatch[6]);
+      const sourceVisible = Number(presentationMatch[7]);
+      const updatedAtVisible = Number(presentationMatch[8]);
+      const reviewStatus = presentationMatch[9];
+      const editorialContextVisible = Number(presentationMatch[10]);
+      const cardVisible = presentationMatch[11] === 'true';
+      const sheetVisible = presentationMatch[12] === 'true';
+      const userViewRevision = Number(presentationMatch[13]);
+      if (targetId === scienceSheetEvidence.targetId && contentId === scienceSheetEvidence.contentId &&
+          scientificNameVisible === 1 && typicalDepthVisible === 1 && sourceVisible === 1 &&
+          updatedAtVisible === 1 && reviewStatus === scienceSheetEvidence.reviewStatus &&
+          editorialContextVisible === 1 && cardVisible && sheetVisible &&
+          Number.isInteger(userViewRevision) && userViewRevision >= 0) {
+        presentedSheets.set(sheetId, { cardId, userViewRevision });
+      }
+    }
+    if (presentedSheets.size === 0) {
+      console.error('运行证据失败：F-042 未证明学名、典型深度、出处、更新时间、审核状态与策展边界同时可见。');
+      process.exit(1);
+    }
+
+    const sourceRegex = new RegExp(scienceSheetEvidence.sourcePattern, 'g');
+    const sourceRequestedSheets = new Set();
+    let sourceMatch;
+    while ((sourceMatch = sourceRegex.exec(log)) !== null) {
+      const targetId = sourceMatch[1];
+      const cardId = sourceMatch[2];
+      const sheetId = sourceMatch[3];
+      const sourceId = sourceMatch[4];
+      const sourceUrl = sourceMatch[5];
+      const presentation = presentedSheets.get(sheetId);
+      if (targetId === scienceSheetEvidence.targetId && sourceId === scienceSheetEvidence.sourceId &&
+          sourceUrl === scienceSheetEvidence.sourceUrl && presentation?.cardId === cardId) {
+        sourceRequestedSheets.add(sheetId);
+      }
+    }
+    if (sourceRequestedSheets.size === 0) {
+      console.error('运行证据失败：F-042 未证明已呈现资料的可查看出处链接。');
+      process.exit(1);
+    }
+
+    const dismissalRegex = new RegExp(scienceSheetEvidence.dismissalPattern, 'g');
+    let returnedToCard = false;
+    let dismissalMatch;
+    while ((dismissalMatch = dismissalRegex.exec(log)) !== null) {
+      const targetId = dismissalMatch[1];
+      const cardId = dismissalMatch[2];
+      const sheetId = dismissalMatch[3];
+      const viewBefore = Number(dismissalMatch[4]);
+      const viewAfter = Number(dismissalMatch[5]);
+      const cardVisible = dismissalMatch[6] === 'true';
+      const sheetVisible = dismissalMatch[7] === 'true';
+      const presentation = presentedSheets.get(sheetId);
+      if (targetId === scienceSheetEvidence.targetId && sourceRequestedSheets.has(sheetId) &&
+          presentation?.cardId === cardId && presentation.userViewRevision === viewBefore &&
+          viewBefore === viewAfter && cardVisible && !sheetVisible) {
+        returnedToCard = true;
+        break;
+      }
+    }
+    if (!returnedToCard) {
+      console.error('运行证据失败：F-042 未证明关闭科学资料后回到同一观察卡且观察位置不变。');
+      process.exit(1);
+    }
+    console.log(`科学展开证据通过：${scienceSheetEvidence.contentId} 已展示可追溯事实、` +
+      `离线出处链接，并在同一观察版本返回原卡。`);
+  }
 } else if ((runtime.rangeProbes ?? []).length > 0) {
   console.error('运行证据失败：范围探针需要 hilog。');
   process.exit(1);

@@ -305,6 +305,78 @@ export default function abilityTest() {
       done();
     });
 
+    it('opens traceable science from the real card and returns to the same card in place', 0, async (done: Function) => {
+      const driver = Driver.create();
+      const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
+      await hotspot.click();
+      const cardPresented: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        8000
+      );
+      expect(cardPresented !== undefined).assertTrue();
+
+      const displaySize = await driver.getDisplaySize();
+      // ArkWeb 资料按钮没有稳定的 ArkUI 节点；这里在已确认卡片出现后，以
+      // 真机坐标点击其左半按钮，不能通过 JS 注入绕过用户主动入口。
+      await driver.click(
+        Math.floor(displaySize.x * 0.28),
+        Math.floor(displaySize.y * 0.94)
+      );
+      const sheetPresented: Component = await waitForExactText(
+        driver,
+        'deepsea-f042-status',
+        '科学资料：加勒比礁鲨',
+        5000
+      );
+      expect(sheetPresented !== undefined).assertTrue();
+
+      // 动态资料层的链接可从 ArkWeb 无障碍树取得；仍以真实触摸执行，且它
+      // 只确认可查看的 URL，不把第三方网站变成运行时依赖。
+      const sourceLink: Component = await driver.waitForComponent(ON.text('查看出处链接'), 5000);
+      await sourceLink.click();
+      const sourceRequested: Component = await waitForExactText(
+        driver,
+        'deepsea-f042-status',
+        '科学资料出处链接已确认：加勒比礁鲨',
+        5000
+      );
+      expect(sourceRequested !== undefined).assertTrue();
+
+      const returnToCard: Component = await driver.waitForComponent(ON.text('返回观察卡'), 5000);
+      await returnToCard.click();
+      const returnedToCard: Component = await waitForExactText(
+        driver,
+        'deepsea-f042-status',
+        '科学资料已返回观察卡：加勒比礁鲨',
+        5000
+      );
+      expect(returnedToCard !== undefined).assertTrue();
+      const cardStillActive: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        5000
+      );
+      expect(cardStillActive !== undefined).assertTrue();
+
+      // 清理卡片，保持随后 F-012 的真实局部环视用例独立。
+      await driver.click(
+        Math.floor(displaySize.x * 0.83),
+        Math.floor(displaySize.y * 0.42)
+      );
+      const cardDismissed: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已收起，原处观察继续',
+        5000
+      );
+      expect(cardDismissed !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F042_UI_SHEET_AND_RETURN_COMPLETED');
+      done();
+    });
+
     // F-030 必须先用一段未被其他横向环视消费过的生态访问验证观赏保障；
     // 随后的 F-012 用例仍覆盖边界，但不能抢先触发一次 dwell/presentation。
     it('keeps local observation inside a bounded one-hand orbit', 0, async (done: Function) => {

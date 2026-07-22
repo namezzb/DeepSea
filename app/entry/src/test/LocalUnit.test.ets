@@ -37,6 +37,7 @@ import {
 } from '../main/ets/features/ecology/domain/LayeredEcology';
 import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservation';
 import { LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservationCards';
+import { createObservationCardScienceEntryIntent } from '../main/ets/features/observation/application/contracts/ObservationCardScienceEntry';
 import { createObservationFocusCompletion } from '../main/ets/features/observation/application/contracts/ObservationFocusCompletion';
 import {
   ObservationCard,
@@ -54,6 +55,21 @@ import {
   ObservationFocusStarted
 } from '../main/ets/features/observation/application/ports/ObservationFocusRenderer';
 import { PresentObservationCard } from '../main/ets/features/observation/application/usecases/ObservationCardUseCases';
+import { LIGHT_SHALLOWS_SCIENCE_RECORDS } from '../main/ets/features/knowledge/application/contracts/LightShallowsScienceRecords';
+import {
+  ScienceSheet,
+  ScienceSheetDismissal,
+  validateScienceSheetDismissal,
+  validateScienceSourceLinkRequest
+} from '../main/ets/features/knowledge/domain/ScienceSheet';
+import {
+  ScienceSheetPresented,
+  ScienceSheetRenderer
+} from '../main/ets/features/knowledge/application/ports/ScienceSheetRenderer';
+import {
+  OpenScienceSheet,
+  ScienceSheetPresentation
+} from '../main/ets/features/knowledge/application/usecases/ScienceSheetUseCases';
 import { BeginObservationFocus } from '../main/ets/features/observation/application/usecases/ObservationFocusUseCases';
 import { ObservationFocusPlan } from '../main/ets/features/observation/domain/ObservationFocus';
 
@@ -199,6 +215,33 @@ class FakeObservationCardRenderer implements ObservationCardRenderer {
       scienceEntryVisible: true,
       questionEntryVisible: true,
       primarySubjectClear: true,
+      userViewRevision: 5
+    };
+  }
+}
+
+class FakeScienceSheetRenderer implements ScienceSheetRenderer {
+  latestSheet: ScienceSheet | null = null;
+
+  async present(sheet: ScienceSheet): Promise<ScienceSheetPresented> {
+    this.latestSheet = sheet;
+    return {
+      version: 1,
+      type: 'science-sheet-presented',
+      sheetId: sheet.sheetId,
+      cardId: sheet.cardId,
+      requestId: sheet.requestId,
+      sceneId: sheet.sceneId,
+      targetId: sheet.targetId,
+      scientificNameVisible: true,
+      typicalDepthVisible: true,
+      sourceNameVisible: true,
+      sourceLinkVisible: true,
+      updatedAtVisible: true,
+      reviewStatusVisible: true,
+      editorialContextVisible: true,
+      cardVisible: true,
+      sheetVisible: true,
       userViewRevision: 5
     };
   }
@@ -523,6 +566,127 @@ export default function localUnitTest() {
         revisedViewRejected = true;
       }
       expect(revisedViewRejected).assertTrue();
+      done();
+    });
+
+    it('opens traceable science only from the active card and returns to that card at the same view', 0, async (done: Function) => {
+      const cardRenderer: FakeObservationCardRenderer = new FakeObservationCardRenderer();
+      const cardPresenter: PresentObservationCard = new PresentObservationCard(cardRenderer);
+      const card: ObservationCard | null = await cardPresenter.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        createObservationFocusCompletion(
+          'selection-science-hero-1',
+          'light-shallows',
+          'light-shallows.hero.caribbean-reef-shark',
+          'hero',
+          0,
+          0,
+          true,
+          false,
+          'elapsed'
+        )
+      );
+      expect(card !== null).assertTrue();
+      const heroCard: ObservationCard = card as ObservationCard;
+      const intent = createObservationCardScienceEntryIntent(heroCard, {
+        version: 1,
+        type: 'observation-card-action-requested',
+        cardId: heroCard.cardId,
+        requestId: heroCard.requestId,
+        sceneId: heroCard.sceneId,
+        targetId: heroCard.targetId,
+        action: 'science',
+        actionId: heroCard.scienceActionId
+      });
+      const renderer: FakeScienceSheetRenderer = new FakeScienceSheetRenderer();
+      const open: OpenScienceSheet = new OpenScienceSheet(renderer);
+      const presentation = await open.execute(LIGHT_SHALLOWS_SCIENCE_RECORDS, intent);
+      expect(presentation !== null).assertTrue();
+      const sciencePresentation: ScienceSheetPresentation = presentation as ScienceSheetPresentation;
+      const sheet: ScienceSheet = sciencePresentation.sheet;
+      expect(sheet.contentId).assertEqual('species.carcharhinus-perezi');
+      expect(sheet.scientificName).assertEqual('Carcharhinus perezi (Poey, 1876)');
+      expect(sheet.typicalDepth.includes('1–35 m')).assertTrue();
+      expect(sheet.sourceId).assertEqual('source.fishbase.carcharhinus-perezi-depth');
+      expect(sheet.reviewStatus).assertEqual('internal-only');
+      expect(sheet.editorialContext.includes('不表示')).assertTrue();
+      expect(renderer.latestSheet?.sheetId).assertEqual(`science-sheet.${heroCard.cardId}`);
+
+      validateScienceSourceLinkRequest(sheet, {
+        version: 1,
+        type: 'science-source-link-requested',
+        sheetId: sheet.sheetId,
+        cardId: sheet.cardId,
+        requestId: sheet.requestId,
+        sceneId: sheet.sceneId,
+        targetId: sheet.targetId,
+        sourceId: sheet.sourceId,
+        sourceUrl: sheet.sourceUrl
+      });
+      const dismissal: ScienceSheetDismissal = {
+        version: 1,
+        type: 'science-sheet-dismissed',
+        sheetId: sheet.sheetId,
+        cardId: sheet.cardId,
+        requestId: sheet.requestId,
+        sceneId: sheet.sceneId,
+        targetId: sheet.targetId,
+        userViewRevisionBefore: sciencePresentation.userViewRevision,
+        userViewRevisionAfter: sciencePresentation.userViewRevision,
+        cardVisible: true,
+        sheetVisible: false
+      };
+      validateScienceSheetDismissal(sheet, dismissal);
+
+      let revisedViewRejected: boolean = false;
+      try {
+        validateScienceSheetDismissal(sheet, {
+          version: dismissal.version,
+          type: dismissal.type,
+          sheetId: dismissal.sheetId,
+          cardId: dismissal.cardId,
+          requestId: dismissal.requestId,
+          sceneId: dismissal.sceneId,
+          targetId: dismissal.targetId,
+          userViewRevisionBefore: dismissal.userViewRevisionBefore,
+          userViewRevisionAfter: dismissal.userViewRevisionAfter + 1,
+          cardVisible: dismissal.cardVisible,
+          sheetVisible: dismissal.sheetVisible
+        });
+      } catch (_error) {
+        revisedViewRejected = true;
+      }
+      expect(revisedViewRejected).assertTrue();
+
+      const group: ObservationCard | null = await cardPresenter.execute(
+        LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG,
+        createObservationFocusCompletion(
+          'selection-science-group-1',
+          'light-shallows',
+          'light-shallows.school.european-anchovy',
+          'group',
+          0,
+          0,
+          true,
+          false,
+          'elapsed'
+        )
+      );
+      expect(group !== null).assertTrue();
+      const groupCard: ObservationCard = group as ObservationCard;
+      const unavailable = await open.execute(LIGHT_SHALLOWS_SCIENCE_RECORDS,
+        createObservationCardScienceEntryIntent(groupCard, {
+          version: 1,
+          type: 'observation-card-action-requested',
+          cardId: groupCard.cardId,
+          requestId: groupCard.requestId,
+          sceneId: groupCard.sceneId,
+          targetId: groupCard.targetId,
+          action: 'science',
+          actionId: groupCard.scienceActionId
+        })
+      );
+      expect(unavailable === null).assertTrue();
       done();
     });
 

@@ -24,6 +24,7 @@ const OBSERVATION_FOCUS_VERSION = 1;
 const OBSERVATION_FOCUS_DRAG_CANCEL_THRESHOLD_PX = 12;
 const OBSERVATION_CARD_VERSION = 1;
 const OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX = 42;
+const SCIENCE_SHEET_VERSION = 1;
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -100,6 +101,12 @@ const state = {
     presentedViewRevision: 0,
     presentedPose: null
   },
+  scienceSheet: {
+    phase: 'hidden',
+    sheet: null,
+    presentedViewRevision: 0,
+    presentedPose: null
+  },
   ecology: {
     phase: 'unconfigured',
     programId: '',
@@ -129,6 +136,18 @@ const observationCardFeature = document.querySelector('#observation-card-feature
 const observationCardQuestion = document.querySelector('#observation-card-question > span:last-child');
 const observationCardScience = document.querySelector('#observation-card-science');
 const observationCardQuestionAction = document.querySelector('#observation-card-question-action');
+const scienceSheet = document.querySelector('#science-sheet');
+const scienceSheetPanel = document.querySelector('#science-sheet-panel');
+const scienceSheetTarget = document.querySelector('#science-sheet-target');
+const scienceSheetScientificName = document.querySelector('#science-sheet-scientific-name');
+const scienceSheetTypicalDepth = document.querySelector('#science-sheet-typical-depth');
+const scienceSheetSourceName = document.querySelector('#science-sheet-source-name');
+const scienceSheetUpdatedAt = document.querySelector('#science-sheet-updated-at');
+const scienceSheetReviewStatus = document.querySelector('#science-sheet-review-status');
+const scienceSheetSourceLink = document.querySelector('#science-sheet-source-link');
+const scienceSheetSourceUrl = document.querySelector('#science-sheet-source-url');
+const scienceSheetEditorialContext = document.querySelector('#science-sheet-editorial-context');
+const scienceSheetClose = document.querySelector('#science-sheet-close');
 const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
@@ -519,6 +538,13 @@ function snapshot() {
         zoomGestureCount: state.observationFocus.zoomGestureCount,
         preservesUserPose: true,
         cardRequested: false
+      },
+      scienceSheet: {
+        phase: state.scienceSheet.phase,
+        sheetId: state.scienceSheet.sheet?.sheetId ?? '',
+        cardId: state.scienceSheet.sheet?.cardId ?? '',
+        contentId: state.scienceSheet.sheet?.contentId ?? '',
+        userViewRevision: state.scienceSheet.presentedViewRevision
       }
     },
     rendering: {
@@ -1023,6 +1049,10 @@ function isObservationCardActive() {
   return state.observationCard.phase === 'visible' && Boolean(state.observationCard.card);
 }
 
+function isScienceSheetActive() {
+  return state.scienceSheet.phase === 'visible' && Boolean(state.scienceSheet.sheet);
+}
+
 function isStableObservationCardId(value) {
   return typeof value === 'string' && /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(value);
 }
@@ -1040,6 +1070,22 @@ function isValidObservationCard(card) {
     isEditorialCardText(card.name, 36) && isEditorialCardText(card.environment, 72) &&
     isEditorialCardText(card.feature, 120) && isEditorialCardText(card.questionPrompt, 120) &&
     isStableObservationCardId(card.scienceActionId) && isStableObservationCardId(card.questionActionId);
+}
+
+function isValidScienceSheet(sheet) {
+  return Boolean(sheet) && sheet.version === SCIENCE_SHEET_VERSION &&
+    isStableObservationCardId(sheet.sheetId) && isStableObservationCardId(sheet.cardId) &&
+    isStableObservationCardId(sheet.requestId) && typeof sheet.sceneId === 'string' &&
+    sheet.sceneId === activeSceneContract?.id && isStableObservationCardId(sheet.targetId) &&
+    isEditorialCardText(sheet.targetName, 36) && isStableObservationCardId(sheet.actionId) &&
+    isStableObservationCardId(sheet.recordId) && isStableObservationCardId(sheet.contentId) &&
+    isEditorialCardText(sheet.scientificName, 96) && isEditorialCardText(sheet.typicalDepth, 96) &&
+    isStableObservationCardId(sheet.sourceId) && isEditorialCardText(sheet.sourceName, 160) &&
+    typeof sheet.sourceUrl === 'string' && /^https:\/\/[^\s]+$/i.test(sheet.sourceUrl) &&
+    typeof sheet.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sheet.updatedAt) &&
+    ['approved-for-release', 'internal-only'].includes(sheet.reviewStatus) &&
+    isEditorialCardText(sheet.editorialContext, 160) && sheet.editorialContext.includes('策展') &&
+    sheet.editorialContext.includes('不表示') && sheet.sheetId === `science-sheet.${sheet.cardId}`;
 }
 
 function observationCardPoseSnapshot() {
@@ -1150,7 +1196,7 @@ function presentObservationCard(card) {
 }
 
 function dismissObservationCard(dismissal) {
-  if (!isObservationCardActive() || !['blank-tap', 'swipe-down'].includes(dismissal)) return false;
+  if (!isObservationCardActive() || isScienceSheetActive() || !['blank-tap', 'swipe-down'].includes(dismissal)) return false;
   const active = state.observationCard;
   const card = active.card;
   const poseAfter = observationCardPoseSnapshot();
@@ -1182,7 +1228,7 @@ function dismissObservationCard(dismissal) {
 }
 
 function requestObservationCardAction(action) {
-  if (!isObservationCardActive() || (action !== 'science' && action !== 'question')) return false;
+  if (!isObservationCardActive() || isScienceSheetActive() || (action !== 'science' && action !== 'question')) return false;
   const card = state.observationCard.card;
   const actionId = action === 'science' ? card.scienceActionId : card.questionActionId;
   const event = {
@@ -1197,6 +1243,138 @@ function requestObservationCardAction(action) {
   };
   addEvent('observation-card-action-requested', event);
   if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  return true;
+}
+
+function scienceSheetReviewCopy(reviewStatus) {
+  return reviewStatus === 'approved-for-release'
+    ? '已审核 · 发布候选'
+    : '内部竞赛审核已通过 · 尚未进入发布资格';
+}
+
+function presentScienceSheet(sheet) {
+  if (!isValidScienceSheet(sheet)) throw new Error('科学展开层命令越出渲染器边界。');
+  if (!isObservationCardActive()) throw new Error('科学资料必须从当前观察卡主动进入。');
+  if (isScienceSheetActive()) throw new Error('上一份科学资料尚未返回观察卡。');
+  const cardState = state.observationCard;
+  const card = cardState.card;
+  if (!card || sheet.cardId !== card.cardId || sheet.requestId !== card.requestId ||
+      sheet.sceneId !== card.sceneId || sheet.targetId !== card.targetId || sheet.actionId !== card.scienceActionId) {
+    throw new Error('科学资料没有归属到当前观察卡。');
+  }
+  const pose = observationCardPoseSnapshot();
+  if (!pose || !isSameObservationCardPose(cardState.presentedPose, pose) ||
+      cardState.presentedViewRevision !== state.localObservation.viewRevision) {
+    throw new Error('科学资料展开前用户观察位置已经改变。');
+  }
+  if (!scienceSheet || !scienceSheetTarget || !scienceSheetScientificName || !scienceSheetTypicalDepth ||
+      !scienceSheetSourceName || !scienceSheetUpdatedAt || !scienceSheetReviewStatus || !scienceSheetSourceLink ||
+      !scienceSheetSourceUrl || !scienceSheetEditorialContext || !scienceSheetClose) {
+    throw new Error('科学展开层 DOM 尚未就绪。');
+  }
+  scienceSheetTarget.textContent = sheet.targetName;
+  scienceSheetScientificName.textContent = sheet.scientificName;
+  scienceSheetTypicalDepth.textContent = sheet.typicalDepth;
+  scienceSheetSourceName.textContent = sheet.sourceName;
+  scienceSheetUpdatedAt.textContent = sheet.updatedAt;
+  scienceSheetReviewStatus.textContent = scienceSheetReviewCopy(sheet.reviewStatus);
+  scienceSheetSourceLink.href = sheet.sourceUrl;
+  scienceSheetSourceLink.setAttribute('aria-label', `查看${sheet.targetName}的离线出处链接`);
+  scienceSheetSourceUrl.textContent = `离线收录出处：${sheet.sourceUrl}`;
+  scienceSheetEditorialContext.textContent = sheet.editorialContext;
+  state.scienceSheet = {
+    phase: 'visible',
+    sheet,
+    presentedViewRevision: state.localObservation.viewRevision,
+    presentedPose: pose
+  };
+  observationCard?.classList.add('science-expanded');
+  observationCard?.setAttribute('aria-hidden', 'true');
+  scienceSheet.classList.add('active');
+  scienceSheet.setAttribute('aria-hidden', 'false');
+  addEvent('science-sheet-presented', {
+    sheetId: sheet.sheetId,
+    cardId: sheet.cardId,
+    contentId: sheet.contentId,
+    targetId: sheet.targetId,
+    userViewRevision: state.localObservation.viewRevision
+  });
+  detail.textContent = `科学资料：${sheet.targetName}`;
+  return {
+    version: SCIENCE_SHEET_VERSION,
+    type: 'science-sheet-presented',
+    sheetId: sheet.sheetId,
+    cardId: sheet.cardId,
+    requestId: sheet.requestId,
+    sceneId: sheet.sceneId,
+    targetId: sheet.targetId,
+    scientificNameVisible: true,
+    typicalDepthVisible: true,
+    sourceNameVisible: true,
+    sourceLinkVisible: true,
+    updatedAtVisible: true,
+    reviewStatusVisible: true,
+    editorialContextVisible: true,
+    cardVisible: true,
+    sheetVisible: true,
+    userViewRevision: state.localObservation.viewRevision
+  };
+}
+
+function dismissScienceSheet() {
+  if (!isScienceSheetActive() || !isObservationCardActive()) return false;
+  const active = state.scienceSheet;
+  const sheet = active.sheet;
+  const card = state.observationCard.card;
+  const poseAfter = observationCardPoseSnapshot();
+  const userViewRevisionAfter = state.localObservation.viewRevision;
+  const preservedPose = Boolean(sheet) && Boolean(card) && sheet.cardId === card.cardId &&
+    isSameObservationCardPose(active.presentedPose, poseAfter) &&
+    active.presentedViewRevision === userViewRevisionAfter &&
+    isSameObservationCardPose(state.observationCard.presentedPose, poseAfter) &&
+    state.observationCard.presentedViewRevision === userViewRevisionAfter;
+  if (!preservedPose) throw new Error('科学资料关闭前用户观察位置已经改变。');
+  scienceSheet?.classList.remove('active');
+  scienceSheet?.setAttribute('aria-hidden', 'true');
+  observationCard?.classList.remove('science-expanded');
+  observationCard?.setAttribute('aria-hidden', 'false');
+  state.scienceSheet = { phase: 'hidden', sheet: null, presentedViewRevision: 0, presentedPose: null };
+  const event = {
+    version: SCIENCE_SHEET_VERSION,
+    type: 'science-sheet-dismissed',
+    sheetId: sheet.sheetId,
+    cardId: sheet.cardId,
+    requestId: sheet.requestId,
+    sceneId: sheet.sceneId,
+    targetId: sheet.targetId,
+    userViewRevisionBefore: active.presentedViewRevision,
+    userViewRevisionAfter,
+    cardVisible: true,
+    sheetVisible: false
+  };
+  addEvent('science-sheet-dismissed', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  detail.textContent = `继续观察：${sheet.targetName}`;
+  return true;
+}
+
+function requestScienceSourceLink() {
+  if (!isScienceSheetActive()) return false;
+  const sheet = state.scienceSheet.sheet;
+  const event = {
+    version: SCIENCE_SHEET_VERSION,
+    type: 'science-source-link-requested',
+    sheetId: sheet.sheetId,
+    cardId: sheet.cardId,
+    requestId: sheet.requestId,
+    sceneId: sheet.sceneId,
+    targetId: sheet.targetId,
+    sourceId: sheet.sourceId,
+    sourceUrl: sheet.sourceUrl
+  };
+  addEvent('science-source-link-requested', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  detail.textContent = '已确认离线出处链接；联网时可在浏览器查看。';
   return true;
 }
 
@@ -1338,6 +1516,9 @@ function receiveRendererCommand(rawCommand) {
     if (command.type === 'present-observation-card') {
       failureMarker = 'DEEPSEA_F041_CARD_COMMAND_FAILED';
     }
+    if (command.type === 'present-science-sheet') {
+      failureMarker = 'DEEPSEA_F042_SHEET_COMMAND_FAILED';
+    }
     if (command.version !== 1 || typeof command.type !== 'string' ||
         typeof command.requestId !== 'string' || typeof command.sceneId !== 'string') {
       throw new Error('渲染器命令缺少版本化 envelope。');
@@ -1399,6 +1580,13 @@ function receiveRendererCommand(rawCommand) {
         throw new Error('观察卡命令的 envelope 与卡片内容不一致。');
       }
       return JSON.stringify(presentObservationCard(command.card));
+    }
+    if (command.type === 'present-science-sheet') {
+      if (command.sceneId !== command.sheet?.sceneId || command.objectId !== command.sheet?.targetId ||
+          command.requestId !== command.sheet?.requestId) {
+        throw new Error('科学展开层命令的 envelope 与资料内容不一致。');
+      }
+      return JSON.stringify(presentScienceSheet(command.sheet));
     }
     if (command.type === 'focus-object') {
       const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
@@ -1628,6 +1816,7 @@ function bindInteraction() {
     await reportSelection(instanceId, pointerContext);
   };
   canvas.addEventListener('pointerdown', (event) => {
+    if (isScienceSheetActive()) return;
     if (state.firstDescent.phase === 'awaiting') {
       firstDescentPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
       return;
@@ -1662,6 +1851,7 @@ function bindInteraction() {
     canvas.setPointerCapture?.(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (isScienceSheetActive()) return;
     if (observationCardCanvasPointer?.id === event.pointerId) return;
     if (focusPointers.has(event.pointerId)) {
       if (updateFocusPointer(event)) event.preventDefault();
@@ -1671,6 +1861,7 @@ function bindInteraction() {
     if (updateLocalObservationPointer(event)) event.preventDefault();
   });
   canvas.addEventListener('pointerup', (event) => {
+    if (isScienceSheetActive()) return;
     if (state.firstDescent.phase === 'awaiting') {
       if (firstDescentPointer?.id === event.pointerId) {
         const horizontalDistancePx = Math.abs(event.clientX - firstDescentPointer.x);
@@ -1728,9 +1919,11 @@ function bindInteraction() {
   // TestKit 与部分真实设备的 ArkWeb 多指路径会直接派发 TouchEvent；保留
   // PointerEvent 路径给常规浏览器，同时在实际 pose 改写处去重。
   canvas.addEventListener('touchstart', (event) => {
+    if (isScienceSheetActive()) return;
     if (updateFocusTouchPinch(event)) event.preventDefault();
   }, { passive: false });
   canvas.addEventListener('touchmove', (event) => {
+    if (isScienceSheetActive()) return;
     if (updateFocusTouchPinch(event)) event.preventDefault();
   }, { passive: false });
   canvas.addEventListener('touchend', (event) => {
@@ -1748,14 +1941,14 @@ function bindInteraction() {
     if (wasTouchPinch) focusTouchPinchSettledAt = Date.now();
   }, { passive: false });
   hotspot.addEventListener('click', () => {
-    if (state.firstDescent.phase === 'completed' && !isObservationCardActive()) {
+    if (state.firstDescent.phase === 'completed' && !isObservationCardActive() && !isScienceSheetActive()) {
       reportSelection('caribbean-reef-shark');
     }
   });
 
   let observationCardPanelPointer = null;
   observationCardPanel?.addEventListener('pointerdown', (event) => {
-    if (!isObservationCardActive()) return;
+    if (!isObservationCardActive() || isScienceSheetActive()) return;
     observationCardPanelPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
     observationCardPanel?.setPointerCapture?.(event.pointerId);
     event.stopPropagation();
@@ -1786,6 +1979,26 @@ function bindInteraction() {
   observationCardQuestionAction?.addEventListener('click', (event) => {
     event.stopPropagation();
     requestObservationCardAction('question');
+  });
+  scienceSheetPanel?.addEventListener('pointerdown', (event) => {
+    event.stopPropagation();
+  });
+  scienceSheetPanel?.addEventListener('pointermove', (event) => {
+    event.stopPropagation();
+  });
+  scienceSheetPanel?.addEventListener('pointerup', (event) => {
+    event.stopPropagation();
+  });
+  scienceSheetClose?.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dismissScienceSheet();
+  });
+  scienceSheetSourceLink?.addEventListener('click', (event) => {
+    // F-042 只随包保存出处及其可见 URL；不在运行时抓取第三方网页。
+    event.preventDefault();
+    event.stopPropagation();
+    requestScienceSourceLink();
   });
 }
 

@@ -133,6 +133,24 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     new RegExp(observationCardEvidence.presentationPattern, 'g');
     new RegExp(observationCardEvidence.dismissalPattern, 'g');
   }
+  const scienceSheetEvidence = runtime.scienceSheetEvidence;
+  if (featureId === 'F-042' && !scienceSheetEvidence) {
+    throw new Error('F-042 必须声明 scienceSheetEvidence，验证可追溯事实、出处链接与原卡原处返回。');
+  }
+  if (scienceSheetEvidence) {
+    const stableId = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
+    if (featureId !== 'F-042' || !stableId.test(scienceSheetEvidence.targetId ?? '') ||
+        !stableId.test(scienceSheetEvidence.contentId ?? '') || !stableId.test(scienceSheetEvidence.sourceId ?? '') ||
+        typeof scienceSheetEvidence.sourceUrl !== 'string' || !/^https:\/\/[^\s]+$/i.test(scienceSheetEvidence.sourceUrl) ||
+        !['approved-for-release', 'internal-only'].includes(scienceSheetEvidence.reviewStatus) ||
+        !scienceSheetEvidence.presentationPattern || !scienceSheetEvidence.sourcePattern ||
+        !scienceSheetEvidence.dismissalPattern) {
+      throw new Error(`${featureId} 的 scienceSheetEvidence 无效。`);
+    }
+    new RegExp(scienceSheetEvidence.presentationPattern, 'g');
+    new RegExp(scienceSheetEvidence.sourcePattern, 'g');
+    new RegExp(scienceSheetEvidence.dismissalPattern, 'g');
+  }
 }
 
 console.log('测试清单校验通过。');

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const featureRoots = ['exploration', 'journey', 'ecology', 'observation'].map((feature) => ({
+const featureRoots = ['exploration', 'journey', 'ecology', 'observation', 'knowledge'].map((feature) => ({
   feature,
   root: path.join(root, 'app/entry/src/main/ets/features', feature)
 }));
@@ -42,4 +42,4 @@ for (const featureRoot of featureRoots) {
   ]);
 }
 
-console.log('exploration/journey/ecology/observation DDD-lite 边界校验通过。');
+console.log('exploration/journey/ecology/observation/knowledge DDD-lite 边界校验通过。');

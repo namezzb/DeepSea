@@ -698,7 +698,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 120,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-006", "F-041"],
       "scope": [
         "重点物种的学名、深度范围、简洁来源名称、更新时间、出处链接和内容审核状态。"
@@ -731,9 +731,12 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — knowledge 纯 ArkTS domain/application 单元测试 9/9 通过：观察 feature 只通过公开的科学入口意图跨 feature 交接；稳定内容 ID、学名、典型深度、来源、更新时间、审核状态与策展边界均被校验；非审核记录不会伪装成科学资料；出处链接和返回同一观察版本的契约均拒绝篡改。knowledge 已纳入 DDD-lite 边界检查。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-042` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：Hypium 9/9、ArkXTest 8/8、运动探针 160→279。真实观察卡主动打开 `species.carcharhinus-perezi` 的科学资料，资料回执确认学名、典型深度、来源、更新时间、审核状态和策展说明全部可见；用户真实点击随包出处链接后，关闭资料回到同一 `sheet/card`，日志证明 view 27→27、cardVisible=true、sheetVisible=false。证据目录 `artifacts/test-runs/20260722-220051-feature-F-042`。"
+        ]
       }
     },
     {

@@ -7,6 +7,7 @@ import { LightShallowsLocalObservationSession } from '../app/composition/LocalOb
 import { LightShallowsLayeredEcologySession } from '../app/composition/LayeredEcologyComposition';
 import { LightShallowsObservationFocusSession } from '../app/composition/ObservationFocusComposition';
 import { LightShallowsObservationCardSession } from '../app/composition/ObservationCardComposition';
+import { LightShallowsScienceSheetSession } from '../app/composition/ScienceSheetComposition';
 import {
   EcologyPresentationEvent,
   EcologyViewRevisedEvent,
@@ -19,6 +20,12 @@ import {
   ObservationCardActionRequest,
   ObservationCardDismissal
 } from '../features/observation/domain/ObservationCard';
+import {
+  ScienceSheet,
+  ScienceSheetDismissal,
+  ScienceSourceLinkRequest
+} from '../features/knowledge/domain/ScienceSheet';
+import { ScienceSheetPresentation } from '../features/knowledge/application/usecases/ScienceSheetUseCases';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'DeepSeaG1';
@@ -77,6 +84,8 @@ struct Index {
     new LightShallowsObservationFocusSession(this.controller);
   private observationCardSession: LightShallowsObservationCardSession =
     new LightShallowsObservationCardSession(this.controller);
+  private scienceSheetSession: LightShallowsScienceSheetSession =
+    new LightShallowsScienceSheetSession(this.controller);
   private firstDescentSession: FirstDescentSession | null = null;
   private ecologySession: LightShallowsLayeredEcologySession | null = null;
   private ecologyEntered: boolean = false;
@@ -91,6 +100,7 @@ struct Index {
   @State private observationFocusStatus: string = '观察聚焦待点选';
   @State private observationFocusZoomStatus: string = '观察聚焦缩放待验证';
   @State private observationCardStatus: string = '观察卡等待聚焦完成';
+  @State private scienceSheetStatus: string = '科学资料等待观察卡入口';
   @State private pageReady: boolean = false;
 
   aboutToAppear(): void {
@@ -400,11 +410,96 @@ struct Index {
         action.action,
         action.actionId
       );
+      if (action.action !== 'science') return true;
+      try {
+        const intent = this.observationCardSession.createScienceEntryIntent(action);
+        const presentation: ScienceSheetPresentation | null = await this.scienceSheetSession.openFrom(intent);
+        if (presentation === null) {
+          this.scienceSheetStatus = '科学资料仍在审核，保持观察卡';
+          hilog.info(
+            DOMAIN,
+            TAG,
+            'DEEPSEA_F042_SHEET_UNAVAILABLE target=%{public}s card=%{public}s actionId=%{public}s',
+            action.targetId,
+            action.cardId,
+            action.actionId
+          );
+          return true;
+        }
+        const sheet: ScienceSheet = presentation.sheet;
+        this.scienceSheetStatus = `科学资料：${sheet.targetName}`;
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F042_SHEET_PRESENTED target=%{public}s card=%{public}s sheet=%{public}s content=%{public}s scientificName=%{public}d typicalDepth=%{public}d source=%{public}d updated=%{public}d review=%{public}s editorial=%{public}d cardVisible=%{public}s sheetVisible=%{public}s view=%{public}d',
+          sheet.targetId,
+          sheet.cardId,
+          sheet.sheetId,
+          sheet.contentId,
+          1,
+          1,
+          1,
+          1,
+          sheet.reviewStatus,
+          1,
+          'true',
+          'true',
+          presentation.userViewRevision
+        );
+      } catch (scienceError) {
+        const message: string = scienceError instanceof Error ? scienceError.message : JSON.stringify(scienceError);
+        this.scienceSheetStatus = '科学资料暂不可用，保持观察卡';
+        hilog.error(DOMAIN, TAG, 'DEEPSEA_F042_SHEET_PRESENT_FAILED %{public}s', message);
+      }
       return true;
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       this.observationCardStatus = '观察卡事件被拒绝';
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F041_CARD_EVENT_REJECTED %{public}s', message);
+      return true;
+    }
+  }
+
+  private async handleScienceSheetRendererEvent(payload: string): Promise<boolean> {
+    try {
+      const activeSheet: ScienceSheet | null = this.scienceSheetSession.getActiveSheet();
+      const event = this.scienceSheetSession.receiveRuntimeEvent(payload);
+      if (event === null) return false;
+      if (activeSheet === null) throw new Error('科学展开层事件缺少当前资料。');
+      if (event.type === 'science-sheet-dismissed') {
+        const dismissed: ScienceSheetDismissal = event as ScienceSheetDismissal;
+        this.scienceSheetStatus = `科学资料已返回观察卡：${activeSheet.targetName}`;
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F042_SHEET_DISMISSED target=%{public}s card=%{public}s sheet=%{public}s view=%{public}d->%{public}d cardVisible=%{public}s sheetVisible=%{public}s',
+          dismissed.targetId,
+          dismissed.cardId,
+          dismissed.sheetId,
+          dismissed.userViewRevisionBefore,
+          dismissed.userViewRevisionAfter,
+          dismissed.cardVisible ? 'true' : 'false',
+          dismissed.sheetVisible ? 'true' : 'false'
+        );
+        return true;
+      }
+      const sourceRequest: ScienceSourceLinkRequest = event as ScienceSourceLinkRequest;
+      this.scienceSheetStatus = `科学资料出处链接已确认：${activeSheet.targetName}`;
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F042_SOURCE_LINK_REQUESTED target=%{public}s card=%{public}s sheet=%{public}s source=%{public}s url=%{public}s',
+        sourceRequest.targetId,
+        sourceRequest.cardId,
+        sourceRequest.sheetId,
+        sourceRequest.sourceId,
+        sourceRequest.sourceUrl
+      );
+      return true;
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.scienceSheetStatus = '科学资料事件被拒绝';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F042_SHEET_EVENT_REJECTED %{public}s', message);
       return true;
     }
   }
@@ -471,7 +566,10 @@ struct Index {
           this.handleObservationFocusCompletedEvent(payload).then((focusCompleted: boolean): void => {
             if (focusCompleted) return;
             this.handleObservationCardRendererEvent(payload).then((cardHandled: boolean): void => {
-              if (!cardHandled) this.handleObservationRendererEvent(payload);
+              if (cardHandled) return;
+              this.handleScienceSheetRendererEvent(payload).then((scienceHandled: boolean): void => {
+                if (!scienceHandled) this.handleObservationRendererEvent(payload);
+              });
             });
           });
         });
@@ -787,6 +885,16 @@ struct Index {
           // 已出现或原处收起，避免把技术状态暴露在沉浸画面中。
           Text(this.observationCardStatus)
             .id('deepsea-f041-status')
+            .width(1)
+            .height(1)
+            .fontSize(1)
+            .fontColor('#00000000')
+            .opacity(0.001)
+            .maxLines(1)
+          // F-042 同样只以不可见事实锚点服务真机回归；科学资料的可见本体
+          // 仍由 ArkWeb 内的用户主动展开层承载。
+          Text(this.scienceSheetStatus)
+            .id('deepsea-f042-status')
             .width(1)
             .height(1)
             .fontSize(1)

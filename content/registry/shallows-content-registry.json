@@ -24,6 +24,15 @@
       "runtimeDependency": false
     },
     {
+      "id": "source.fishbase.carcharhinus-perezi-depth",
+      "kind": "species-fact-summary",
+      "title": "FishBase: Caribbean reef shark depth summary (page labels Carcharhinus perezii)",
+      "url": "https://www.fishbase.se/summary/Carcharhinus-perezi.html",
+      "accessedAt": "2026-07-22",
+      "authoritative": false,
+      "runtimeDependency": false
+    },
+    {
       "id": "source.acta-ecologica.lates-calcarifer-chinese-name",
       "kind": "scientific-publication",
       "title": "西沙群岛北礁珊瑚礁鱼类种类组成及变化特征",
@@ -126,7 +135,8 @@
       "authorityTaxon": { "sourceId": "source.worms.carcharhinus-perezi", "identifier": "AphiaID:298438", "verified": true },
       "chineseName": { "value": "加勒比礁鲨", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
       "facts": [
-        { "id": "fact.carcharhinus-perezi.identity", "field": "identity", "value": "Carcharhinus perezi (Poey, 1876)", "sourceIds": ["source.worms.carcharhinus-perezi"] }
+        { "id": "fact.carcharhinus-perezi.identity", "field": "identity", "value": "Carcharhinus perezi (Poey, 1876)", "sourceIds": ["source.worms.carcharhinus-perezi"] },
+        { "id": "fact.carcharhinus-perezi.typical-depth", "field": "typical-depth", "value": "通常 1–35 m；汇编记录范围 1–65 m。", "sourceIds": ["source.fishbase.carcharhinus-perezi-depth"] }
       ],
       "contentVersion": "2026-07-22",
       "acquiredAt": "2026-07-22",

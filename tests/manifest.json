@@ -507,6 +507,62 @@
           "minBytes": 180000
         }
       }
+    },
+    "F-042": {
+      "title": "可追溯科学展开层",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f041-status",
+        "deepsea-f042-status"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "局部环视已就绪",
+          "科学资料等待观察卡入口",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F042_SHEET_PRESENTED",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED",
+          "DEEPSEA_F042_SHEET_DISMISSED",
+          "DEEPSEA_F042_UI_SHEET_AND_RETURN_COMPLETED"
+        ],
+        "scienceSheetEvidence": {
+          "targetId": "light-shallows.hero.caribbean-reef-shark",
+          "contentId": "species.carcharhinus-perezi",
+          "sourceId": "source.fishbase.carcharhinus-perezi-depth",
+          "sourceUrl": "https://www.fishbase.se/summary/Carcharhinus-perezi.html",
+          "reviewStatus": "internal-only",
+          "presentationPattern": "DEEPSEA_F042_SHEET_PRESENTED target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) content=([a-z0-9.-]+) scientificName=([0-9]+) typicalDepth=([0-9]+) source=([0-9]+) updated=([0-9]+) review=([a-z-]+) editorial=([0-9]+) cardVisible=(true|false) sheetVisible=(true|false) view=([0-9]+)",
+          "sourcePattern": "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) source=([a-z0-9.-]+) url=(https://[^\\s]+)",
+          "dismissalPattern": "DEEPSEA_F042_SHEET_DISMISSED target=([a-z0-9.-]+) card=([a-z0-9.-]+) sheet=([a-z0-9.-]+) view=([0-9]+)->([0-9]+) cardVisible=(true|false) sheetVisible=(true|false)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F042_SHEET_(PRESENT_FAILED|EVENT_REJECTED|COMMAND_FAILED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

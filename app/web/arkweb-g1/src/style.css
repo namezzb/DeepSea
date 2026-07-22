@@ -488,6 +488,18 @@ body {
   transition: opacity 220ms ease, transform 440ms cubic-bezier(0.16, 0.82, 0.2, 1);
 }
 
+/* 科学资料展开时卡片身份仍留在 session 中，只把视觉焦点交给 F-042。 */
+.observation-card.science-expanded {
+  visibility: hidden;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition: opacity 150ms ease, transform 180ms ease, visibility 0s linear 180ms;
+}
+
+.observation-card.science-expanded .observation-card-panel {
+  pointer-events: none;
+}
+
 .observation-card-panel {
   min-height: 174px;
   padding: 13px 16px 14px;
@@ -609,12 +621,160 @@ body {
   background: rgba(108, 207, 224, 0.1);
 }
 
+/* F-042：短资料层只展开必要事实；它不是主画面的引用墙。 */
+.science-sheet {
+  position: absolute;
+  z-index: 10;
+  right: 18px;
+  bottom: max(12px, calc(env(safe-area-inset-bottom) + 10px));
+  left: 12px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, calc(100% + 22px), 0);
+  transition: opacity 180ms ease, transform 300ms cubic-bezier(0.16, 0.82, 0.2, 1), visibility 0s linear 300ms;
+}
+
+.science-sheet.active {
+  visibility: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 180ms ease, transform 360ms cubic-bezier(0.16, 0.82, 0.2, 1);
+}
+
+.science-sheet-panel {
+  max-height: min(290px, calc(100vh - 152px));
+  padding: 14px 15px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(193, 230, 239, 0.38);
+  border-radius: 17px;
+  color: rgba(239, 250, 251, 0.95);
+  background:
+    linear-gradient(142deg, rgba(10, 42, 72, 0.95), rgba(2, 18, 42, 0.91) 70%, rgba(0, 11, 29, 0.95)),
+    rgba(2, 15, 36, 0.94);
+  box-shadow: 0 18px 46px rgba(0, 4, 20, 0.44), inset 0 1px 0 rgba(223, 249, 252, 0.1);
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(17px) saturate(1.12);
+  backdrop-filter: blur(17px) saturate(1.12);
+}
+
+.science-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.science-sheet-header p {
+  margin: 0;
+  overflow: hidden;
+  color: rgba(189, 225, 231, 0.72);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.science-sheet-header button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid rgba(193, 231, 239, 0.32);
+  border-radius: 14px;
+  color: rgba(233, 249, 250, 0.9);
+  background: rgba(77, 174, 193, 0.1);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.science-sheet-header button:active {
+  background: rgba(124, 213, 229, 0.2);
+}
+
+.science-sheet-facts {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+}
+
+.science-sheet-facts > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.science-sheet-facts dt,
+.science-sheet-facts dd {
+  margin: 0;
+}
+
+.science-sheet-facts dt {
+  color: rgba(172, 217, 227, 0.63);
+  font-size: 10px;
+  letter-spacing: 0.11em;
+}
+
+.science-sheet-facts dd {
+  color: rgba(235, 248, 248, 0.9);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 11px;
+  line-height: 1.42;
+  letter-spacing: 0.035em;
+}
+
+.science-sheet-facts .science-sheet-meta {
+  grid-template-columns: 32px minmax(0, 1fr) 32px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.science-sheet-source-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  margin-top: 11px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 186, 138, 0.42);
+  border-radius: 8px;
+  color: rgba(255, 218, 190, 0.94);
+  background: rgba(255, 159, 105, 0.08);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+}
+
+.science-sheet-source-link:active {
+  background: rgba(255, 159, 105, 0.18);
+}
+
+.science-sheet-source-url,
+.science-sheet-editorial-context {
+  margin: 6px 0 0;
+  color: rgba(180, 216, 225, 0.64);
+  font-size: 9px;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+
+.science-sheet-editorial-context {
+  padding-top: 7px;
+  border-top: 1px solid rgba(174, 215, 225, 0.18);
+  color: rgba(216, 236, 239, 0.72);
+}
+
 @media (max-height: 680px) {
   .observation-card-panel { min-height: 154px; padding-top: 10px; }
   .observation-card-handle { margin-bottom: 7px; }
   .observation-card-feature { margin-top: 5px; }
   .observation-card-question { margin-top: 6px; }
   .observation-card-actions { margin-top: 7px; }
+  .science-sheet-panel { max-height: min(255px, calc(100vh - 120px)); padding-top: 11px; }
+  .science-sheet-facts { gap: 5px; margin-top: 9px; }
+  .science-sheet-source-link { margin-top: 8px; }
 }
 
 .compatibility-contract {
