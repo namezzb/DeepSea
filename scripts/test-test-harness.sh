@@ -30,6 +30,29 @@ fi
 
 echo "测试 harness 受控故障验证通过：静止探针、未展开范围与 fatal 日志均被拒绝"
 
+printf '%s' '{"features":{"ECOLOGY":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["ECOLOGY_READY"],"forbiddenLogPatterns":["FATAL"],"ecologyEvidence":{"minimumVisibleFrames":12,"presentationPattern":"ECOLOGY_PRESENTED visit=([0-9]+) target=([a-z0-9.-]+) visible=([0-9]+) view=([0-9]+)->([0-9]+) selections=([0-9]+)->([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)","reentryPattern":"ECOLOGY_ENTRY visit=([0-9]+) routeVariant=([a-z0-9.-]+)"}}}}}' > "$TMP/ecology-manifest.json"
+printf '%s\n' \
+  'ECOLOGY_READY' \
+  'ECOLOGY_ENTRY visit=1 routeVariant=light-shallows.route.visit-1.seed-8231' \
+  'ECOLOGY_ENTRY visit=2 routeVariant=light-shallows.route.visit-2.seed-16496' \
+  'ECOLOGY_PRESENTED visit=1 target=light-shallows.school.european-anchovy visible=12 view=3->3 selections=0->0 cameraWrites=0 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/ecology-good.log"
+printf '%s\n' \
+  'ECOLOGY_READY' \
+  'ECOLOGY_ENTRY visit=1 routeVariant=light-shallows.route.visit-1.seed-8231' \
+  'ECOLOGY_ENTRY visit=2 routeVariant=light-shallows.route.visit-2.seed-16496' \
+  'ECOLOGY_PRESENTED visit=1 target=light-shallows.school.european-anchovy visible=12 view=3->3 selections=0->0 cameraWrites=1 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/ecology-forced.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/ecology-manifest.json" ECOLOGY \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/ecology-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/ecology-manifest.json" ECOLOGY \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/ecology-forced.log" >/dev/null 2>&1; then
+  echo "错误：生态门禁接受了相机写入" >&2
+  exit 1
+fi
+
+echo "生态观赏门禁受控故障验证通过：强制相机写入被拒绝"
+
 printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
   > "$TMP/frame-manifest.json"
 node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'

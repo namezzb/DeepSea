@@ -184,6 +184,22 @@ wait_for_ui_text() {
   return 1
 }
 
+capture_hilog_snapshot() {
+  local destination="$1"
+  "$HDC" -t "$HDC_TARGET" shell "hilog -x" 2>/dev/null | \
+    grep -E 'com\.zzb\.deepsea|DeepSea|DEEPSEA_|APP_CRASH|cppcrash|fatal signal|SIGSEGV' \
+    > "$destination" || true
+}
+
+assemble_hilog_evidence() {
+  : > "$RUN_DIR/hilog-filtered.log"
+  local snapshot
+  for snapshot in "$RUN_DIR/hilog-ui-test.log" "$RUN_DIR/hilog-runtime.log"; do
+    [[ -s "$snapshot" ]] || continue
+    cat "$snapshot" >> "$RUN_DIR/hilog-filtered.log"
+  done
+}
+
 collect_device_evidence() {
   device_connected || return 0
   "$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" > "$RUN_DIR/app-process.txt" 2>&1 || true
@@ -193,9 +209,15 @@ collect_device_evidence() {
   capture_ui after || true
   capture_screenshot || true
   capture_motion_frames || true
-  "$HDC" -t "$HDC_TARGET" shell "hilog -x" 2>/dev/null | \
-    grep -E 'com\.zzb\.deepsea|DeepSea|DEEPSEA_|APP_CRASH|cppcrash|fatal signal|SIGSEGV' \
-    > "$RUN_DIR/hilog-filtered.log" || true
+  capture_hilog_snapshot "$RUN_DIR/hilog-runtime.log"
+  assemble_hilog_evidence
+}
+
+restart_application_for_evidence() {
+  "$HDC" -t "$HDC_TARGET" shell "aa force-stop $BUNDLE_NAME" \
+    >> "$RUN_DIR/restart-for-evidence.log" 2>&1 || true
+  "$HDC" -t "$HDC_TARGET" shell "aa start -a EntryAbility -b $BUNDLE_NAME -m entry" \
+    >> "$RUN_DIR/restart-for-evidence.log" 2>&1
 }
 
 validate_screenshot() {
@@ -254,15 +276,21 @@ run_device_ui() {
 
   STAGE="设备部署"
   echo "[$STAGE] $HDC_TARGET"
+  # 必须在 device.sh 启动应用前清空日志：F-030 的首次真实进入就是重入变体
+  # 证据的一部分；若在启动后清空，会丢掉 visit=1，只留下重启后的 visit=2。
+  "$HDC" -t "$HDC_TARGET" shell "hilog -r" >/dev/null 2>&1 || true
+  # install -r 不保证终止旧进程。先停止已有实例，确保 UI 用例从一个新的
+  # Index 生命周期开始，避免上一轮已消费的生态状态污染本轮真实手势。
+  "$HDC" -t "$HDC_TARGET" shell "aa force-stop $BUNDLE_NAME" \
+    > "$RUN_DIR/pretest-restart.log" 2>&1 || true
   "$ROOT/scripts/device.sh" "$app_hap" 2>&1 | tee "$RUN_DIR/deploy.log"
   DEVICE_APP_DEPLOYED=true
-  "$HDC" -t "$HDC_TARGET" shell "hilog -r" >/dev/null 2>&1 || true
   "$HDC" -t "$HDC_TARGET" install -r "$test_hap" 2>&1 | tee "$RUN_DIR/install-test-hap.log"
 
   STAGE="设备 UI 测试"
   echo "[$STAGE] ArkXTest/UiTest"
   "$HDC" -t "$HDC_TARGET" shell \
-    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000" \
+    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000 -w 180000" \
     2>&1 | tee "$RUN_DIR/ui-test.log"
   if ! grep -Eq 'OHOS_REPORT_RESULT: stream=Tests run: [1-9][0-9]*, Failure: 0, Error: 0, Pass: [1-9][0-9]*' "$RUN_DIR/ui-test.log" || \
      ! grep -q 'TestFinished-ResultCode: 0' "$RUN_DIR/ui-test.log"; then
@@ -270,11 +298,19 @@ run_device_ui() {
     return 1
   fi
 
+  # F-030 的 dwell/presentation 是 UI 真实手势后的短时事件；先在重启前冻结
+  # 完整系统日志快照，再采集续潜重访，避免高频 ArkWeb 日志挤出早期事实。
+  capture_hilog_snapshot "$RUN_DIR/hilog-ui-test.log"
+
   STAGE="运行证据采集"
-  "$HDC" -t "$HDC_TARGET" shell "aa force-stop $BUNDLE_NAME" \
-    > "$RUN_DIR/restart-for-evidence.log" 2>&1 || true
-  "$HDC" -t "$HDC_TARGET" shell "aa start -a EntryAbility -b $BUNDLE_NAME -m entry" \
-    >> "$RUN_DIR/restart-for-evidence.log" 2>&1
+  : > "$RUN_DIR/restart-for-evidence.log"
+  restart_application_for_evidence
+  if [[ "$FEATURE_ID" == "F-030" ]]; then
+    # 两次实际进程启动才构成可审计的重访：先等待第一次进入真正就绪并写入
+    # 本地 visit ledger，再启动第二次；不以测试计数器或伪造事件代替产品路径。
+    wait_for_ui_text '10 种生物均已产生可测三维运动' 15 || true
+    restart_application_for_evidence
+  fi
   sleep 2
   collect_device_evidence
   if [[ ! -s "$RUN_DIR/ui-before.json" || ! -s "$RUN_DIR/ui-after.json" || ! -s "$RUN_DIR/screenshot.jpeg" ]] || \
@@ -284,7 +320,7 @@ run_device_ui() {
   fi
   node "$ROOT/scripts/verify-runtime-evidence.mjs" "$MANIFEST" "$FEATURE_ID" \
     "$RUN_DIR/ui-before.json" "$RUN_DIR/ui-after.json" "$RUN_DIR/hilog-filtered.log" \
-    | tee "$RUN_DIR/runtime-verification.log"
+    2>&1 | tee "$RUN_DIR/runtime-verification.log"
   if ! validate_screenshot; then
     echo "截图尺寸或文件大小未满足测试清单。" >&2
     return 1

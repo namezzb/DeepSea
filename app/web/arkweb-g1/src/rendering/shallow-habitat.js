@@ -361,10 +361,35 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
 
   const seagrass = makeSeagrass(scene);
   const heroCoral = prepareHeroCoral(scene, heroCoralGltf);
+  const ecologyAtmosphere = {
+    flowStrength: 1,
+    targetFlowStrength: 1,
+    commandCount: 0,
+    lastDirectiveId: ''
+  };
   return {
     heroCoral: heroCoral.holder,
+    /** F-030 只轻调远景水流/焦散的既有 uniform，不触碰主灯或竖屏构图。 */
+    applyEcologyDirective({ kind, strength, variantSeed, directiveId }) {
+      if (kind !== 'shift-light') return { applied: false, flowStrength: ecologyAtmosphere.targetFlowStrength };
+      const sign = variantSeed % 2 === 0 ? 1 : -1;
+      ecologyAtmosphere.targetFlowStrength = THREE.MathUtils.clamp(
+        1 + sign * strength * 0.22,
+        0.88,
+        1.12
+      );
+      ecologyAtmosphere.commandCount += 1;
+      ecologyAtmosphere.lastDirectiveId = directiveId;
+      return { applied: true, flowStrength: ecologyAtmosphere.targetFlowStrength };
+    },
     update(time) {
+      ecologyAtmosphere.flowStrength = THREE.MathUtils.lerp(
+        ecologyAtmosphere.flowStrength,
+        ecologyAtmosphere.targetFlowStrength,
+        0.025
+      );
       backdrop.material.uniforms.uTime.value = time;
+      backdrop.material.uniforms.uFlowStrength.value = ecologyAtmosphere.flowStrength;
       caustics.material.uniforms.uTime.value = time;
       surface.material.uniforms.uTime.value = time;
       gorgonianMaterial.userData.shader && (gorgonianMaterial.userData.shader.uniforms.uDeepSeaTime.value = time);
@@ -381,7 +406,13 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
         swayingGorgonians: gorgonians.length,
         swayingSeagrass: seagrass.group.children.length,
         photogrammetryCoralPbrMeshes: heroCoral.pbrMeshes,
-        parallaxLayers: 4
+        parallaxLayers: 4,
+        ecologyAtmosphere: {
+          boundedFlowRange: [0.88, 1.12],
+          flowStrength: Number(ecologyAtmosphere.flowStrength.toFixed(3)),
+          commandCount: ecologyAtmosphere.commandCount,
+          lastDirectiveId: ecologyAtmosphere.lastDirectiveId
+        }
       };
     }
   };

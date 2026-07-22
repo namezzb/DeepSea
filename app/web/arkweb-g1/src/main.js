@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { loadShallowSpeciesSystem } from './rendering/shallow-species-system.js';
 import { loadShallowHabitat } from './rendering/shallow-habitat.js';
+import { createLayeredEcologyDirector } from './rendering/shallow-ecology-director.js';
 import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
@@ -70,8 +71,16 @@ const state = {
     sceneId: '',
     space: null,
     pose: null,
+    viewRevision: 0,
     boundaryEventCount: 0,
     lastBoundaryEventAt: 0
+  },
+  ecology: {
+    phase: 'unconfigured',
+    programId: '',
+    visitId: '',
+    visitOrdinal: 0,
+    rendererAttached: false
   },
   events: []
 };
@@ -109,6 +118,9 @@ let rayMaterials = [];
 let closeCardTimer;
 let shaderFailureReported = false;
 let activeSceneContract = null;
+let ecologyDirector;
+let queuedEcologyProgram = null;
+let queuedEcologyDirectives = [];
 const frameTelemetry = {
   lastFrameAt: null,
   windowStartedAt: null,
@@ -296,6 +308,7 @@ function configureLocalObservation(space, reason) {
   state.localObservation.sceneId = space.sceneId;
   state.localObservation.space = { ...space };
   state.localObservation.pose = { yawDegrees: 0, distance: space.initialDistance };
+  state.localObservation.viewRevision = 0;
   state.localObservation.boundaryEventCount = 0;
   state.localObservation.lastBoundaryEventAt = 0;
   addEvent('local-observation-configured', { sceneId: space.sceneId, reason, space: state.localObservation.space });
@@ -328,6 +341,13 @@ function reportLocalObservationBoundary(boundaries) {
   if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
 }
 
+/** F-030 的主动事件只上报真实渲染/真实手势事实；不会把 UI 状态伪造成生态证据。 */
+function reportEcologyRuntimeEvent(event) {
+  addEvent(event.type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  console.info(`[DEEPSEA_F030_ECOLOGY] ${JSON.stringify(event)}`);
+}
+
 function applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx) {
   if (!isLocalObservationActive() || !Number.isFinite(horizontalDeltaPx) || !Number.isFinite(verticalDeltaPx)) {
     return false;
@@ -345,11 +365,15 @@ function applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx) {
   if (rawDistance < space.minimumDistance) boundaries.push('near');
   if (rawDistance > space.maximumDistance) boundaries.push('far');
   localObservation.pose = { yawDegrees, distance };
+  localObservation.viewRevision += 1;
   addEvent('local-observation-moved', {
     yawDegrees: Number(yawDegrees.toFixed(2)),
     distance: Number(distance.toFixed(2)),
-    boundaries
+    boundaries,
+    viewRevision: localObservation.viewRevision
   });
+  const ecologyViewEvent = ecologyDirector?.recordUserViewActivity(localObservation.viewRevision);
+  if (ecologyViewEvent) reportEcologyRuntimeEvent(ecologyViewEvent);
   reportLocalObservationBoundary(boundaries);
   return true;
 }
@@ -449,6 +473,7 @@ function snapshot() {
         sceneId: state.localObservation.sceneId,
         space: state.localObservation.space,
         pose: state.localObservation.pose,
+        viewRevision: state.localObservation.viewRevision,
         boundaryEventCount: state.localObservation.boundaryEventCount
       }
     },
@@ -461,7 +486,14 @@ function snapshot() {
       rasterization: rasterizationReport(),
       performance: framePerformanceReport(),
       ecosystem: speciesSystem?.report() ?? null,
-      habitat: habitat?.report() ?? null
+      habitat: habitat?.report() ?? null,
+      ecology: ecologyDirector?.report() ?? {
+        phase: state.ecology.phase,
+        programId: state.ecology.programId,
+        visitId: state.ecology.visitId,
+        visitOrdinal: state.ecology.visitOrdinal,
+        rendererAttached: state.ecology.rendererAttached
+      }
     },
     events: [...state.events]
   };
@@ -675,6 +707,96 @@ function loadDirectionPlate() {
   });
 }
 
+function ecologyRendererResponse(type, requestId, program, directive = null, outcome = {}) {
+  return JSON.stringify({
+    version: 1,
+    type,
+    requestId,
+    sceneId: program.sceneId,
+    programId: program.id,
+    visitId: directive?.visitId ?? '',
+    visitOrdinal: directive?.visitOrdinal ?? 0,
+    directiveId: directive?.id ?? '',
+    routeVariantId: outcome.routeVariantId ?? '',
+    cameraWriteCount: outcome.cameraWriteCount ?? 0,
+    automaticSelectionCount: outcome.automaticSelectionCount ?? 0,
+    heroRouteWriteCount: outcome.heroRouteWriteCount ?? 0,
+    visibleFrameCount: outcome.visibleFrameCount ?? 0
+  });
+}
+
+function attachLayeredEcologyDirector() {
+  if (ecologyDirector || !speciesSystem || !habitat || !activeSceneContract || !queuedEcologyProgram) return;
+  ecologyDirector = createLayeredEcologyDirector({
+    speciesSystem,
+    habitat,
+    sceneContract: activeSceneContract,
+    eventReporter: reportEcologyRuntimeEvent,
+    readObserverState: () => ({
+      userViewRevision: state.localObservation.viewRevision,
+      selectionCount: state.selectionCount
+    })
+  });
+  const configured = ecologyDirector.configure(queuedEcologyProgram);
+  state.ecology.phase = 'active';
+  state.ecology.programId = queuedEcologyProgram.id;
+  state.ecology.rendererAttached = true;
+  reportEcologyRuntimeEvent({
+    version: 1,
+    type: 'layered-ecology-renderer-ready',
+    eventId: `light-shallows.ecology.renderer-ready.${Date.now()}`,
+    sceneId: activeSceneContract.id,
+    programId: queuedEcologyProgram.id,
+    layerKinds: configured.layerKinds
+  });
+  const directives = [...queuedEcologyDirectives];
+  queuedEcologyDirectives = [];
+  directives.forEach((directive) => ecologyDirector.apply(directive));
+}
+
+function configureLayeredEcology(program, requestId) {
+  if (!activeSceneContract || program?.sceneId !== activeSceneContract.id) {
+    throw new Error('分层生态程序必须在已装配的当前场景内配置。');
+  }
+  queuedEcologyProgram = program;
+  const attachedBeforeConfiguration = Boolean(ecologyDirector);
+  attachLayeredEcologyDirector();
+  state.ecology.phase = ecologyDirector ? 'active' : 'waiting-renderer';
+  state.ecology.programId = program.id;
+  if (ecologyDirector && attachedBeforeConfiguration) {
+    const configured = ecologyDirector.configure(program);
+    state.ecology.rendererAttached = true;
+    reportEcologyRuntimeEvent({
+      version: 1,
+      type: 'layered-ecology-renderer-ready',
+      eventId: `light-shallows.ecology.renderer-ready.${Date.now()}`,
+      sceneId: activeSceneContract.id,
+      programId: program.id,
+      layerKinds: configured.layerKinds
+    });
+  }
+  return ecologyRendererResponse('layered-ecology-ready', requestId, program);
+}
+
+function applyLayeredEcologyDirective(directive, requestId) {
+  if (!queuedEcologyProgram || directive?.programId !== queuedEcologyProgram.id ||
+      directive.sceneId !== activeSceneContract?.id) {
+    throw new Error('生态指令不属于当前已配置的浅海程序。');
+  }
+  state.ecology.visitId = directive.visitId;
+  state.ecology.visitOrdinal = directive.visitOrdinal;
+  if (!ecologyDirector) {
+    queuedEcologyDirectives.push(directive);
+    return ecologyRendererResponse('ecology-directive-applied', requestId, queuedEcologyProgram, directive, {
+      routeVariantId: directive.kind === 'vary-routes'
+        ? `light-shallows.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`
+        : ''
+    });
+  }
+  const outcome = ecologyDirector.apply(directive);
+  return ecologyRendererResponse('ecology-directive-applied', requestId, queuedEcologyProgram, directive, outcome);
+}
+
 async function loadSceneAssets() {
   setCheck('glb', 'running', '正在加载 10 种浅海生物与动态三维栖息地');
   const loader = new GLTFLoader();
@@ -686,6 +808,7 @@ async function loadSceneAssets() {
   ]);
   heroFish = speciesSystem.hero?.node ?? null;
   heroCoral = habitat.heroCoral;
+  attachLayeredEcologyDirector();
   const ecosystemReport = speciesSystem.report();
   const habitatReport = habitat.report();
   if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
@@ -864,9 +987,14 @@ function closeObservationCard() {
 
 function receiveRendererCommand(rawCommand) {
   let requestId = 'unknown-renderer-request';
+  let failureMarker = 'DEEPSEA_F005_RENDERER_COMMAND_FAILED';
   try {
     const command = JSON.parse(rawCommand);
     requestId = command.requestId ?? requestId;
+    if (typeof command.type === 'string' &&
+        (command.type === 'configure-layered-ecology' || command.type === 'apply-ecology-directive')) {
+      failureMarker = 'DEEPSEA_F030_ECOLOGY_COMMAND_FAILED';
+    }
     if (command.version !== 1 || typeof command.type !== 'string' ||
         typeof command.requestId !== 'string' || typeof command.sceneId !== 'string') {
       throw new Error('渲染器命令缺少版本化 envelope。');
@@ -901,6 +1029,12 @@ function receiveRendererCommand(rawCommand) {
         objectId: ''
       });
     }
+    if (command.type === 'configure-layered-ecology') {
+      return configureLayeredEcology(command.program, command.requestId);
+    }
+    if (command.type === 'apply-ecology-directive') {
+      return applyLayeredEcologyDirective(command.directive, command.requestId);
+    }
     if (command.type === 'focus-object') {
       const knownObject = activeSceneContract?.objects.find((sceneObject) => sceneObject.id === command.objectId);
       if (!knownObject || command.sceneId !== activeSceneContract?.id) throw new Error('聚焦命令引用了未知对象。');
@@ -916,7 +1050,7 @@ function receiveRendererCommand(rawCommand) {
     throw new Error(`未知渲染器命令：${command.type}`);
   } catch (error) {
     const message = serializeError(error);
-    console.error(`[DEEPSEA_F005_RENDERER_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    console.error(`[${failureMarker}] ${JSON.stringify({ requestId, message })}`);
     return JSON.stringify({
       version: 1,
       type: 'renderer-error',
@@ -1097,6 +1231,7 @@ function startRenderLoop() {
     sunlight.position.x = -2.8 + Math.sin(time * 0.16) * 0.42;
     coralBounce.intensity = 4 + Math.sin(time * 0.29) * 0.32;
     applyObservationCamera(time);
+    ecologyDirector?.update(time);
     updateHeroHotspot();
     composer.render();
     auditShaderPrograms();

@@ -5,6 +5,27 @@ import { describe, expect, it } from '@ohos/hypium';
 
 const delegator: abilityDelegatorRegistry.AbilityDelegator = abilityDelegatorRegistry.getAbilityDelegator();
 
+/**
+ * ArkWeb 的无障碍树可能短暂保留已移除节点的文本；产品状态必须以原生
+ * ArkUI 锚点的当前值为准，不能把 ON.text 的历史命中当成状态转换证据。
+ */
+async function waitForExactText(
+  driver: Driver,
+  id: string,
+  expected: string,
+  timeoutMs: number
+): Promise<Component> {
+  const deadline: number = Date.now() + timeoutMs;
+  let latest: string = '';
+  while (Date.now() < deadline) {
+    const component: Component = await driver.waitForComponent(ON.id(id), 1000);
+    latest = await component.getText();
+    if (latest === expected) return component;
+    await driver.delayMs(200);
+  }
+  throw new Error(`等待 ${id} 进入“${expected}”超时，当前为“${latest}”。`);
+}
+
 export default function abilityTest() {
   describe('DeepSeaBaselineUiTest', () => {
     it('starts EntryAbility and exposes stable baseline anchors', 0, async (done: Function) => {
@@ -100,12 +121,65 @@ export default function abilityTest() {
         Math.floor(displaySize.y * 0.72),
         900
       );
-      const completed: Component = await driver.waitForComponent(ON.text('首次下潜提示已完成'), 5000);
+      const completed: Component = await waitForExactText(
+        driver,
+        'deepsea-f010-status',
+        '首次下潜提示已完成',
+        5000
+      );
       expect(completed !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F010_UI_DRAG_COMPLETED');
       done();
     });
 
+    it('offers layered ecology after a real observation move without taking camera or selection control', 0, async (done: Function) => {
+      const driver = Driver.create();
+      // F-010 的上一用例已经完成一次真实下潜。重播提示只是教学回放，按产品
+      // 边界不能伪装为新的生态进入；这里必须在同一次真实访问中继续用户环视。
+      const displaySize = await driver.getDisplaySize();
+      const ecologyStatusBeforeMove: Component = await waitForExactText(
+        driver,
+        'deepsea-f030-status',
+        '分层生态等待用户移动视角',
+        10000
+      );
+      expect(await ecologyStatusBeforeMove.getText()).assertEqual('分层生态等待用户移动视角');
+
+      await driver.drag(
+        Math.floor(displaySize.x * 0.70),
+        Math.floor(displaySize.y * 0.48),
+        Math.floor(displaySize.x * 0.54),
+        Math.floor(displaySize.y * 0.48),
+        900
+      );
+      const offered: Component = await waitForExactText(
+        driver,
+        'deepsea-f030-status',
+        '分层生态观赏保障已触发',
+        12000
+      );
+      const observerControlled: Component = await driver.waitForComponent(ON.id('deepsea-f030-view-status'), 5000);
+      expect(offered !== undefined).assertTrue();
+      const ecologyStatusAfterMove: Component = await driver.waitForComponent(
+        ON.id('deepsea-f030-status'),
+        5000
+      );
+      expect(await ecologyStatusAfterMove.getText()).assertEqual('分层生态观赏保障已触发');
+      expect(await observerControlled.getText()).assertEqual('观察视角保持用户控制');
+
+      const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
+      await hotspot.click();
+      const observationContext: Component = await driver.waitForComponent(
+        ON.text('观察上下文：light-shallows.hero.caribbean-reef-shark'),
+        5000
+      );
+      expect(observationContext !== undefined).assertTrue();
+      hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F030_UI_ECOLOGY_PRESENTED');
+      done();
+    });
+
+    // F-030 必须先用一段未被其他横向环视消费过的生态访问验证观赏保障；
+    // 随后的 F-012 用例仍覆盖边界，但不能抢先触发一次 dwell/presentation。
     it('keeps local observation inside a bounded one-hand orbit', 0, async (done: Function) => {
       const driver = Driver.create();
       const want: Want = {

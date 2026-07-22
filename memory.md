@@ -45,6 +45,7 @@
 - 症状：从 HarmonyOS 媒体库导出的真机 MP4 可以正常播放，但紧接着用 `mdls` 读取时长和分辨率全部得到 null；即使已执行普通 `mdimport` 和 6 次重试仍可能误报失败。原因：新导出文件尚未提交到 Spotlight 索引，索引延迟不能代表录屏损坏。规则：macOS 侧先执行 `mdimport` 并有界重试 `mdls`；仍无数值时必须用 `mdimport -t -d2` 对该文件同步 test-import，再解析时长和分辨率，只有两条路径都失败才拒绝证据。证据：`artifacts/device-reviews/20260721-172043-f003/` 的 9.36 MB 有效 MP4 被旧逻辑误判，修复后真实复录 `20260721-172651-f003` 通过并归档 13.695 秒、890×1920 元数据。
 - 症状：鱼体细分在浏览器构建中通过，但 Mate 60 Pro 加载 GLB 时抛出 `TypeError: Cannot add property flatOnly, object is not extensible`。原因：`three-subdivide` 会向参数对象补默认字段，而调用方把冻结的事实配置直接传给了它。规则：调用可能补默认值或规范化参数的第三方函数时，保留冻结配置作为内部事实源，但必须传展开后的可变副本；以完整真机功能回归验证契约，而不是只凭构建通过。证据：`artifacts/test-runs/20260721-152936-feature-F-003` 失败，改传副本后 `artifacts/test-runs/20260721-153851-feature-F-003` 全量通过。
 - 症状：更换为另一台可被 HDC 正常识别的 Mate 60 Pro 后，signed HAP 仍以 `9568423 device is unauthorized` 拒绝安装。原因：USB 调试/HDC 授权与签名 Profile 的设备授权是两条独立链路；旧自动签名 Profile 没有包含新机 UDID。规则：每次更换实体目标先用 `bm get --udid` 与 DevEco/AGC 重新注册调试设备并刷新 Profile，再运行完整功能测试；不得把 HDC connected 当作 HAP 可部署，也不得用旧设备通过结果代表新机。证据：`artifacts/test-runs/20260721-162534-feature-F-003`、`artifacts/test-runs/20260721-163006-feature-F-003` 均在设备部署阶段失败。
+- 症状：F-030 真机 UI 用例曾把“分层生态观赏保障已触发”的旧 Web 无障碍文本当作当前状态，随后在真实 12 帧/1.1 秒呈现门槛前断言失败；重启后再导出日志又丢失了早期 dwell/presentation 证据。原因：ArkWeb 可短暂保留历史语义节点，高频日志也会挤出单一缓冲快照中的早期事件。规则：对 ArkWeb 异步状态只轮询原生 ArkUI 的稳定 ID 与精确文本；涉及真实手势和后续重启的功能，必须在 UI 测试刚完成时冻结第一份 Hilog，再在重启后采第二份并合并验证，不能用历史 `ON.text` 或最终单快照替代。证据：`artifacts/test-runs/20260722-192043-feature-F-030` 中 5/5 UI、39 帧呈现和 visit=10/11 重访通过。
 <!-- harness:active-lessons-end -->
 
 ## 已退休经验

@@ -20,6 +20,21 @@ import {
   LocalObservationSpace,
   moveWithinLocalObservation
 } from '../main/ets/features/journey/domain/LocalObservation';
+import { LIGHT_SHALLOWS_LAYERED_ECOLOGY } from '../main/ets/features/ecology/application/contracts/LightShallowsLayeredEcology';
+import { EcologyVisitLedger } from '../main/ets/features/ecology/application/ports/EcologyVisitLedger';
+import {
+  decodeLayeredEcologyRuntimeEvent,
+  LayeredEcologyRenderer,
+  LayeredEcologyRendererEvent
+} from '../main/ets/features/ecology/application/ports/LayeredEcologyRenderer';
+import { ApplyEcologySignal, ConfigureLayeredEcology } from '../main/ets/features/ecology/application/usecases/LayeredEcologyUseCases';
+import {
+  EcologyDirective,
+  EcologySignal,
+  EcologyVisit,
+  LayeredEcologyProgram,
+  validateLayeredEcologyProgram
+} from '../main/ets/features/ecology/domain/LayeredEcology';
 
 class FakeOceanRenderer implements OceanRenderer {
   async loadScene(scene: SceneDocument): Promise<RendererEvent> {
@@ -72,10 +87,77 @@ class FakeLocalObservationNavigator implements LocalObservationNavigator {
   }
 }
 
+class FakeLayeredEcologyRenderer implements LayeredEcologyRenderer {
+  configuredProgramId: string = '';
+  directives: EcologyDirective[] = [];
+  cameraWriteCount: number = 0;
+  automaticSelectionCount: number = 0;
+  heroRouteWriteCount: number = 0;
+
+  async configure(program: LayeredEcologyProgram): Promise<LayeredEcologyRendererEvent> {
+    this.configuredProgramId = program.id;
+    return {
+      version: 1,
+      type: 'layered-ecology-ready',
+      requestId: 'fake-ecology-configure',
+      sceneId: program.sceneId,
+      programId: program.id,
+      visitId: '',
+      visitOrdinal: 0,
+      directiveId: '',
+      routeVariantId: '',
+      cameraWriteCount: this.cameraWriteCount,
+      automaticSelectionCount: this.automaticSelectionCount,
+      heroRouteWriteCount: this.heroRouteWriteCount,
+      visibleFrameCount: 0
+    };
+  }
+
+  async apply(directive: EcologyDirective): Promise<LayeredEcologyRendererEvent> {
+    this.directives.push(directive);
+    return {
+      version: 1,
+      type: 'ecology-directive-applied',
+      requestId: `fake-ecology-${this.directives.length}`,
+      sceneId: directive.sceneId,
+      programId: directive.programId,
+      visitId: directive.visitId,
+      visitOrdinal: directive.visitOrdinal,
+      directiveId: directive.id,
+      routeVariantId: directive.kind === 'vary-routes'
+        ? `light-shallows.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`
+        : '',
+      cameraWriteCount: this.cameraWriteCount,
+      automaticSelectionCount: this.automaticSelectionCount,
+      heroRouteWriteCount: this.heroRouteWriteCount,
+      visibleFrameCount: 0
+    };
+  }
+}
+
+class FakeEcologyVisitLedger implements EcologyVisitLedger {
+  private ordinal: number = 0;
+
+  async nextVisit(sceneId: string): Promise<EcologyVisit> {
+    this.ordinal += 1;
+    return { id: `${sceneId}.visit.${this.ordinal}`, sceneId, ordinal: this.ordinal };
+  }
+}
+
 function expectContractRejected(scene: SceneDocument): void {
   let rejected: boolean = false;
   try {
     validateSceneDocument(scene);
+  } catch (_error) {
+    rejected = true;
+  }
+  expect(rejected).assertTrue();
+}
+
+function expectEcologyProgramRejected(program: LayeredEcologyProgram): void {
+  let rejected: boolean = false;
+  try {
+    validateLayeredEcologyProgram(program);
   } catch (_error) {
     rejected = true;
   }
@@ -198,6 +280,131 @@ export default function localUnitTest() {
       expect(moved.pose.distance).assertEqual(6.6);
       expect(moved.boundaries.indexOf('yaw-right') >= 0).assertTrue();
       expect(moved.boundaries.indexOf('near') >= 0).assertTrue();
+      done();
+    });
+
+    it('directs four ecology layers through bounded cues without camera or automatic selection', 0, async (done: Function) => {
+      const renderer: FakeLayeredEcologyRenderer = new FakeLayeredEcologyRenderer();
+      const ledger: FakeEcologyVisitLedger = new FakeEcologyVisitLedger();
+      const configure: ConfigureLayeredEcology = new ConfigureLayeredEcology(renderer);
+      const apply: ApplyEcologySignal = new ApplyEcologySignal(renderer);
+      await configure.execute(LIGHT_SHALLOWS_LAYERED_ECOLOGY);
+      expect(renderer.configuredProgramId).assertEqual('light-shallows.ecology.v1');
+
+      const firstVisit: EcologyVisit = await ledger.nextVisit('light-shallows');
+      const entry: EcologyDirective[] = await apply.execute(LIGHT_SHALLOWS_LAYERED_ECOLOGY, {
+        version: 1,
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.ecology.v1',
+        visit: firstVisit,
+        type: 'entry',
+        cueOrdinal: 1,
+        attentionObjectId: ''
+      });
+      expect(entry.length).assertEqual(1);
+      expect(entry[0].kind).assertEqual('vary-routes');
+      expect(entry[0].visitOrdinal).assertEqual(1);
+
+      const dwell: EcologyDirective[] = await apply.execute(LIGHT_SHALLOWS_LAYERED_ECOLOGY, {
+        version: 1,
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.ecology.v1',
+        visit: firstVisit,
+        type: 'dwell',
+        cueOrdinal: 2,
+        attentionObjectId: ''
+      });
+      expect(dwell[0].kind).assertEqual('present-nearby-life');
+
+      const attention: EcologyDirective[] = await apply.execute(LIGHT_SHALLOWS_LAYERED_ECOLOGY, {
+        version: 1,
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.ecology.v1',
+        visit: firstVisit,
+        type: 'attention',
+        cueOrdinal: 3,
+        attentionObjectId: 'light-shallows.hero.caribbean-reef-shark'
+      });
+      expect(attention[0].kind).assertEqual('limited-attention-avoidance');
+
+      const revisit: EcologyVisit = await ledger.nextVisit('light-shallows');
+      const revisitDirectives: EcologyDirective[] = await apply.execute(LIGHT_SHALLOWS_LAYERED_ECOLOGY, {
+        version: 1,
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.ecology.v1',
+        visit: revisit,
+        type: 'revisit',
+        cueOrdinal: 1,
+        attentionObjectId: ''
+      });
+      expect(revisitDirectives.length).assertEqual(2);
+      expect(revisitDirectives[0].visitOrdinal).assertEqual(2);
+      expect(revisitDirectives[0].variantSeed === entry[0].variantSeed).assertFalse();
+      expect(renderer.cameraWriteCount).assertEqual(0);
+      expect(renderer.automaticSelectionCount).assertEqual(0);
+      expect(renderer.heroRouteWriteCount).assertEqual(0);
+      expect(JSON.stringify(renderer.directives).includes('camera')).assertFalse();
+      expect(JSON.stringify(renderer.directives).includes('automaticSelection')).assertFalse();
+
+      const accepted = decodeLayeredEcologyRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'ecology-presentation-offered',
+        eventId: 'light-shallows.ecology.presentation.1',
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.ecology.v1',
+        visitId: 'light-shallows.visit.1',
+        visitOrdinal: 1,
+        directiveId: 'light-shallows.cue.dwell-nearby-life.visit-1.cue-2',
+        targetObjectId: 'light-shallows.school.european-anchovy',
+        routeVariantId: 'light-shallows.route.visit-1.seed-8540',
+        visibleFrameCount: 12,
+        userViewRevisionBefore: 3,
+        userViewRevisionAfter: 3,
+        selectionCountBefore: 0,
+        selectionCountAfter: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0,
+        layerKinds: ['distant-life', 'controlled-school', 'hero-life', 'scene-direction']
+      }));
+      expect(accepted !== null).assertTrue();
+
+      let forcedCameraRejected: boolean = false;
+      try {
+        decodeLayeredEcologyRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'ecology-presentation-offered',
+          eventId: 'light-shallows.ecology.presentation.2',
+          sceneId: 'light-shallows',
+          programId: 'light-shallows.ecology.v1',
+          visitId: 'light-shallows.visit.1',
+          visitOrdinal: 1,
+          directiveId: 'light-shallows.cue.dwell-nearby-life.visit-1.cue-2',
+          targetObjectId: 'light-shallows.school.european-anchovy',
+          routeVariantId: 'light-shallows.route.visit-1.seed-8540',
+          visibleFrameCount: 12,
+          userViewRevisionBefore: 3,
+          userViewRevisionAfter: 4,
+          selectionCountBefore: 0,
+          selectionCountAfter: 1,
+          cameraWriteCount: 1,
+          automaticSelectionCount: 1,
+          heroRouteWriteCount: 0,
+          layerKinds: ['distant-life', 'controlled-school', 'hero-life', 'scene-direction']
+        }));
+      } catch (_error) {
+        forcedCameraRejected = true;
+      }
+      expect(forcedCameraRejected).assertTrue();
+
+      const invalidProgram: LayeredEcologyProgram = {
+        version: LIGHT_SHALLOWS_LAYERED_ECOLOGY.version,
+        id: LIGHT_SHALLOWS_LAYERED_ECOLOGY.id,
+        sceneId: LIGHT_SHALLOWS_LAYERED_ECOLOGY.sceneId,
+        layers: LIGHT_SHALLOWS_LAYERED_ECOLOGY.layers.slice(0, 3),
+        cues: LIGHT_SHALLOWS_LAYERED_ECOLOGY.cues
+      };
+      expectEcologyProgramRejected(invalidProgram);
       done();
     });
   });

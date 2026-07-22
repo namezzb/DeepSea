@@ -92,6 +92,20 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     throw new Error(`${featureId} 不应声明只由 F-004 执行的 performanceGate。`);
   }
   for (const pattern of runtime.forbiddenLogPatterns ?? []) new RegExp(pattern, 'i');
+  for (const pattern of runtime.requiredLogPatterns ?? []) new RegExp(pattern, 'i');
+  const ecologyEvidence = runtime.ecologyEvidence;
+  if (featureId === 'F-030' && !ecologyEvidence) {
+    throw new Error('F-030 必须声明 ecologyEvidence，验证真实可见性、无强制镜头与重访变体。');
+  }
+  if (ecologyEvidence) {
+    if (featureId !== 'F-030' || !Number.isInteger(ecologyEvidence.minimumVisibleFrames) ||
+        ecologyEvidence.minimumVisibleFrames < 8 || !ecologyEvidence.presentationPattern ||
+        !ecologyEvidence.reentryPattern) {
+      throw new Error(`${featureId} 的 ecologyEvidence 无效。`);
+    }
+    new RegExp(ecologyEvidence.presentationPattern, 'g');
+    new RegExp(ecologyEvidence.reentryPattern, 'g');
+  }
 }
 
 console.log('测试清单校验通过。');

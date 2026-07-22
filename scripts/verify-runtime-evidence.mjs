@@ -42,6 +42,12 @@ if (runtime.motionProbe) {
 
 if (logPath) {
   const log = fs.readFileSync(logPath, 'utf8');
+  for (const pattern of runtime.requiredLogPatterns ?? []) {
+    if (!new RegExp(pattern, 'i').test(log)) {
+      console.error(`运行证据失败：日志未命中必要模式：${pattern}`);
+      process.exit(1);
+    }
+  }
   for (const pattern of runtime.forbiddenLogPatterns ?? []) {
     if (new RegExp(pattern, 'i').test(log)) {
       console.error(`运行证据失败：日志命中禁止模式：${pattern}`);
@@ -67,8 +73,49 @@ if (logPath) {
         `${observedRange ? maximumSpread.toFixed(3) : '未匹配'} < ${probe.minimumSpread}`);
       process.exit(1);
     }
-    console.log(`范围探针通过：${probe.label} ${observedRange[0]} -> ${observedRange[1]} ` +
-      `(spread=${maximumSpread.toFixed(3)})`);
+      console.log(`范围探针通过：${probe.label} ${observedRange[0]} -> ${observedRange[1]} ` +
+        `(spread=${maximumSpread.toFixed(3)})`);
+  }
+  const ecologyEvidence = runtime.ecologyEvidence;
+  if (ecologyEvidence) {
+    const presentationRegex = new RegExp(ecologyEvidence.presentationPattern, 'g');
+    let presentationMatched = false;
+    let presentationMatch;
+    while ((presentationMatch = presentationRegex.exec(log)) !== null) {
+      const visibleFrames = Number(presentationMatch[3]);
+      const viewBefore = Number(presentationMatch[4]);
+      const viewAfter = Number(presentationMatch[5]);
+      const selectionBefore = Number(presentationMatch[6]);
+      const selectionAfter = Number(presentationMatch[7]);
+      const cameraWrites = Number(presentationMatch[8]);
+      const automaticSelections = Number(presentationMatch[9]);
+      const heroRouteWrites = Number(presentationMatch[10]);
+      if (visibleFrames >= ecologyEvidence.minimumVisibleFrames && viewBefore === viewAfter &&
+          selectionBefore === selectionAfter && cameraWrites === 0 && automaticSelections === 0 &&
+          heroRouteWrites === 0) {
+        presentationMatched = true;
+        break;
+      }
+    }
+    if (!presentationMatched) {
+      console.error('运行证据失败：F-030 未证明真实可见生命且未接管用户视角或选择。');
+      process.exit(1);
+    }
+
+    const reentryRegex = new RegExp(ecologyEvidence.reentryPattern, 'g');
+    const visits = new Set();
+    const routeVariants = new Set();
+    let reentryMatch;
+    while ((reentryMatch = reentryRegex.exec(log)) !== null) {
+      visits.add(reentryMatch[1]);
+      routeVariants.add(reentryMatch[2]);
+    }
+    if (visits.size < 2 || routeVariants.size < 2) {
+      console.error('运行证据失败：F-030 未观察到至少两次真实进入及不同路线变体。');
+      process.exit(1);
+    }
+    console.log(`生态观赏证据通过：可见帧不少于 ${ecologyEvidence.minimumVisibleFrames}，` +
+      `${visits.size} 次进入、${routeVariants.size} 个确定性路线变体，且无相机/自动选择写入。`);
   }
 } else if ((runtime.rangeProbes ?? []).length > 0) {
   console.error('运行证据失败：范围探针需要 hilog。');

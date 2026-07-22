@@ -4,6 +4,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LightShallowsSceneSession } from '../app/composition/ExplorationComposition';
 import { FirstDescentSession } from '../app/composition/FirstDescentComposition';
 import { LightShallowsLocalObservationSession } from '../app/composition/LocalObservationComposition';
+import { LightShallowsLayeredEcologySession } from '../app/composition/LayeredEcologyComposition';
+import {
+  EcologyPresentationEvent,
+  EcologyViewRevisedEvent,
+  LayeredEcologyRendererReadyEvent,
+  LayeredEcologyRuntimeEvent
+} from '../features/ecology/application/ports/LayeredEcologyRenderer';
 import { RendererEvent } from '../features/exploration/application/ports/OceanRenderer';
 
 const DOMAIN: number = 0x0000;
@@ -60,10 +67,15 @@ struct Index {
   private sceneSession: LightShallowsSceneSession = new LightShallowsSceneSession(this.controller);
   private localObservationSession: LightShallowsLocalObservationSession = new LightShallowsLocalObservationSession(this.controller);
   private firstDescentSession: FirstDescentSession | null = null;
+  private ecologySession: LightShallowsLayeredEcologySession | null = null;
+  private ecologyEntered: boolean = false;
+  private ecologyEntering: boolean = false;
   @State private nativeStatus: string = '正在绑定 ArkWeb';
   @State private sceneContractStatus: string = '场景契约待装配';
   @State private localObservationStatus: string = '局部环视待装配';
   @State private firstDescentStatus: string = '首次下潜提示正在初始化';
+  @State private ecologyStatus: string = '分层生态待装配';
+  @State private ecologyViewStatus: string = '观察视角保持用户控制';
   @State private pageReady: boolean = false;
 
   aboutToAppear(): void {
@@ -91,6 +103,18 @@ struct Index {
       this.localObservationStatus = '局部环视不可用';
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F012_LOCAL_OBSERVATION_FAILED %{public}s', message);
+      return;
+    }
+    try {
+      await this.getEcologySession().configure();
+      if (this.ecologyStatus !== '分层生态已装配') {
+        this.ecologyStatus = '分层生态等待真机渲染器装配';
+      }
+      hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F030_ECOLOGY_PROGRAM_CONFIGURED light-shallows');
+    } catch (error) {
+      this.ecologyStatus = '分层生态暂不可用';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F030_ECOLOGY_CONFIGURE_FAILED %{public}s', message);
     }
   }
 
@@ -99,11 +123,18 @@ struct Index {
       const state = await this.getFirstDescentSession().initialize();
       this.firstDescentStatus = state === 'visible' ? '首次下潜提示已显示' : '首次下潜提示已完成';
       hilog.info(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_STATE %{public}s', this.firstDescentStatus);
+      if (state === 'completed') await this.beginLayeredEcologyVisit();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       this.firstDescentStatus = '首次下潜提示不可用';
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F010_GUIDE_COMMAND_FAILED %{public}s', message);
     }
+  }
+
+  private async initializeExperience(): Promise<void> {
+    await this.enterLightShallowsScene();
+    await this.initializeFirstDescentGuide();
+    await this.runNativeProbe('page-end');
   }
 
   private async replayFirstDescentGuide(): Promise<void> {
@@ -124,6 +155,7 @@ struct Index {
       if (!completed) return false;
       this.firstDescentStatus = '首次下潜提示已完成';
       hilog.info(DOMAIN, TAG, '%{public}s', 'DEEPSEA_F010_GUIDE_COMPLETED');
+      await this.beginLayeredEcologyVisit();
       return true;
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
@@ -160,7 +192,106 @@ struct Index {
     return this.firstDescentSession;
   }
 
-  private handleObservationRendererEvent(payload: string): void {
+  private getEcologySession(): LightShallowsLayeredEcologySession {
+    if (this.ecologySession === null) {
+      const context: common.Context = this.getUIContext().getHostContext() as common.Context;
+      this.ecologySession = new LightShallowsLayeredEcologySession(this.controller, context);
+    }
+    return this.ecologySession;
+  }
+
+  private async beginLayeredEcologyVisit(): Promise<void> {
+    if (this.ecologyEntered || this.ecologyEntering) return;
+    this.ecologyEntering = true;
+    try {
+      const session: LightShallowsLayeredEcologySession = this.getEcologySession();
+      const directives = await session.enter();
+      const visit = session.getVisit();
+      if (visit === null) throw new Error('生态进入没有生成可追踪的本地访问序号。');
+      const routeDirective = directives.find((directive) => directive.kind === 'vary-routes');
+      const routeVariant: string = routeDirective
+        ? `light-shallows.route.visit-${visit.ordinal}.seed-${routeDirective.variantSeed}`
+        : 'light-shallows.route.static';
+      this.ecologyEntered = true;
+      this.ecologyStatus = '分层生态等待用户移动视角';
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F030_ECOLOGY_ENTRY visit=%{public}d routeVariant=%{public}s directives=%{public}d',
+        visit.ordinal,
+        routeVariant,
+        directives.length
+      );
+    } catch (error) {
+      this.ecologyStatus = '分层生态暂不可用';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F030_ECOLOGY_ENTRY_FAILED %{public}s', message);
+    } finally {
+      this.ecologyEntering = false;
+    }
+  }
+
+  private async handleEcologyRendererEvent(payload: string): Promise<boolean> {
+    try {
+      const event: LayeredEcologyRuntimeEvent | null = this.getEcologySession().receiveRuntimeEvent(payload);
+      if (event === null) return false;
+      if (event.type === 'layered-ecology-renderer-ready') {
+        const ready: LayeredEcologyRendererReadyEvent = event as LayeredEcologyRendererReadyEvent;
+        // 渲染器就绪仅说明技术层已经可用；一旦真实进入已开始，面向用户的状态
+        // 必须继续表达“等待用户主动移动视角”，不能被晚到的 ready 回调倒退覆盖。
+        if (!this.ecologyEntered) {
+          this.ecologyStatus = '分层生态已装配';
+        }
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F030_ECOLOGY_RENDERER_READY layers=%{public}s',
+          ready.layerKinds.join(',')
+        );
+        return true;
+      }
+      if (event.type === 'ecology-view-revised') {
+        const view: EcologyViewRevisedEvent = event as EcologyViewRevisedEvent;
+        this.ecologyViewStatus = '观察视角保持用户控制';
+        const directives = await this.getEcologySession().dwell();
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F030_ECOLOGY_DWELL visit=%{public}d view=%{public}d directives=%{public}d',
+          view.visitOrdinal,
+          view.userViewRevision,
+          directives.length
+        );
+        return true;
+      }
+      const presentation: EcologyPresentationEvent = event as EcologyPresentationEvent;
+      this.ecologyStatus = '分层生态观赏保障已触发';
+      this.ecologyViewStatus = '观察视角保持用户控制';
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F030_ECOLOGY_PRESENTED visit=%{public}d target=%{public}s visible=%{public}d view=%{public}d->%{public}d selections=%{public}d->%{public}d cameraWrites=%{public}d autoSelections=%{public}d heroRouteWrites=%{public}d',
+        presentation.visitOrdinal,
+        presentation.targetObjectId,
+        presentation.visibleFrameCount,
+        presentation.userViewRevisionBefore,
+        presentation.userViewRevisionAfter,
+        presentation.selectionCountBefore,
+        presentation.selectionCountAfter,
+        presentation.cameraWriteCount,
+        presentation.automaticSelectionCount,
+        presentation.heroRouteWriteCount
+      );
+      return true;
+    } catch (error) {
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      this.ecologyStatus = '分层生态证据被拒绝';
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F030_ECOLOGY_EVENT_REJECTED %{public}s', message);
+      return true;
+    }
+  }
+
+  private async handleObservationRendererEvent(payload: string): Promise<void> {
     try {
       const event: RendererEvent = JSON.parse(payload) as RendererEvent;
       if (event.version !== 1 || event.type !== 'object-hit') return;
@@ -175,6 +306,19 @@ struct Index {
         context.objectId,
         context.speciesId
       );
+      try {
+        const directives = await this.getEcologySession().attend(context.objectId);
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F030_ECOLOGY_ATTENTION object=%{public}s directives=%{public}d',
+          context.objectId,
+          directives.length
+        );
+      } catch (error) {
+        const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+        hilog.error(DOMAIN, TAG, 'DEEPSEA_F030_ECOLOGY_ATTENTION_FAILED %{public}s', message);
+      }
     } catch (error) {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F005_RENDERER_EVENT_REJECTED %{public}s', message);
@@ -185,7 +329,10 @@ struct Index {
     this.handleFirstDescentEvent(payload).then((handled: boolean): void => {
       if (handled) return;
       this.handleLocalObservationEvent(payload).then((localObservationHandled: boolean): void => {
-        if (!localObservationHandled) this.handleObservationRendererEvent(payload);
+        if (localObservationHandled) return;
+        this.handleEcologyRendererEvent(payload).then((ecologyHandled: boolean): void => {
+          if (!ecologyHandled) this.handleObservationRendererEvent(payload);
+        });
       });
     });
   }
@@ -404,9 +551,7 @@ struct Index {
           this.nativeStatus = '页面已加载，等待三维载荷';
           hilog.info(DOMAIN, TAG, 'DEEPSEA_G0_PAGE_END %{public}s', event.url);
           setTimeout(() => {
-            this.enterLightShallowsScene();
-            this.initializeFirstDescentGuide();
-            this.runNativeProbe('page-end');
+            this.initializeExperience();
           }, 1200);
         })
         .onConsole((event) => {
@@ -459,6 +604,16 @@ struct Index {
             .maxLines(1)
           Text(this.localObservationStatus)
             .id('deepsea-f012-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
+            .maxLines(1)
+          Text(this.ecologyStatus)
+            .id('deepsea-f030-status')
+            .fontSize(9)
+            .fontColor('#B9E8E1')
+            .maxLines(1)
+          Text(this.ecologyViewStatus)
+            .id('deepsea-f030-view-status')
             .fontSize(9)
             .fontColor('#B9E8E1')
             .maxLines(1)

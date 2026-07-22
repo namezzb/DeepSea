@@ -547,7 +547,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 90,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-005", "F-012"],
       "scope": [
         "远景生命、受控群游或漂浮、主角状态和基于入场、停留、聚焦、重访的场景调度。",
@@ -581,9 +581,12 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — ecology 的纯 ArkTS domain/application 单元测试 6/6 通过：四层生态程序和有限 cue 经过 versioned renderer port 调度，entry、dwell、attention、revisit 均保留稳定 visit/scene/program 身份；相机写入、自动点选和主角航线写入均为 0。DDD-lite 边界检查同时通过，domain/application 未反向依赖 ArkUI、ArkWeb、Three.js 或设备 API。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-030` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：宿主 Hypium 6/6、ArkXTest 5/5。真实首次下潜后的横向观察触发 `DEEPSEA_F030_ECOLOGY_DWELL visit=9 view=1 directives=1`，并在真实可见 39 帧后触发 `DEEPSEA_F030_ECOLOGY_PRESENTED`；事件记录 view `15->15`、selection `1->1`、cameraWrites/autoSelections/heroRouteWrites 均为 0。随后两次强制停止并启动形成真实重访 `visit=10/11` 与不同确定性 route variant；运行证据运动探针 132→254，截图为 1260×2720、278538 bytes。证据目录 `artifacts/test-runs/20260722-192043-feature-F-030`。"
+        ]
       }
     },
     {
@@ -595,7 +598,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 100,
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": ["F-003", "F-005", "F-012", "F-030"],
       "scope": [
         "主角生物、群体和环境现象三类热点；高密度点击归属；扫描反馈；短时跟随；聚焦时轻微双指缩放。"

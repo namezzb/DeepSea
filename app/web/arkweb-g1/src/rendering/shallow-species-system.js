@@ -7,6 +7,7 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 const NEGATIVE_X_AXIS = new THREE.Vector3(-1, 0, 0);
 const MAX_CRUISE_VERTICAL_SLOPE = 0.325;
 const TAU = Math.PI * 2;
+const ECOLOGY_OFFSET_LIMITS = Object.freeze({ x: 0.24, y: 0.10, z: 0.12 });
 const FISH_GEOMETRY_REFINEMENT = Object.freeze({
   algorithm: 'loop-subdivision',
   iterations: 1,
@@ -441,6 +442,29 @@ function collectRenderableStats(root) {
   };
 }
 
+function deterministicUnit(seed, salt) {
+  const value = Math.sin((seed + salt * 31) * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function updateEcologyOffset(entity, time, delta) {
+  const ecology = entity.ecology;
+  if (ecology.expiresAt > 0 && time >= ecology.expiresAt) {
+    ecology.targetOffset.set(0, 0, 0);
+    ecology.expiresAt = 0;
+  }
+  const response = 1 - Math.exp(-delta * 1.35);
+  ecology.routePhaseOffset = THREE.MathUtils.lerp(
+    ecology.routePhaseOffset,
+    ecology.targetRoutePhaseOffset,
+    response
+  );
+  ecology.offset.lerp(ecology.targetOffset, response);
+  ecology.offset.x = THREE.MathUtils.clamp(ecology.offset.x, -ECOLOGY_OFFSET_LIMITS.x, ECOLOGY_OFFSET_LIMITS.x);
+  ecology.offset.y = THREE.MathUtils.clamp(ecology.offset.y, -ECOLOGY_OFFSET_LIMITS.y, ECOLOGY_OFFSET_LIMITS.y);
+  ecology.offset.z = THREE.MathUtils.clamp(ecology.offset.z, -ECOLOGY_OFFSET_LIMITS.z, ECOLOGY_OFFSET_LIMITS.z);
+}
+
 function makeEntity(species, index, visual, materialOrMaterials, mixer) {
   const node = new THREE.Group();
   node.name = `${species.id}-${index + 1}`;
@@ -491,7 +515,16 @@ function makeEntity(species, index, visual, materialOrMaterials, mixer) {
     burstActive: true,
     burstCoastTransitions: 0,
     distanceTravelled: 0,
-    visibleFrames: 0
+    visibleFrames: 0,
+    ecology: {
+      routePhaseOffset: 0,
+      targetRoutePhaseOffset: 0,
+      offset: new THREE.Vector3(),
+      targetOffset: new THREE.Vector3(),
+      expiresAt: 0,
+      commandCount: 0,
+      lastDirectiveId: ''
+    }
   };
 }
 
@@ -626,12 +659,64 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
   return {
     hero,
     intersectables,
+    /**
+     * F-030 只能叠加有界、确定性的展示偏移到非主角群体。
+     * 绝不写 hero 的 route、scale、mixer 或相机；完整鲨鱼构图是 G1 锚点。
+     */
+    applyEcologyDirective({ kind, speciesId, strength, variantSeed, directiveId }) {
+      const selected = entities.filter((entity) => entity.species.id === speciesId && !entity.species.hero);
+      const normalizedStrength = THREE.MathUtils.clamp(strength, 0, 1);
+      selected.forEach((entity) => {
+        const ecology = entity.ecology;
+        if (kind === 'vary-routes') {
+          ecology.targetRoutePhaseOffset = (deterministicUnit(variantSeed, entity.index + 1) - 0.5) *
+            normalizedStrength * 0.82;
+        } else if (kind === 'present-nearby-life') {
+          const side = deterministicUnit(variantSeed, entity.index + 3) >= 0.5 ? 1 : -1;
+          ecology.targetOffset.set(
+            side * (0.12 + normalizedStrength * 0.16),
+            (deterministicUnit(variantSeed, entity.index + 5) - 0.5) * 0.12,
+            0.045 + normalizedStrength * 0.075
+          );
+          ecology.expiresAt = previousTime + 7.2;
+        } else if (kind === 'limited-attention-avoidance') {
+          const side = deterministicUnit(variantSeed, entity.index + 7) >= 0.5 ? 1 : -1;
+          ecology.targetOffset.set(
+            side * (0.075 + normalizedStrength * 0.12),
+            (deterministicUnit(variantSeed, entity.index + 11) - 0.5) * 0.08,
+            0.025 + normalizedStrength * 0.05
+          );
+          ecology.expiresAt = previousTime + 2.4;
+        }
+        ecology.commandCount += 1;
+        ecology.lastDirectiveId = directiveId;
+      });
+      return {
+        kind,
+        speciesId,
+        appliedEntityCount: selected.length,
+        routeVariantId: kind === 'vary-routes'
+          ? `light-shallows.route.visit-${Math.max(1, Math.floor(variantSeed / 7919))}.seed-${variantSeed}`
+          : '',
+        heroRouteWriteCount: 0,
+        offsetLimits: { ...ECOLOGY_OFFSET_LIMITS }
+      };
+    },
+    visibleCountForSpecies(speciesId) {
+      return entities.filter((entity) => {
+        if (entity.species.id !== speciesId) return false;
+        const projected = entity.node.position.clone().project(camera);
+        return Math.abs(projected.x) <= 0.92 && Math.abs(projected.y) <= 0.88 && projected.z >= -1 && projected.z <= 1;
+      }).length;
+    },
     update(time) {
       const delta = Math.min(Math.max(time - previousTime, 0), 0.05);
       previousTime = time;
       entities.forEach((entity) => {
-        sampleRoute(entity, time, 0, entity.position);
-        sampleRoute(entity, time, 0.018, entity.nextPosition);
+        updateEcologyOffset(entity, time, delta);
+        const routedTime = time + entity.ecology.routePhaseOffset;
+        sampleRoute(entity, routedTime, 0, entity.position).add(entity.ecology.offset);
+        sampleRoute(entity, routedTime, 0.018, entity.nextPosition).add(entity.ecology.offset);
         entity.tangent.subVectors(entity.nextPosition, entity.position).normalize();
         if (entity.species.kind === 'fish') {
           const horizontal = Math.hypot(entity.tangent.x, entity.tangent.z);
@@ -877,6 +962,14 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
             .map((entity) => entity.maximumObservedPectoralEffort)).toFixed(3))
         ],
         fixedBodyScale: true,
+        ecology: {
+          deterministicRouteVariants: true,
+          directedSpecies: [...new Set(entities.filter((entity) => entity.ecology.commandCount > 0)
+            .map((entity) => entity.species.id))],
+          commandCount: entities.reduce((sum, entity) => sum + entity.ecology.commandCount, 0),
+          heroRouteWriteCount: 0,
+          offsetLimits: { ...ECOLOGY_OFFSET_LIMITS }
+        },
         movingSpeciesCount: movingSpecies.size,
         visibleSpeciesCount: visibleSpecies.size,
         schoolDirectionPolicy: 'coherent-per-species',
