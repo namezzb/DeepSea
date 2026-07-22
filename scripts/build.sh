@@ -8,6 +8,8 @@ DEVECO_APP="${DEVECO_APP:-/Applications/DevEco-Studio.app}"
 DEVECO_SDK_HOME="${DEVECO_SDK_HOME:-$DEVECO_APP/Contents/sdk}"
 NODE_HOME="${NODE_HOME:-$DEVECO_APP/Contents/tools/node}"
 HVIGORW="$DEVECO_APP/Contents/tools/hvigor/bin/hvigorw"
+CONTENT_BUILD_TARGET="${DEEPSEA_CONTENT_BUILD_TARGET:-internal}"
+CONTENT_RELEASE_PROFILE="${DEEPSEA_CONTENT_RELEASE_PROFILE:-current-release-readiness-audit}"
 
 for required_path in "$PROJECT_ROOT" "$DEVECO_SDK_HOME" "$NODE_HOME" "$HVIGORW"; do
   if [[ ! -e "$required_path" ]]; then
@@ -15,6 +17,10 @@ for required_path in "$PROJECT_ROOT" "$DEVECO_SDK_HOME" "$NODE_HOME" "$HVIGORW";
     exit 2
   fi
 done
+
+node "$ROOT/scripts/verify-content-registry.mjs" \
+  --target "$CONTENT_BUILD_TARGET" \
+  --profile "$CONTENT_RELEASE_PROFILE"
 
 "$ROOT/scripts/build-web.sh"
 

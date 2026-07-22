@@ -19,6 +19,8 @@ REQUIRED_FILES=(
   "scripts/test.sh"
   "scripts/check-test-manifest.mjs"
   "scripts/check-exploration-boundaries.mjs"
+  "scripts/verify-content-registry.mjs"
+  "scripts/test-content-registry.mjs"
   "scripts/verify-runtime-evidence.mjs"
   "scripts/collect-performance-gate.sh"
   "scripts/verify-performance-evidence.mjs"
@@ -37,6 +39,9 @@ REQUIRED_FILES=(
   "docs/测试闭环.md"
   "tests/AGENTS.md"
   "tests/manifest.json"
+  "content/registry/schema.json"
+  "content/registry/shallows-content-registry.json"
+  "content/registry/README.md"
 )
 
 for relative_path in "${REQUIRED_FILES[@]}"; do
@@ -51,6 +56,7 @@ node "$ROOT/scripts/harness-status.mjs" --check-only
 node "$ROOT/scripts/check-codex-hooks.mjs"
 node "$ROOT/scripts/check-test-manifest.mjs"
 node "$ROOT/scripts/check-exploration-boundaries.mjs"
+node "$ROOT/scripts/test-content-registry.mjs"
 "$ROOT/scripts/test-test-harness.sh"
 "$ROOT/scripts/test-performance-gate.sh"
 "$ROOT/scripts/test-device-review.sh"

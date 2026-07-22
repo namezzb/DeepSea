@@ -1,0 +1,435 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "registryId": "deepsea.shallows-content",
+  "contentVersion": "2026-07-22",
+  "updatedAt": "2026-07-22",
+  "sources": [
+    {
+      "id": "source.worms.lates-calcarifer",
+      "kind": "taxonomy-authority",
+      "title": "WoRMS: Lates calcarifer (Bloch, 1790)",
+      "url": "https://www.marinespecies.org/aphia.php?id=278957&p=taxdetails",
+      "accessedAt": "2026-07-22",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.worms.carcharhinus-perezi",
+      "kind": "taxonomy-authority",
+      "title": "WoRMS: Carcharhinus perezi (Poey, 1876)",
+      "url": "https://www.marinespecies.org/aphia.php?id=298438&p=taxdetails",
+      "accessedAt": "2026-07-22",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.acta-ecologica.lates-calcarifer-chinese-name",
+      "kind": "scientific-publication",
+      "title": "西沙群岛北礁珊瑚礁鱼类种类组成及变化特征",
+      "url": "https://www.ecologica.cn/html/2024/16/stxb202312142726.htm",
+      "accessedAt": "2026-07-22",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.khronos.barramundi-fish",
+      "kind": "visual-asset",
+      "title": "Khronos glTF Sample Assets: BarramundiFish",
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish",
+      "accessedAt": "2026-07-17",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.digital-life-3d.caribbean-reef-shark",
+      "kind": "visual-asset",
+      "title": "Model 54A - Caribbean Reef Shark",
+      "url": "https://sketchfab.com/3d-models/model-54a-caribbean-reef-shark-210302e0e0e74c36834fb00aaa14c7c2",
+      "accessedAt": "2026-07-22",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.oceanviz.fixed-80bcff2",
+      "kind": "visual-asset",
+      "title": "OceanViz fixed source asset revision 80bcff2",
+      "url": "https://github.com/Official-EwE/OceanViz/tree/80bcff2be7d9b617139631cc228fa5901bdc0883/SourceAssets/Models",
+      "accessedAt": "2026-07-21",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.smithsonian.corallium",
+      "kind": "visual-asset",
+      "title": "Smithsonian 3D: Corallium sp. USNM 56807",
+      "url": "https://3d.si.edu/object/3d/corallium-sp-usnm-56807:7fd1cb15-599b-44e5-8a14-579dfb749434",
+      "accessedAt": "2026-07-20",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.nps.seafan",
+      "kind": "visual-asset",
+      "title": "U.S. National Park Service: Seafan",
+      "url": "https://www.nps.gov/media/photo/gallery-item.htm?id=13e37af7-e65d-a8d2-ef38-5c8f70f2094d&gid=3649DB20-C6E6-2248-99AA3EDACE146E87",
+      "accessedAt": "2026-07-20",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.threejs.r185",
+      "kind": "runtime-texture",
+      "title": "three.js r185 KTX2 regression texture",
+      "url": "https://github.com/mrdoob/three.js/tree/r185/examples/textures/ktx2",
+      "accessedAt": "2026-07-20",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.deepsea.project-authored",
+      "kind": "project-authored",
+      "title": "DeepSea project-authored visual and motion material",
+      "repositoryPath": "app/web/arkweb-g1/ASSETS.md",
+      "accessedAt": "2026-07-22",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.deepsea.editorial-provisional",
+      "kind": "editorial-provisional",
+      "title": "DeepSea current G1 species labels pending authority review",
+      "repositoryPath": "app/web/arkweb-g1/ASSETS.md",
+      "accessedAt": "2026-07-22",
+      "authoritative": false,
+      "runtimeDependency": false
+    }
+  ],
+  "species": [
+    {
+      "id": "species.lates-calcarifer",
+      "scientificName": "Lates calcarifer",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.worms.lates-calcarifer", "identifier": "AphiaID:278957", "verified": true },
+      "chineseName": { "value": "尖吻鲈", "sourceId": "source.acta-ecologica.lates-calcarifer-chinese-name", "verified": true },
+      "facts": [
+        { "id": "fact.lates-calcarifer.identity", "field": "identity", "value": "Lates calcarifer (Bloch, 1790)", "sourceIds": ["source.worms.lates-calcarifer"] }
+      ],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-17",
+      "review": { "status": "approved-for-release", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content review" }
+    },
+    {
+      "id": "species.carcharhinus-perezi",
+      "scientificName": "Carcharhinus perezi",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.worms.carcharhinus-perezi", "identifier": "AphiaID:298438", "verified": true },
+      "chineseName": { "value": "加勒比礁鲨", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [
+        { "id": "fact.carcharhinus-perezi.identity", "field": "identity", "value": "Carcharhinus perezi (Poey, 1876)", "sourceIds": ["source.worms.carcharhinus-perezi"] }
+      ],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-22",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-22", "reviewer": "DeepSea internal competition review" }
+    },
+    {
+      "id": "species.dentex-dentex",
+      "scientificName": "Dentex dentex",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "欧洲金头鲷", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.dentex-dentex.identity", "field": "identity", "value": "Dentex dentex", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.pomacentridae",
+      "scientificName": "Pomacentridae",
+      "taxonRank": "family",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "雀鲷科", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.pomacentridae.identity", "field": "identity", "value": "Pomacentridae", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.engraulis-encrasicolus",
+      "scientificName": "Engraulis encrasicolus",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "欧洲鳀鱼", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.engraulis-encrasicolus.identity", "field": "identity", "value": "Engraulis encrasicolus", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.sardina-pilchardus",
+      "scientificName": "Sardina pilchardus",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "欧洲沙丁鱼", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.sardina-pilchardus.identity", "field": "identity", "value": "Sardina pilchardus", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.mullus-barbatus",
+      "scientificName": "Mullus barbatus",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "红鲻鱼", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.mullus-barbatus.identity", "field": "identity", "value": "Mullus barbatus", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.dicentrarchus-labrax",
+      "scientificName": "Dicentrarchus labrax",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "欧洲海鲈", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.dicentrarchus-labrax.identity", "field": "identity", "value": "Dicentrarchus labrax", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.sepia-officinalis",
+      "scientificName": "Sepia officinalis",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "欧洲乌贼", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.sepia-officinalis.identity", "field": "identity", "value": "Sepia officinalis", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.caretta-caretta",
+      "scientificName": "Caretta caretta",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.deepsea.editorial-provisional", "identifier": "pending-authority-id", "verified": false },
+      "chineseName": { "value": "赤蠵龟", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [{ "id": "fact.caretta-caretta.identity", "field": "identity", "value": "Caretta caretta", "sourceIds": ["source.deepsea.editorial-provisional"] }],
+      "contentVersion": "2026-07-22",
+      "acquiredAt": "2026-07-21",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    }
+  ],
+  "assets": [
+    {
+      "id": "asset.visual.shallows-photoreal-v1",
+      "assetTypes": ["image"],
+      "packagePaths": ["visuals/shallows-photoreal-v1.webp"],
+      "originSourceId": "source.deepsea.project-authored",
+      "author": "DeepSea project / OpenAI built-in imagegen",
+      "license": "project-generated-internal-g1",
+      "rights": { "commercialUse": "unknown", "modification": "allowed", "redistribution": "unknown" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "1",
+      "derivation": "OpenAI-generated source converted to WebP and mapped to a realtime shader plane.",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-20", "reviewer": "DeepSea G1 review" }
+    },
+    {
+      "id": "asset.visual.nps-seafan",
+      "assetTypes": ["image"],
+      "packagePaths": ["visuals/nps-seafan-1800.webp"],
+      "originSourceId": "source.nps.seafan",
+      "author": "Susanna Pershern / U.S. National Park Service",
+      "license": "public-domain",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "1",
+      "derivation": "Offline resize to 1800x2700 WebP.",
+      "review": { "status": "approved-for-release", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content review" }
+    },
+    {
+      "id": "asset.visual.shallows-direction-plate",
+      "assetTypes": ["image"],
+      "packagePaths": ["visuals/shallows-direction-plate.png"],
+      "originSourceId": "source.deepsea.project-authored",
+      "author": "DeepSea project",
+      "license": "project-authored-internal-g1",
+      "rights": { "commercialUse": "unknown", "modification": "allowed", "redistribution": "unknown" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "1",
+      "derivation": "Cropped from the internal design review reference.",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-20", "reviewer": "DeepSea G1 review" }
+    },
+    {
+      "id": "asset.species.lates-calcarifer.barramundi-fish",
+      "assetTypes": ["model", "texture", "animation"],
+      "packagePaths": ["models/barramundi-fish.glb"],
+      "subjectSpeciesId": "species.lates-calcarifer",
+      "originSourceId": "source.khronos.barramundi-fish",
+      "author": "Microsoft",
+      "license": "CC0-1.0",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-17",
+      "contentVersion": "Khronos BarramundiFish",
+      "derivation": "GLB keeps upstream embedded PBR textures; DeepSea adds project-authored procedural body, tail and pectoral-fin motion at runtime.",
+      "review": { "status": "approved-for-release", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content review" }
+    },
+    {
+      "id": "asset.species.carcharhinus-perezi.caribbean-reef-shark",
+      "assetTypes": ["model", "texture", "animation"],
+      "packagePaths": ["models/shallow-species/caribbean-reef-shark.glb"],
+      "subjectSpeciesId": "species.carcharhinus-perezi",
+      "originSourceId": "source.digital-life-3d.caribbean-reef-shark",
+      "author": "DigitalLife3D / Robert Gutierrez",
+      "license": "CC-BY-NC-4.0",
+      "rights": { "commercialUse": "prohibited", "modification": "allowed", "redistribution": "prohibited" },
+      "acquiredAt": "2026-07-22",
+      "contentVersion": "Model 54A / UID 210302e0e0e74c36834fb00aaa14c7c2",
+      "derivation": "Original GLB bytes retained; it contains two textured SkinnedMesh parts and a 2.5 second animation clip.",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-22", "reviewer": "DeepSea internal competition review" }
+    },
+    {
+      "id": "asset.oceanviz.grouper-legacy",
+      "assetTypes": ["model", "texture"],
+      "packagePaths": [
+        "models/oceanviz-grouper.glb",
+        "models/oceanviz-grouper-base-color.png",
+        "models/oceanviz-grouper-normal.png",
+        "models/oceanviz-grouper-roughness.png"
+      ],
+      "originSourceId": "source.oceanviz.fixed-80bcff2",
+      "author": "OceanViz contributors",
+      "license": "EUPL-1.2",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "OceanViz commit 80bcff2be7d9b617139631cc228fa5901bdc0883",
+      "derivation": "Historical F-003 asset; source Blender file and license obligations must accompany any release reuse.",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "asset.oceanviz.shallow-species-set",
+      "assetTypes": ["model", "texture", "animation"],
+      "packagePaths": [
+        "models/shallow-species/common-cuttlefish.glb",
+        "models/shallow-species/common-cuttlefish-base.webp",
+        "models/shallow-species/common-dentex.glb",
+        "models/shallow-species/common-dentex-base.webp",
+        "models/shallow-species/common-dentex-normal.webp",
+        "models/shallow-species/damselfish.glb",
+        "models/shallow-species/damselfish-base.webp",
+        "models/shallow-species/european-anchovy.glb",
+        "models/shallow-species/european-anchovy-base.webp",
+        "models/shallow-species/european-anchovy-normal.webp",
+        "models/shallow-species/european-pilchard.glb",
+        "models/shallow-species/european-pilchard-base.webp",
+        "models/shallow-species/european-pilchard-normal.webp",
+        "models/shallow-species/loggerhead-sea-turtle.glb",
+        "models/shallow-species/loggerhead-sea-turtle-base.webp",
+        "models/shallow-species/mediterranean-parrotfish.glb",
+        "models/shallow-species/mediterranean-parrotfish-base.webp",
+        "models/shallow-species/mediterranean-parrotfish-normal.webp",
+        "models/shallow-species/red-mullet.glb",
+        "models/shallow-species/red-mullet-base.webp",
+        "models/shallow-species/red-mullet-normal.webp",
+        "models/shallow-species/sea-bass.glb",
+        "models/shallow-species/sea-bass-base.webp",
+        "models/shallow-species/sea-bass-normal.webp"
+      ],
+      "originSourceId": "source.oceanviz.fixed-80bcff2",
+      "author": "OceanViz contributors",
+      "license": "EUPL-1.2",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-21",
+      "contentVersion": "OceanViz commit 80bcff2be7d9b617139631cc228fa5901bdc0883",
+      "derivation": "Upstream GLB bytes retained; external textures were converted to WebP and low-poly non-hero fish receive runtime-only shared-geometry subdivision.",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "asset.oceanviz.gorgonian-habitat",
+      "assetTypes": ["model", "texture", "animation"],
+      "packagePaths": [
+        "models/shallow-habitat/gorgonian-1.glb",
+        "models/shallow-habitat/gorgonian-2.glb",
+        "models/shallow-habitat/gorgonian-3.glb",
+        "models/shallow-habitat/gorgonian-base.webp",
+        "models/shallow-habitat/gorgonian-normal.webp"
+      ],
+      "originSourceId": "source.oceanviz.fixed-80bcff2",
+      "author": "OceanViz contributors",
+      "license": "EUPL-1.2",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-21",
+      "contentVersion": "OceanViz commit 80bcff2be7d9b617139631cc228fa5901bdc0883",
+      "derivation": "Upstream models retained; textures reduced to 1K WebP and DeepSea applies shader-driven water-current motion.",
+      "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "asset.smithsonian.corallium",
+      "assetTypes": ["model", "texture"],
+      "packagePaths": ["models/smithsonian-corallium.glb"],
+      "originSourceId": "source.smithsonian.corallium",
+      "author": "Smithsonian Institution",
+      "license": "CC0-1.0",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "USNM 56807 / model 7fd1cb15-599b-44e5-8a14-579dfb749434",
+      "derivation": "Open scan packaged as a mobile runtime GLB without claiming live ecological behavior.",
+      "review": { "status": "approved-for-release", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content review" }
+    },
+    {
+      "id": "asset.threejs.ktx2-gate-texture",
+      "assetTypes": ["texture"],
+      "packagePaths": ["ktx2/gate-texture.ktx2"],
+      "originSourceId": "source.threejs.r185",
+      "author": "three.js contributors",
+      "license": "MIT",
+      "rights": { "commercialUse": "allowed", "modification": "allowed", "redistribution": "allowed" },
+      "acquiredAt": "2026-07-20",
+      "contentVersion": "three.js r185",
+      "derivation": "Unmodified KTX2 regression texture used only by the renderer capability gate.",
+      "review": { "status": "approved-for-release", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content review" }
+    }
+  ],
+  "releaseProfiles": [
+    {
+      "id": "internal-g1-prototype",
+      "assetIds": [
+        "asset.visual.shallows-photoreal-v1",
+        "asset.visual.nps-seafan",
+        "asset.visual.shallows-direction-plate",
+        "asset.species.lates-calcarifer.barramundi-fish",
+        "asset.species.carcharhinus-perezi.caribbean-reef-shark",
+        "asset.oceanviz.grouper-legacy",
+        "asset.oceanviz.shallow-species-set",
+        "asset.oceanviz.gorgonian-habitat",
+        "asset.smithsonian.corallium",
+        "asset.threejs.ktx2-gate-texture"
+      ]
+    },
+    {
+      "id": "current-release-readiness-audit",
+      "assetIds": [
+        "asset.visual.shallows-photoreal-v1",
+        "asset.visual.nps-seafan",
+        "asset.visual.shallows-direction-plate",
+        "asset.species.lates-calcarifer.barramundi-fish",
+        "asset.species.carcharhinus-perezi.caribbean-reef-shark",
+        "asset.oceanviz.grouper-legacy",
+        "asset.oceanviz.shallow-species-set",
+        "asset.oceanviz.gorgonian-habitat",
+        "asset.smithsonian.corallium",
+        "asset.threejs.ktx2-gate-texture"
+      ]
+    },
+    {
+      "id": "open-assets-reference",
+      "assetIds": [
+        "asset.visual.nps-seafan",
+        "asset.species.lates-calcarifer.barramundi-fish",
+        "asset.smithsonian.corallium",
+        "asset.threejs.ktx2-gate-texture"
+      ]
+    }
+  ]
+}

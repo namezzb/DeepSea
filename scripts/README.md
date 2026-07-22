@@ -5,7 +5,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `build-web.sh` | 将 ArkWeb G1 源码与离线资产构建到 HAP 的 rawfile 目录；缺少依赖时失败关闭。 |
-| `build.sh` | 先构建 ArkWeb 离线包，再用 DevEco Studio 内置 Hvigor 构建应用 HAP。 |
+| `build.sh` | 先执行内容登记内部校验、构建 ArkWeb 离线包，再用 DevEco Studio 内置 Hvigor 构建应用 HAP；设 `DEEPSEA_CONTENT_BUILD_TARGET=release` 时按发布 profile 失败关闭。 |
 | `find-hap.sh` | 定位应用或 ohosTest HAP；优先选择签名产物。 |
 | `dev.sh` | 构建 HAP，再委托设备脚本部署并启动。 |
 | `device.sh` | 等待本地 HDC 目标，按需启动模拟器，安装并启动应用。 |
@@ -13,6 +13,8 @@
 | `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏，归档 F-003 的 10–15 秒连续评审视频。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
 | `check-exploration-boundaries.mjs` | 拒绝 exploration 的 domain/application 反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。 |
+| `verify-content-registry.mjs` | 校验随包内容登记；内部构建要求逐路径完整登记，发布构建还要求科学身份与商用、修改、再分发权均已审核。 |
+| `test-content-registry.mjs` | 回归 F-006 的完整重点物种记录与发布拒绝条件（缺字段、NC、禁止修改、未知许可、禁止再分发）。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |
 | `verify-frame-motion.mjs` | 对齐真机连续帧并校验开放水域背景动态，拒绝仅靠鱼群变化冒充水体变化。 |
 | `collect-performance-gate.sh` | 在显式 Mate 60 Pro 上以单一受控会话采集 F-004 的帧时间、双进程 PSS、温区、CPU 频率与重复交互时序。 |

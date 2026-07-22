@@ -244,6 +244,38 @@
           "minBytes": 180000
         }
       }
+    },
+    "F-006": {
+      "title": "可追溯物种事实与发布资产登记",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence", "content-release-gate"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": ["deepsea-app-root", "deepsea-g0-web", "deepsea-g0-native-status"],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

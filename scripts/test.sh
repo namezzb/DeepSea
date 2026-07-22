@@ -84,6 +84,21 @@ printf 'run_id=%s\nscope=%s\npwd=%s\ndev_eco=%s\nhdc_target=%s\n' \
   "$RUN_ID" "$RUN_LABEL" "$ROOT" "$DEVECO_APP" "$HDC_TARGET" > "$RUN_DIR/environment.txt"
 git -C "$ROOT" -c core.quotepath=false status --short > "$RUN_DIR/git-status.txt"
 
+run_content_registry_internal() {
+  STAGE="内容登记内部构建校验"
+  echo "[$STAGE]"
+  node "$ROOT/scripts/verify-content-registry.mjs" --target internal \
+    | tee "$RUN_DIR/content-registry-internal.log"
+}
+
+run_content_registry_release_tests() {
+  [[ "$FEATURE_ID" == "F-006" ]] || return 0
+  STAGE="F-006 发布资格门禁"
+  echo "[$STAGE]"
+  node "$ROOT/scripts/test-content-registry.mjs" \
+    | tee "$RUN_DIR/content-registry-release-gate.log"
+}
+
 run_hvigor() {
   local target="$1"
   local task="$2"
@@ -295,9 +310,9 @@ run_performance_gate() {
 }
 
 case "$MODE" in
-  quick) run_unit ;;
-  ui) run_device_ui ;;
-  all|feature) run_unit; run_device_ui; run_performance_gate ;;
+  quick) run_content_registry_internal; run_unit ;;
+  ui) run_content_registry_internal; run_device_ui ;;
+  all|feature) run_content_registry_internal; run_unit; run_device_ui; run_content_registry_release_tests; run_performance_gate ;;
 esac
 
 STAGE="完成"

@@ -67,6 +67,7 @@ const registry = JSON.parse(fs.readFileSync(file, 'utf8'));
 const feature = registry.features.find((candidate) => candidate.id === currentFeatureId);
 if (!feature) process.exit(1);
 feature.status = 'verified';
+feature.verification = { state: 'not-run', checkedAt: null, evidence: [] };
 fs.writeFileSync(file, `${JSON.stringify(registry, null, 2)}\n`);
 NODE
 

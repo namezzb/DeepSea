@@ -5,13 +5,13 @@
 <!-- harness:current-start -->
 ## 当前焦点
 
-- 当前功能：`F-006` — 可追溯物种事实与发布资产登记。
-- 状态：`planned/not-run`。先给当前浅海的重点物种、模型、纹理、图片、声音与动画建立可校验登记，再让后续四带内容只从通过资格检查的内容输入中构建。
-- 最近验证：2026-07-22 — F-005 已标记 `verified/passed`：纯 ArkTS 契约测试 3/3、DDD-lite 边界检查与当前 Mate 60 Pro 真机全量验收均通过。场景文档按 version、稳定 ID、物种/热点/镜头引用和行为参数校验；ArkWeb adapter 只收发版本化 envelope；真实热点返回 `light-shallows.hero.caribbean-reef-shark` 稳定对象 ID。证据在 `artifacts/test-runs/20260722-152543-feature-F-005/`。
+- 当前功能：`F-010` — 直接入海序章与第一次下潜提示。
+- 状态：`planned/not-run`。先从当前可替换三维浅海基座建立无登录、无权限、无功能大厅的直接入海入口，并让用户从一行克制提示自然学会第一次向下拖动。
+- 最近验证：2026-07-22 — F-006 已标记 `verified/passed`：内容登记回归覆盖完整重点物种的模型/纹理/声音/动画，以及缺字段、NC、禁止修改、未知许可、禁止再分发的精确拒绝；`DEEPSEA_CONTENT_BUILD_TARGET=release ./scripts/build.sh` 在 HAP 构建前准确拒绝当前 CC BY-NC 鲨鱼及待审核资产。Mate 60 Pro 全量验收通过：Hypium 3/3、ArkXTest 2/2、运动探针 140→262、双 UI 快照和 F-006 门禁通过；证据在 `artifacts/test-runs/20260722-162441-feature-F-006/`。
 - 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。用户已把当前实体目标更换为另一台 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23，HDC `FMRGK24522000171`）；旧 ALN-AL80 的通过结果只保留为历史回归证据，不代表新机验收。`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
 - 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=FMRGK24522000171`。`./run.sh review F-003` 还会拒绝模拟器与非 Mate 60 Pro，并归档 10–15 秒系统录屏到 `artifacts/device-reviews/`。
 - 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：为 F-006 读取现有 `ASSETS.md` 与随包 manifest，建立独立的科学事实和发布资格登记/校验器；先用当前加勒比礁鲨、浅海配角与现有模型/纹理验证来源、许可、派生与审核边界。F-004 在功能完整后、F-081 自动品质适配前恢复处理。
+- 下一步：读取 F-010 的首次旅程验收 seam，建立第一条可测的入海—向下拖动—提示淡出纵切；F-004 在核心功能完成后、F-081 自动品质适配前恢复处理。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -65,4 +65,5 @@
 - 2026-07-22 — F-004/G2 先行诊断：建立 10–15 分钟真机时序、双进程 PSS、ThermalService 温区、CPU 频率、点选和前后台恢复证据链；600 秒实测无崩溃、无 PSS 增长、温度未超当前门限，但热态持续帧时间未过。用户要求优先实现全部产品功能，故不继续当前性能优化；F-004 以 `implemented/partial` 后置到 F-080 后，焦点切换至 F-005。
 - 2026-07-22 — F-005 场景契约完成：建立纯 ArkTS SceneDocument 校验、光之浅海示例、OceanRenderer port、ArkWeb adapter 与组合根；真机场景装配和鲨鱼热点命中均仅经 versioned envelope、sceneId/objectId 回到业务层。Mate 60 Pro 2/2、运动探针 69→162、双快照和禁止日志门禁通过；当前焦点切换至 F-006。
 - 2026-07-22 — 修复 Codex `SessionStart` 的 15 秒超时：根因是 `SessionStart -> status -> Hook 回归测试 -> PreCompact -> check` 的公共运行器递归。两个 Hook 改为只做功能注册表、当前焦点与 Hook 配置的快速一致性检查；静态门禁禁止再次调用公共运行器，行为测试要求两个 Hook 各自低于 8 秒。真实 `SessionStart` 命令三次为 1169、1123、988 ms；`scripts/test-codex-hooks.sh`、`./run.sh check` 与 `./run.sh status` 均通过。
+- 2026-07-22 — F-006 可追溯内容资产登记完成：建立版本化登记 schema、当前浅海 10 个分类／10 个资产／40 个随包文件的逐路径清单，以及日常内部构建与 release 资格两级门禁。完整重点物种 fixture 可发布；缺字段、NC、禁止修改、未知许可与禁止再分发均被精确拒绝。当前加勒比礁鲨和待审核资产继续可作为内部原型输入，但 `DEEPSEA_CONTENT_BUILD_TARGET=release ./scripts/build.sh` 会在 HAP 构建前失败关闭。Mate 60 Pro 的 F-006 全量验收通过：Hypium 3/3、ArkXTest 2/2、运行证据与内容回归均通过；焦点切换至 F-010。
 - 2026-07-22 — 新增独立本地 Agent 开发面板：通过 ./run.sh dashboard 在 127.0.0.1 启动只读 H5，集中显示 features.json 统计、当前焦点、依赖就绪队列、progress/memory 更新、Git 信号与功能详情；文件监听和同源 SSE 会在保存三份状态文件后自动刷新。node tools/agent-progress-dashboard/test-dashboard.mjs 已验证静态页、API、SSE 与 features.json 临时结构不完整后的自动恢复，./run.sh check 通过；该工具不进入 HAP，也不改变当前 F-006 焦点。

@@ -393,7 +393,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 60,
-      "status": "planned",
+      "status": "verified",
       "dependsOn": ["F-001"],
       "scope": [
         "稳定内部 ID、有效学名、权威分类标识、中文名来源、事实来源、许可、获取时间、版本和审核状态。",
@@ -427,9 +427,13 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "passed",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — `content/registry/shallows-content-registry.json` 已逐路径登记当前浅海的 10 个分类记录、10 个资产记录与 40 个随包 GLB/WebP/PNG/KTX2 文件；内部构建校验会拒绝未登记路径、重复路径、缺失来源、权利、派生或审核字段。",
+          "2026-07-22 — 发布资格回归覆盖含模型、纹理、声音、动画的完整重点物种记录，并精确拒绝缺许可证、仅限非商业、禁止修改、许可证未知与禁止再分发。`DEEPSEA_CONTENT_BUILD_TARGET=release ./scripts/build.sh` 在 HAP 构建前以退出码 1 拒绝当前发布审计，明确标出加勒比礁鲨的非商用和不可再分发限制。",
+          "2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-006` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：内部内容登记、Hypium 3/3、ArkXTest 2/2、运动探针 140 -> 262、双 UI 快照和 F-006 发布资格回归均通过；证据目录 `artifacts/test-runs/20260722-162441-feature-F-006`。"
+        ]
       }
     },
     {
