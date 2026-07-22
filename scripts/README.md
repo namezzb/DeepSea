@@ -14,6 +14,9 @@
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
 | `verify-runtime-evidence.mjs` | 校验双 UI 快照、可选运动探针和异常日志。 |
 | `verify-frame-motion.mjs` | 对齐真机连续帧并校验开放水域背景动态，拒绝仅靠鱼群变化冒充水体变化。 |
+| `collect-performance-gate.sh` | 在显式 Mate 60 Pro 上以单一受控会话采集 F-004 的帧时间、双进程 PSS、温区、CPU 频率与重复交互时序。 |
+| `verify-performance-evidence.mjs` | 校验 F-004 的 10–15 分钟持续证据、首版图形预算和旅程阻断阈值。 |
+| `test-performance-gate.sh` | 用合成通过/失败样本证明 F-004 verifier 会拒绝热态帧时间超预算。 |
 | `test-test-harness.sh` | 用可控失败验证运行证据门禁确实会拒绝错误。 |
 | `test-device-review.sh` | 验证真机评审会拒绝错误功能、隐式目标、模拟器与越界时长。 |
 | `launchd/com.zzb.deepsea.emulator.plist` | 本地模拟器的一次性 macOS LaunchAgent 定义。 |

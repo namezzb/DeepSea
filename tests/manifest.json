@@ -147,6 +147,66 @@
           "minBytes": 180000
         }
       }
+    },
+    "F-004": {
+      "title": "代表性载荷持续性能与热稳定门禁（G2）",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence", "performance-gate"],
+      "unitEntry": "app/entry/src/test/List.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-g0-native-status",
+        "deepsea-g0-native-probe"
+      ],
+      "runtime": {
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "浅海生态 10 种",
+          "骨骼主角鱼 21200 面",
+          "动态三维栖息地已就绪",
+          "10 种生物均已产生可测三维运动",
+          "G2 性能采样"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "performanceGate": {
+          "durationSeconds": 600,
+          "sampleIntervalSeconds": 15,
+          "minimumFrameWindows": 50,
+          "maximumWarmP95FrameTimeMs": 50,
+          "maximumWarmP99FrameTimeMs": 90,
+          "maximumLateP95RegressionRatio": 0.35,
+          "maximumCombinedPssMb": 1024,
+          "maximumCombinedPssGrowthMb": 96,
+          "maximumBatteryTemperatureC": 45,
+          "maximumShellTemperatureC": 48,
+          "minimumSelections": 8,
+          "minimumForegroundRecoveries": 2
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "THREE.GLTFLoader: Couldn't load texture",
+          "THREE\\.WebGLProgram: Shader Error",
+          "WebGL: INVALID_OPERATION",
+          "DEEPSEA_SHADER_(COMPILE_FAILED|PROGRAM_INVALID)",
+          "DEEPSEA_G1_MOTION_CONTRACT_FAILED",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
     }
   }
 }

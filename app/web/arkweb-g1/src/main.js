@@ -11,6 +11,22 @@ import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
 const MAX_RENDER_PIXEL_RATIO = 1.7;
+const FRAME_WINDOW_MS = 10000;
+const MAX_ACTIVE_FRAME_DELTA_MS = 250;
+const MAX_FRAME_WINDOWS = 120;
+const G2_GRAPHICS_BUDGET = Object.freeze({
+  rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
+  targetSpecies: 10,
+  targetIndividuals: 26,
+  particles: 360,
+  postProcessing: ['RenderPass', 'FXAA'],
+  habitat: {
+    gorgonians: 13,
+    seagrass: 42,
+    parallaxLayers: 4
+  },
+  fallbackOrder: ['远景生命密度', '粒子', '后处理', '非主角资产级别']
+});
 const pageParams = new URLSearchParams(window.location.search);
 const DIRECTION_PLATES = Object.freeze({
   photoreal: {
@@ -51,6 +67,7 @@ const fpsBadge = document.querySelector('#fps-badge');
 const ecosystemContract = document.querySelector('#ecosystem-contract');
 const habitatContract = document.querySelector('#habitat-contract');
 const motionContract = document.querySelector('#motion-contract');
+const performanceContract = document.querySelector('#performance-contract');
 const hotspot = document.querySelector('#fish-hotspot');
 const gestureCopy = document.querySelector('.gesture-copy');
 const observationCard = document.querySelector('#observation-card');
@@ -74,6 +91,83 @@ let coralBounce;
 let rayMaterials = [];
 let closeCardTimer;
 let shaderFailureReported = false;
+const frameTelemetry = {
+  lastFrameAt: null,
+  windowStartedAt: null,
+  currentFrameDeltas: [],
+  windows: [],
+  activeFrameCount: 0,
+  suspendedGapCount: 0,
+  visibilityChanges: 0
+};
+
+function percentile(sortedValues, percentileValue) {
+  if (sortedValues.length === 0) return null;
+  const index = Math.min(
+    sortedValues.length - 1,
+    Math.max(0, Math.ceil(percentileValue * sortedValues.length) - 1)
+  );
+  return sortedValues[index];
+}
+
+function roundMetric(value, digits = 2) {
+  return Number(value.toFixed(digits));
+}
+
+function summarizeFrameWindow(endedAt) {
+  if (frameTelemetry.currentFrameDeltas.length === 0 || frameTelemetry.windowStartedAt === null) return;
+  const sorted = [...frameTelemetry.currentFrameDeltas].sort((left, right) => left - right);
+  const total = sorted.reduce((sum, value) => sum + value, 0);
+  const meanMs = total / sorted.length;
+  const sample = {
+    window: frameTelemetry.windows.length + 1,
+    startedAtMs: Math.round(frameTelemetry.windowStartedAt),
+    endedAtMs: Math.round(endedAt),
+    activeFrameCount: sorted.length,
+    meanMs: roundMetric(meanMs),
+    fps: roundMetric(1000 / meanMs, 1),
+    p50Ms: roundMetric(percentile(sorted, 0.5)),
+    p95Ms: roundMetric(percentile(sorted, 0.95)),
+    p99Ms: roundMetric(percentile(sorted, 0.99)),
+    maxMs: roundMetric(sorted[sorted.length - 1]),
+    over33MsRatio: roundMetric(sorted.filter((value) => value > 33.34).length / sorted.length, 4),
+    over42MsRatio: roundMetric(sorted.filter((value) => value > 41.67).length / sorted.length, 4),
+    suspendedGapCount: frameTelemetry.suspendedGapCount,
+    visibilityChanges: frameTelemetry.visibilityChanges
+  };
+  frameTelemetry.windows.push(sample);
+  if (frameTelemetry.windows.length > MAX_FRAME_WINDOWS) frameTelemetry.windows.shift();
+  frameTelemetry.currentFrameDeltas = [];
+  frameTelemetry.windowStartedAt = endedAt;
+  performanceContract.textContent = `G2 性能采样 ${sample.window} 窗 · ${sample.fps} fps · p95 ${sample.p95Ms}ms`;
+  console.info(`[DEEPSEA_G2_FRAME_SAMPLE] ${JSON.stringify(sample)}`);
+}
+
+function recordFrameTimestamp(now) {
+  if (frameTelemetry.windowStartedAt === null) frameTelemetry.windowStartedAt = now;
+  if (frameTelemetry.lastFrameAt !== null) {
+    const delta = now - frameTelemetry.lastFrameAt;
+    if (delta > 0 && delta <= MAX_ACTIVE_FRAME_DELTA_MS && !document.hidden) {
+      frameTelemetry.currentFrameDeltas.push(delta);
+      frameTelemetry.activeFrameCount += 1;
+    } else if (delta > MAX_ACTIVE_FRAME_DELTA_MS) {
+      frameTelemetry.suspendedGapCount += 1;
+    }
+  }
+  frameTelemetry.lastFrameAt = now;
+  if (now - frameTelemetry.windowStartedAt >= FRAME_WINDOW_MS) summarizeFrameWindow(now);
+}
+
+function framePerformanceReport() {
+  return {
+    windowDurationMs: FRAME_WINDOW_MS,
+    activeFrameCount: frameTelemetry.activeFrameCount,
+    suspendedGapCount: frameTelemetry.suspendedGapCount,
+    visibilityChanges: frameTelemetry.visibilityChanges,
+    graphicsBudget: G2_GRAPHICS_BUDGET,
+    windows: [...frameTelemetry.windows]
+  };
+}
 
 function waitForNativeAck(requestId, timeoutMs = 3000) {
   return new Promise((resolve, reject) => {
@@ -191,6 +285,7 @@ function snapshot() {
       antialiasing: 'FXAA + high-DPR',
       environmentLighting: 'procedural-underwater-pmrem-v1',
       rasterization: rasterizationReport(),
+      performance: framePerformanceReport(),
       ecosystem: speciesSystem?.report() ?? null,
       habitat: habitat?.report() ?? null
     },
@@ -652,6 +747,7 @@ function startRenderLoop() {
   let fpsFrames = 0;
   let fpsStart = performance.now();
   renderer.setAnimationLoop((now) => {
+    recordFrameTimestamp(now);
     const time = (now - renderStartedAt) / 1000;
     speciesSystem?.update(time);
     habitat?.update(time);
@@ -684,6 +780,16 @@ function startRenderLoop() {
     }
   });
 }
+
+document.addEventListener('visibilitychange', () => {
+  frameTelemetry.visibilityChanges += 1;
+  addEvent('visibility-changed', { hidden: document.hidden, count: frameTelemetry.visibilityChanges });
+  console.info(`[DEEPSEA_G2_LIFECYCLE] ${JSON.stringify({
+    hidden: document.hidden,
+    count: frameTelemetry.visibilityChanges,
+    at: Date.now()
+  })}`);
+});
 
 window.deepSeaGate = {
   getReport: () => JSON.stringify(snapshot()),

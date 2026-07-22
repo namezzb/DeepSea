@@ -280,10 +280,24 @@ run_device_ui() {
   fi
 }
 
+run_performance_gate() {
+  [[ "$FEATURE_ID" == "F-004" ]] || return 0
+  STAGE="F-004 持续性能与热稳定门禁"
+  echo "[$STAGE] 目标真机 10–15 分钟受控时序"
+  "$ROOT/scripts/collect-performance-gate.sh" "$RUN_DIR"
+  if [[ "${DEEPSEA_G2_SMOKE:-0}" == "1" ]]; then
+    node "$ROOT/scripts/verify-performance-evidence.mjs" "$MANIFEST" "$FEATURE_ID" "$RUN_DIR/g2" --smoke \
+      | tee "$RUN_DIR/g2/verification.log"
+  else
+    node "$ROOT/scripts/verify-performance-evidence.mjs" "$MANIFEST" "$FEATURE_ID" "$RUN_DIR/g2" \
+      | tee "$RUN_DIR/g2/verification.log"
+  fi
+}
+
 case "$MODE" in
   quick) run_unit ;;
   ui) run_device_ui ;;
-  all|feature) run_unit; run_device_ui ;;
+  all|feature) run_unit; run_device_ui; run_performance_gate ;;
 esac
 
 STAGE="完成"

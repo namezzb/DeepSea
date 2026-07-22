@@ -63,6 +63,34 @@ for (const [featureId, config] of Object.entries(manifest.features)) {
     }
     new RegExp(probe.pattern, 'g');
   }
+  const performanceGate = runtime.performanceGate;
+  if (featureId === 'F-004') {
+    if (!config.suites.includes('performance-gate') || !performanceGate) {
+      throw new Error('F-004 必须声明 performance-gate 套件与持续性能预算。');
+    }
+    const numericKeys = [
+      'durationSeconds',
+      'sampleIntervalSeconds',
+      'minimumFrameWindows',
+      'maximumWarmP95FrameTimeMs',
+      'maximumWarmP99FrameTimeMs',
+      'maximumLateP95RegressionRatio',
+      'maximumCombinedPssMb',
+      'maximumCombinedPssGrowthMb',
+      'maximumBatteryTemperatureC',
+      'maximumShellTemperatureC',
+      'minimumSelections',
+      'minimumForegroundRecoveries'
+    ];
+    if (numericKeys.some((key) => !Number.isFinite(performanceGate[key]) || performanceGate[key] <= 0) ||
+        performanceGate.durationSeconds < 600 || performanceGate.durationSeconds > 900 ||
+        performanceGate.sampleIntervalSeconds > 30 ||
+        performanceGate.maximumLateP95RegressionRatio >= 1) {
+      throw new Error('F-004 的持续时间、采样间隔或性能预算无效。');
+    }
+  } else if (performanceGate) {
+    throw new Error(`${featureId} 不应声明只由 F-004 执行的 performanceGate。`);
+  }
   for (const pattern of runtime.forbiddenLogPatterns ?? []) new RegExp(pattern, 'i');
 }
 

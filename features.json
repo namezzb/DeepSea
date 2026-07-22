@@ -289,8 +289,8 @@
       "description": "开发者用与黄金切片相同的代表性载荷在目标真机持续运行 10–15 分钟，获得帧时间、内存、温升与降频证据并确定首版图形预算。",
       "release": "v1",
       "priority": "P0",
-      "order": 40,
-      "status": "planned",
+      "order": 325,
+      "status": "implemented",
       "dependsOn": ["F-003"],
       "scope": [
         "稳定帧时间分位数、峰值与稳定内存、温升、降频、前后台恢复和重复交互。",
@@ -324,9 +324,13 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "partial",
+        "checkedAt": "2026-07-22",
+        "evidence": [
+          "2026-07-22 — F-004 的公开测试入口、页面端 10 秒帧时间窗口、主进程与 ArkWeb render 双进程 PSS、ThermalService 温区、CPU 频率、重复点选和前后台恢复采集器已实现；受控 verifier 能拒绝热态帧时间超预算的合成证据。",
+          "2026-07-22 — 当前 Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23，HDC `FMRGK24522000171`）完成 600 秒代表性载荷时序：41 组双进程 PSS/温区/频率样本、10 次点选、2 次 Home→前台恢复、无崩溃或资源缺失。原始证据在 `artifacts/test-runs/20260722-144208-feature-F-004/g2/`。诊断性审计显示热态持续约 21.5–23 fps，warm p95 82.8ms、p99 99.3ms；PSS 无增长（860.86→846.52MB，峰值 943.92MB），Battery 峰值 43°C、外壳峰值 47.1°C。该结果未通过 G2，不得外推为可接受预算。",
+          "2026-07-22 — 用户明确要求先实现全部功能、将性能优化和发热后置；因此 F-004 保持 implemented/partial，调度顺序移动到核心功能和离线资源包之后。当前不引入未完成真机验证的自动降级策略；F-081 自动品质适配及发布前 G2 收口仍依赖本项。"
+        ]
       }
     },
     {
@@ -529,7 +533,7 @@
       "priority": "P0",
       "order": 90,
       "status": "planned",
-      "dependsOn": ["F-004", "F-005", "F-012"],
+      "dependsOn": ["F-005", "F-012"],
       "scope": [
         "远景生命、受控群游或漂浮、主角状态和基于入场、停留、聚焦、重访的场景调度。",
         "焦点有限避让、路线变体和精彩内容自然接近视野。"
