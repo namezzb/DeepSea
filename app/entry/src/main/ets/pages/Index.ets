@@ -98,6 +98,17 @@ import {
   mainEcologyBandFor,
   MainEcologyBandId
 } from '../features/exploration/domain/DepthNavigation';
+import { VoyageTrailProgress, VoyageTrailSession } from '../app/composition/VoyageTrailComposition';
+import {
+  voyageTrailEnvironmentFor,
+  voyageTrailTargetLabelFor
+} from '../features/voyage/application/contracts/VoyageTrail';
+import {
+  AutomaticVoyageTrailInput,
+  KeptMomentVoyageTrailInput,
+  VoyageTrailNode
+} from '../features/voyage/domain/VoyageTrail';
+import { ObservationCardMemoryEntryIntent } from '../features/observation/application/contracts/ObservationCardMemoryEntry';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'DeepSeaG1';
@@ -219,6 +230,7 @@ struct Index {
   private operationGuideSession: OperationGuideSession | null = null;
   private depthNavigationSession: DepthNavigationSession | null = null;
   private depthSliceSession: DepthSliceSession | null = null;
+  private voyageTrailSession: VoyageTrailSession | null = null;
   private lightShallowsArrivalSession: LightShallowsArrivalSession | null = null;
   private ecologySession: LightShallowsLayeredEcologySession | null = null;
   private twilightEcologySession: TwilightDriftLayeredEcologySession | null = null;
@@ -250,6 +262,7 @@ struct Index {
   @State private operationGuideStatus: string = '操作提示等待当前观察域就绪';
   @State private depthNavigationStatus: string = '连续深度仪等待真实抵达生态带';
   @State private depthSliceStatus: string = '深度切片等待当前生态观察域';
+  @State private voyageTrailStatus: string = '深境航迹等待本地存档';
   @State private lightShallowsArrivalStatus: string = '光之浅海初始留白待装配';
   @State private twilightDriftStatus: string = '暮光漂流待用户继续下潜';
   @State private midnightFlowStatus: string = '午夜流域待用户继续下潜';
@@ -331,7 +344,26 @@ struct Index {
   private async initializeExperience(): Promise<void> {
     await this.enterLightShallowsScene();
     await this.initializeFirstDescentGuide();
+    await this.initializeVoyageTrail();
     await this.runNativeProbe('page-end');
+  }
+
+  private async initializeVoyageTrail(): Promise<void> {
+    try {
+      const progress: VoyageTrailProgress = await this.getVoyageTrailSession().initialize();
+      this.voyageTrailStatus = `深境航迹已载入 ${progress.nodeCount} 个记忆节点`;
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F060_TRAIL_PRESENTED nodes=%{public}d persisted=%{public}d',
+        progress.nodeCount,
+        1
+      );
+    } catch (error) {
+      this.voyageTrailStatus = '深境航迹暂不可用';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F060_TRAIL_INITIALIZE_FAILED %{public}s', message);
+    }
   }
 
   private async replayFirstDescentGuide(): Promise<void> {
@@ -675,7 +707,7 @@ struct Index {
     }
   }
 
-  /** F-020 接收的是连续深度选择；它不接受未到达带、不会重启 F-010，也不创建航迹。 */
+  /** F-020 接收的是连续深度选择；F-060 的航迹节点只提供入口，不改变记录规则。 */
   private async handleDepthNavigationRendererEvent(payload: string): Promise<boolean> {
     const event: DepthNavigationRendererEvent | null = decodeDepthNavigationRendererEvent(payload);
     if (event === null) return false;
@@ -712,6 +744,15 @@ struct Index {
         event.targetBandId
       );
       this.depthNavigationPanelOpen = false;
+      if (event.source === 'voyage-trail') {
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F060_TRAIL_REVISIT_REQUESTED source=%{public}s target=%{public}s',
+          event.source,
+          event.targetBandId
+        );
+      }
       hilog.info(
         DOMAIN,
         TAG,
@@ -759,6 +800,139 @@ struct Index {
     return this.depthNavigationSession;
   }
 
+  private getVoyageTrailSession(): VoyageTrailSession {
+    if (this.voyageTrailSession === null) {
+      const context: common.Context = this.getUIContext().getHostContext() as common.Context;
+      this.voyageTrailSession = new VoyageTrailSession(this.controller, context);
+    }
+    return this.voyageTrailSession;
+  }
+
+  private async recordAutomaticVoyageTrail(input: AutomaticVoyageTrailInput): Promise<void> {
+    try {
+      const progress: VoyageTrailProgress = await this.getVoyageTrailSession().recordAutomatic(input);
+      this.voyageTrailStatus = `深境航迹已保留 ${progress.nodeCount} 个记忆节点`;
+      if (progress.addedNode === null) {
+        hilog.info(
+          DOMAIN,
+          TAG,
+          'DEEPSEA_F060_TRAIL_NODE_ALREADY_PRESENT kind=%{public}s environment=%{public}s nodes=%{public}d',
+          input.kind,
+          input.environmentId,
+          progress.nodeCount
+        );
+        return;
+      }
+      const node: VoyageTrailNode = progress.addedNode;
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F060_TRAIL_NODE_RECORDED kind=%{public}s node=%{public}s depth=%{public}d environment=%{public}s hero=%{public}s nodes=%{public}d',
+        node.kind,
+        node.id,
+        node.depthMeters,
+        node.environmentId,
+        node.heroObjectId,
+        progress.nodeCount
+      );
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F060_TRAIL_PRESENTED nodes=%{public}d persisted=%{public}d',
+        progress.nodeCount,
+        1
+      );
+    } catch (error) {
+      this.voyageTrailStatus = '深境航迹暂不可用';
+      const message: string = error instanceof Error ? error.message : JSON.stringify(error);
+      hilog.error(DOMAIN, TAG, 'DEEPSEA_F060_TRAIL_RECORD_FAILED %{public}s', message);
+    }
+  }
+
+  private async recordEcologyTurnInVoyageTrail(zoneId: GuidedDescentZoneId, settledEventId: string): Promise<void> {
+    const environment = voyageTrailEnvironmentFor(zoneId);
+    await this.recordAutomaticVoyageTrail({
+      kind: 'ecology-turn',
+      depthMeters: environment.depthMeters,
+      environmentId: environment.id,
+      environmentLabel: environment.label,
+      heroObjectId: environment.heroObjectId,
+      heroLabel: environment.heroLabel,
+      emotionAnchor: environment.emotionAnchor,
+      memoryAnchor: environment.arrivalMemoryAnchor,
+      sourceVisitId: `${environment.id}.arrival`,
+      sourceEventId: settledEventId,
+      createdAtEpochMs: Date.now()
+    });
+  }
+
+  private async recordKeyEncounterInVoyageTrail(
+    environmentId: MainEcologyBandId,
+    targetObjectId: string,
+    visitId: string,
+    eventId: string
+  ): Promise<void> {
+    const environment = voyageTrailEnvironmentFor(environmentId);
+    const targetLabel: string = voyageTrailTargetLabelFor(targetObjectId);
+    await this.recordAutomaticVoyageTrail({
+      kind: 'key-encounter',
+      depthMeters: environment.depthMeters,
+      environmentId: environment.id,
+      environmentLabel: environment.label,
+      heroObjectId: targetObjectId,
+      heroLabel: targetLabel,
+      emotionAnchor: 'nearby-life',
+      memoryAnchor: `${environment.label}里，${targetLabel}短暂进入记忆。`,
+      sourceVisitId: visitId,
+      sourceEventId: eventId,
+      createdAtEpochMs: Date.now()
+    });
+  }
+
+  private async recordKeptMomentInVoyageTrail(intent: ObservationCardMemoryEntryIntent): Promise<void> {
+    const environment = voyageTrailEnvironmentFor(intent.sceneId);
+    const progress: VoyageTrailProgress = await this.getVoyageTrailSession().recordKeptMoment({
+      kind: 'kept-moment',
+      depthMeters: environment.depthMeters,
+      environmentId: environment.id,
+      environmentLabel: environment.label,
+      heroObjectId: intent.targetId,
+      heroLabel: intent.targetName,
+      emotionAnchor: environment.emotionAnchor,
+      memoryAnchor: `留住此刻：${intent.targetName} 在 ${environment.label} 的这一刻。`,
+      sourceVisitId: intent.requestId,
+      sourceEventId: intent.entryId,
+      createdAtEpochMs: Date.now()
+    } as KeptMomentVoyageTrailInput);
+    this.voyageTrailStatus = progress.addedNode === null
+      ? `深境航迹已留住过这一刻 · ${progress.nodeCount} 个记忆节点`
+      : `深境航迹已留住此刻 · ${progress.nodeCount} 个记忆节点`;
+    if (progress.addedNode === null) {
+      hilog.info(
+        DOMAIN,
+        TAG,
+        'DEEPSEA_F061_MOMENT_ALREADY_PRESENT entry=%{public}s card=%{public}s target=%{public}s nodes=%{public}d',
+        intent.entryId,
+        intent.cardId,
+        intent.targetId,
+        progress.nodeCount
+      );
+      return;
+    }
+    const node: VoyageTrailNode = progress.addedNode;
+    hilog.info(
+      DOMAIN,
+      TAG,
+      'DEEPSEA_F061_MOMENT_RECORDED entry=%{public}s node=%{public}s depth=%{public}d environment=%{public}s target=%{public}s nodes=%{public}d',
+      intent.entryId,
+      node.id,
+      node.depthMeters,
+      node.environmentId,
+      node.heroObjectId,
+      progress.nodeCount
+    );
+  }
+
   private depthNavigationBandName(bandId: MainEcologyBandId): string {
     return mainEcologyBandFor(bandId).name;
   }
@@ -772,7 +946,7 @@ struct Index {
    * F-020 与 F-011 在同一真实 settled 回调处各自记账：前者只维护会话态连续
    * 深度，后者才维护首潜路线。任一方失败都不能撤销另一方已经确认的到达事实。
    */
-  private async recordGuidedFirstDescentArrival(zoneId: GuidedDescentZoneId): Promise<void> {
+  private async recordGuidedFirstDescentArrival(zoneId: GuidedDescentZoneId, settledEventId: string): Promise<void> {
     try {
       const depthProgress: DepthNavigationProgress = await this.getDepthNavigationSession().recordSettledBand(zoneId);
       this.updateDepthNavigationStatus(depthProgress, '连续深度仪已抵达 ');
@@ -790,6 +964,7 @@ struct Index {
       const message: string = error instanceof Error ? error.message : JSON.stringify(error);
       hilog.error(DOMAIN, TAG, 'DEEPSEA_F020_BAND_SETTLE_FAILED %{public}s', message);
     }
+    await this.recordEcologyTurnInVoyageTrail(zoneId, settledEventId);
     const progress: GuidedFirstDescentProgress | null =
       this.guidedFirstDescentSession.recordSettledZone(zoneId, Date.now());
     if (progress === null) return;
@@ -1226,7 +1401,7 @@ struct Index {
         event.automaticSelectionCount,
         event.heroRouteWriteCount
       );
-      await this.recordGuidedFirstDescentArrival('twilight-drift');
+      await this.recordGuidedFirstDescentArrival('twilight-drift', event.eventId);
       await this.beginLayeredEcologyVisit();
       return true;
     } catch (error) {
@@ -1341,7 +1516,7 @@ struct Index {
         event.automaticSelectionCount,
         event.heroRouteWriteCount
       );
-      await this.recordGuidedFirstDescentArrival('midnight-flow');
+      await this.recordGuidedFirstDescentArrival('midnight-flow', event.eventId);
       await this.beginLayeredEcologyVisit();
       return true;
     } catch (error) {
@@ -1457,7 +1632,7 @@ struct Index {
         event.automaticSelectionCount,
         event.heroRouteWriteCount
       );
-      await this.recordGuidedFirstDescentArrival('abyssal-stillness');
+      await this.recordGuidedFirstDescentArrival('abyssal-stillness', event.eventId);
       await this.beginLayeredEcologyVisit();
       return true;
     } catch (error) {
@@ -1511,7 +1686,7 @@ struct Index {
         event.automaticSelectionCount,
         event.heroRouteWriteCount
       );
-      await this.recordGuidedFirstDescentArrival('light-shallows');
+      await this.recordGuidedFirstDescentArrival('light-shallows', event.eventId);
       return true;
     } catch (error) {
       this.lightShallowsArrivalStatus = '光之浅海生态汇入不可用';
@@ -1573,6 +1748,12 @@ struct Index {
         presentation.cameraWriteCount,
         presentation.automaticSelectionCount,
         presentation.heroRouteWriteCount
+      );
+      await this.recordKeyEncounterInVoyageTrail(
+        this.activeEcologyZone,
+        presentation.targetObjectId,
+        presentation.visitId,
+        presentation.eventId
       );
       return true;
     } catch (error) {
@@ -1677,6 +1858,17 @@ struct Index {
         action.action,
         action.actionId
       );
+      if (action.action === 'memory') {
+        try {
+          const intent = observationCardSession.createMemoryEntryIntent(action);
+          await this.recordKeptMomentInVoyageTrail(intent);
+        } catch (memoryError) {
+          const message: string = memoryError instanceof Error ? memoryError.message : JSON.stringify(memoryError);
+          this.voyageTrailStatus = '留住此刻暂不可用';
+          hilog.error(DOMAIN, TAG, 'DEEPSEA_F061_MOMENT_RECORD_FAILED %{public}s', message);
+        }
+        return true;
+      }
       if (action.action !== 'science') return true;
       try {
         const intent = observationCardSession.createScienceEntryIntent(action);
@@ -2253,6 +2445,16 @@ struct Index {
           // 这个锚点只用于真机核对原处返回，不能替代视觉审批。
           Text(this.depthSliceStatus)
             .id('deepsea-f021-status')
+            .width(1)
+            .height(1)
+            .fontSize(1)
+            .fontColor('#00000000')
+            .opacity(0.001)
+            .maxLines(1)
+          // F-060 的产品本体在 ArkWeb 深度仪内；原生锚点只记录本地存档与
+          // 航迹投影确实完成，避免把记忆节点做成常驻 HUD。
+          Text(this.voyageTrailStatus)
+            .id('deepsea-f060-status')
             .width(1)
             .height(1)
             .fontSize(1)

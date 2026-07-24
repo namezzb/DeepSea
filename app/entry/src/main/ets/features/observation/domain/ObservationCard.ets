@@ -9,7 +9,7 @@ import { ObservationTargetKind, isObservationTargetKind } from './ObservationFoc
 export const OBSERVATION_CARD_VERSION: number = 1;
 
 export type ObservationCardDismissalKind = 'blank-tap' | 'swipe-down';
-export type ObservationCardAction = 'science' | 'question';
+export type ObservationCardAction = 'science' | 'question' | 'memory';
 export type ObservationCardFocusCompletionReason = 'elapsed' | 'user-drag';
 
 export interface ObservationCardFocus {
@@ -30,6 +30,7 @@ export interface ObservationCardContent {
   questionPrompt: string;
   scienceActionId: string;
   questionActionId: string;
+  memoryActionId: string;
 }
 
 export interface ObservationCardCatalog {
@@ -51,6 +52,7 @@ export interface ObservationCard {
   questionPrompt: string;
   scienceActionId: string;
   questionActionId: string;
+  memoryActionId: string;
 }
 
 export interface ObservationCardDismissal {
@@ -96,7 +98,7 @@ function isDismissalKind(value: string): boolean {
 }
 
 function isCardAction(value: string): boolean {
-  return value === 'science' || value === 'question';
+  return value === 'science' || value === 'question' || value === 'memory';
 }
 
 function validateObservationCardFocus(focus: ObservationCardFocus): void {
@@ -113,7 +115,8 @@ function validateObservationCardContent(content: ObservationCardContent): void {
       !hasEditorialText(content.environment, MAX_ENVIRONMENT_LENGTH) ||
       !hasEditorialText(content.feature, MAX_FEATURE_LENGTH) ||
       !hasEditorialText(content.questionPrompt, MAX_QUESTION_LENGTH) ||
-      !hasStableId(content.scienceActionId) || !hasStableId(content.questionActionId)) {
+      !hasStableId(content.scienceActionId) || !hasStableId(content.questionActionId) ||
+      !hasStableId(content.memoryActionId)) {
     throw new Error(`观察卡内容无效：${content.targetId}`);
   }
 }
@@ -158,7 +161,8 @@ export function createObservationCard(
     feature: content.feature,
     questionPrompt: content.questionPrompt,
     scienceActionId: content.scienceActionId,
-    questionActionId: content.questionActionId
+    questionActionId: content.questionActionId,
+    memoryActionId: content.memoryActionId
   };
   validateObservationCard(card);
   return card;
@@ -172,6 +176,7 @@ export function validateObservationCard(card: ObservationCard): void {
       !hasEditorialText(card.feature, MAX_FEATURE_LENGTH) ||
       !hasEditorialText(card.questionPrompt, MAX_QUESTION_LENGTH) ||
       !hasStableId(card.scienceActionId) || !hasStableId(card.questionActionId) ||
+      !hasStableId(card.memoryActionId) ||
       card.cardId !== `observation-card.${card.requestId}`) {
     throw new Error('观察卡越出稳定身份或轻量信息边界。');
   }
@@ -205,6 +210,10 @@ export function validateObservationCardActionRequest(
       !hasStableId(request.actionId)) {
     throw new Error('观察卡入口请求没有归属到当前观察对象。');
   }
-  const expectedActionId: string = request.action === 'science' ? card.scienceActionId : card.questionActionId;
+  const expectedActionId: string = request.action === 'science'
+    ? card.scienceActionId
+    : request.action === 'question'
+      ? card.questionActionId
+      : card.memoryActionId;
   if (request.actionId !== expectedActionId) throw new Error('观察卡入口请求引用了错误的稳定动作。');
 }

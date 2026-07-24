@@ -563,6 +563,102 @@
         }
       }
     },
+    "F-060": {
+      "title": "自动形成的非收集式深境航迹",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF060VoyageTrailTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f010-status",
+        "deepsea-f020-status",
+        "deepsea-f031-status",
+        "deepsea-f032-status",
+        "deepsea-f060-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 180000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪",
+          "深境航迹"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F060_TRAIL_NODE_(RECORDED|ALREADY_PRESENT) kind=ecology-turn",
+          "DEEPSEA_F060_TRAIL_NODE_(RECORDED|ALREADY_PRESENT) kind=key-encounter",
+          "DEEPSEA_F060_TRAIL_PRESENTED nodes=([0-9]+) persisted=1",
+          "DEEPSEA_F060_TRAIL_REVISIT_REQUESTED source=voyage-trail target=light-shallows",
+          "DEEPSEA_F060_UI_TRAIL_REVISIT_COMPLETED",
+          "DEEPSEA_F060_TRAIL_NODE_(RECORDED|ALREADY_PRESENT) kind=ecology-turn[\\s\\S]*DEEPSEA_F060_TRAIL_NODE_(RECORDED|ALREADY_PRESENT) kind=key-encounter[\\s\\S]*DEEPSEA_F060_TRAIL_REVISIT_REQUESTED[\\s\\S]*DEEPSEA_F060_UI_TRAIL_REVISIT_COMPLETED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F060_(TRAIL_(INITIALIZE|RECORD)|COMMAND)_FAILED",
+          "DEEPSEA_F060_(TRAIL|COMMAND)_REJECTED",
+          "完成率|稀有度|奖励|成就|每日任务|强制补齐",
+          "DEEPSEA_F020_(BAND_SETTLE|REVISIT|COMMAND)_(FAILED|REJECTED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-061": {
+      "title": "将普通相遇留住此刻",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF061KeptMomentTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f031-status",
+        "deepsea-f041-status",
+        "deepsea-f060-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 180000,
+        "requiredTexts": [
+          "G1 黄金切片已就绪",
+          "深境航迹"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F061_MOMENT_RECORDED entry=",
+          "DEEPSEA_F061_MOMENT_ALREADY_PRESENT entry=",
+          "DEEPSEA_F061_UI_MOMENT_COMPLETED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F061_MOMENT_RECORD_FAILED",
+          "DEEPSEA_F041_(CARD|SCIENCE)_FAILED",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
     "F-030": {
       "title": "分层生态行为与非强制观赏保障",
       "suites": ["unit", "build", "device-ui", "runtime-evidence"],

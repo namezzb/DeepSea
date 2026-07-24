@@ -18,6 +18,7 @@ export interface ObservationCardPresented {
   environmentVisible: boolean;
   featureVisible: boolean;
   scienceEntryVisible: boolean;
+  memoryEntryVisible: boolean;
   questionEntryVisible: boolean;
   primarySubjectClear: boolean;
   userViewRevision: number;
@@ -54,7 +55,8 @@ export function validateObservationCardPresented(
       presented.requestId !== card.requestId || presented.sceneId !== card.sceneId ||
       presented.targetId !== card.targetId || presented.nameVisible !== true ||
       presented.environmentVisible !== true || presented.featureVisible !== true ||
-      presented.scienceEntryVisible !== true || presented.questionEntryVisible !== true ||
+      presented.scienceEntryVisible !== true || presented.memoryEntryVisible !== true ||
+      presented.questionEntryVisible !== true ||
       presented.primarySubjectClear !== true || !Number.isInteger(presented.userViewRevision) ||
       presented.userViewRevision < 0) {
     throw new Error('渲染器没有确认完整且不遮挡主体的观察卡。');
@@ -82,7 +84,8 @@ export function decodeObservationCardRuntimeEvent(payload: string): ObservationC
     }
     return event;
   }
-  if ((event.action !== 'science' && event.action !== 'question') || !hasStableId(event.actionId)) {
+  if ((event.action !== 'science' && event.action !== 'question' && event.action !== 'memory') ||
+      !hasStableId(event.actionId)) {
     throw new Error('观察卡入口事件无效。');
   }
   return event;

@@ -1495,7 +1495,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 250,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-020", "F-041"],
       "scope": [
         "生态转折、少量关键相遇、深度、环境、主角与情绪记忆锚点的本地记录和深度仪入口。"
@@ -1531,6 +1531,23 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — `./run.sh check`、`./run.sh test quick` 与 `node --check app/web/arkweb-g1/src/main.js` 通过；宿主 ArkTS/Hypium 22/22 通过，新增航迹 domain/application/store/presentation 单元契约包含真实去重、本地持久化与无收集压力字段断言。",
+          "2026-07-24 — 手机 HDC 目标不可用时按当前策略在 Pura 90 模拟器（`127.0.0.1:5555`）运行 `DEEPSEA_HDC_TARGET=127.0.0.1:5555 DEEPSEA_ALLOW_SIMULATOR_FEATURE=1 ./run.sh test feature F-060`；工件 `artifacts/test-runs/20260724-113134-simulator-feature-F-060/` 标记 `test_target_kind=simulator`、`physical_device_evidence=false`。HAP/ohosTest 构建与安装启动通过，ArkXTest `DeepSeaF060VoyageTrailTest` 1/1 通过，运动探针 130→266，F-060 运行证据契约通过。",
+          "2026-07-24 — 同一真实 UI 流程完成首次下潜、浅海生态转折、附近生命呈现、暮光转折、深度仪打开／收起与航迹回访；日志记录 `DEEPSEA_F060_TRAIL_REVISIT_REQUESTED source=voyage-trail target=light-shallows`、`DEEPSEA_F020_REVISIT_SETTLED ... cameraDirectives=0 autoSelections=0` 和 `DEEPSEA_F060_UI_TRAIL_REVISIT_COMPLETED`。航迹只保留深度、环境、主角、情绪／记忆锚点，不包含完成率、稀有度、奖励、成就或任务。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — F-060 的模拟器行为回归和运行日志已通过，但该证据不能替代用户对深度仪内航迹层级、回望节点可读性、重访转场和海洋画面连续性的统一视觉审批；视觉未批准前不得标为 verified。真机目标恢复后还需补同一行为回归。"
+        ]
       }
     },
     {
@@ -1542,7 +1559,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 260,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-060"],
       "scope": [
         "观察场景中的主动动作、本地节点保存、重复操作反馈和航迹呈现。"
@@ -1578,6 +1595,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — `bash -n scripts/test.sh`、`./run.sh check`、`./run.sh test quick` 与 `node --check app/web/arkweb-g1/src/main.js` 通过；宿主 ArkTS/Hypium 22/22，新增 memory action contract、voyage kept-moment node 与 ArkWeb action bar 变更均未引入编译回归。",
+          "2026-07-24 — `DEEPSEA_HDC_TARGET=127.0.0.1:5555 DEEPSEA_ALLOW_SIMULATOR_FEATURE=1 ./run.sh test feature F-061` 在 Pura 90 模拟器通过；工件 `artifacts/test-runs/20260724-124735-simulator-feature-F-061/` 标记 `test_target_kind=simulator`、`physical_device_evidence=false`。HAP/ohosTest 构建与安装启动通过，ArkXTest `DeepSeaF061KeptMomentTest` 1/1 通过，运动探针 154→296，F-061 运行证据契约通过。feature runner 先清 bundle data 再部署，避免上一轮模拟器航迹污染本轮验证。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — F-061 新增观察卡的“留住此刻”动作与航迹状态文案，模拟器 feature 与日志已通过，但按钮行布局、点击反馈和已存在/已留住两种文案仍需统一视觉审批；视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {

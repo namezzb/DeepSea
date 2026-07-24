@@ -43,6 +43,10 @@ import {
   ObservationCardScienceEntryIntent
 } from '../../features/observation/application/contracts/ObservationCardScienceEntry';
 import {
+  createObservationCardMemoryEntryIntent,
+  ObservationCardMemoryEntryIntent
+} from '../../features/observation/application/contracts/ObservationCardMemoryEntry';
+import {
   decodeObservationFocusCompletedEvent,
   decodeObservationSelection
 } from '../../features/observation/application/ports/ObservationFocusRenderer';
@@ -337,6 +341,12 @@ export class TwilightDriftObservationCardSession {
   createScienceEntryIntent(request: ObservationCardActionRequest): ObservationCardScienceEntryIntent {
     if (this.activeCard === null) throw new Error('暮光科学资料入口不属于当前观察卡。');
     return createObservationCardScienceEntryIntent(this.activeCard, request);
+  }
+
+  /** “留住此刻”只把已校验的轻量意图交给 voyage，不泄漏当前卡片实体。 */
+  createMemoryEntryIntent(request: ObservationCardActionRequest): ObservationCardMemoryEntryIntent {
+    if (this.activeCard === null) throw new Error('暮光留住此刻入口不属于当前观察卡。');
+    return createObservationCardMemoryEntryIntent(this.activeCard, request);
   }
 
   getActiveCard(): ObservationCard | null {

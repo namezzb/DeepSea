@@ -15,6 +15,7 @@ export interface DepthNavigationRendererEvent {
   requestId: string;
   currentBandId: MainEcologyBandId;
   targetBandId: MainEcologyBandId | null;
+  source?: 'depth-band' | 'voyage-trail';
 }
 
 /** 渲染端口只同步连续轨道并执行已批准重访的画面切换；准入规则留在领域层。 */
@@ -31,6 +32,7 @@ interface DepthNavigationRendererPayload {
   requestId: string;
   currentBandId: string;
   targetBandId?: string;
+  source?: string;
 }
 
 function hasStableId(value: string): boolean {
@@ -51,7 +53,8 @@ export function decodeDepthNavigationRendererEvent(payload: string): DepthNaviga
         type: event.type,
         requestId: event.requestId,
         currentBandId: event.currentBandId as MainEcologyBandId,
-        targetBandId: null
+        targetBandId: null,
+        source: 'depth-band'
       };
     }
     if (event.type === 'depth-navigation-target-requested' && typeof event.targetBandId === 'string' &&
@@ -60,7 +63,8 @@ export function decodeDepthNavigationRendererEvent(payload: string): DepthNaviga
         type: event.type,
         requestId: event.requestId,
         currentBandId: event.currentBandId as MainEcologyBandId,
-        targetBandId: event.targetBandId as MainEcologyBandId
+        targetBandId: event.targetBandId as MainEcologyBandId,
+        source: event.source === 'voyage-trail' ? 'voyage-trail' : 'depth-band'
       };
     }
     return null;

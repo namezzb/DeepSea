@@ -70,6 +70,29 @@ import {
 } from '../main/ets/features/ecology/application/ports/LayeredEcologyRenderer';
 import { ApplyEcologySignal, ConfigureLayeredEcology } from '../main/ets/features/ecology/application/usecases/LayeredEcologyUseCases';
 import {
+  createVoyageTrailSnapshot,
+  VoyageTrailSnapshot
+} from '../main/ets/features/voyage/application/contracts/VoyageTrail';
+import {
+  VoyageTrailPresentation
+} from '../main/ets/features/voyage/application/ports/VoyageTrailRenderer';
+import { VoyageTrailStore } from '../main/ets/features/voyage/application/ports/VoyageTrailStore';
+import {
+  LoadVoyageTrail,
+  PresentVoyageTrail,
+  RecordAutomaticVoyageTrailNode,
+  RecordKeptMomentVoyageTrailNode
+} from '../main/ets/features/voyage/application/usecases/VoyageTrailUseCases';
+import {
+  AutomaticVoyageTrailInput,
+  createVoyageTrailState,
+  KeptMomentVoyageTrailInput,
+  VoyageTrailNode,
+  VoyageTrailState,
+  recordAutomaticVoyageTrailNode,
+  recordKeptMomentVoyageTrailNode
+} from '../main/ets/features/voyage/domain/VoyageTrail';
+import {
   decodeLightShallowsArrivalRuntimeEvent,
   LightShallowsArrivalRenderer,
   LightShallowsArrivalRendererEvent,
@@ -132,6 +155,7 @@ import {
 } from '../main/ets/features/ecology/domain/AbyssalStillness';
 import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservation';
 import { LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservationCards';
+import { createObservationCardMemoryEntryIntent } from '../main/ets/features/observation/application/contracts/ObservationCardMemoryEntry';
 import { createObservationCardScienceEntryIntent } from '../main/ets/features/observation/application/contracts/ObservationCardScienceEntry';
 import { createObservationFocusCompletion } from '../main/ets/features/observation/application/contracts/ObservationFocusCompletion';
 import {
@@ -453,6 +477,30 @@ class FakeEcologyVisitLedger implements EcologyVisitLedger {
   }
 }
 
+class FakeVoyageTrailStore implements VoyageTrailStore {
+  state: VoyageTrailState = createVoyageTrailState();
+  saveCount: number = 0;
+
+  async load(): Promise<VoyageTrailState> {
+    return this.state;
+  }
+
+  async save(state: VoyageTrailState): Promise<void> {
+    this.state = state;
+    this.saveCount += 1;
+  }
+}
+
+class FakeVoyageTrailPresentation implements VoyageTrailPresentation {
+  latest: VoyageTrailSnapshot | null = null;
+  presentCount: number = 0;
+
+  async synchronize(snapshot: VoyageTrailSnapshot): Promise<void> {
+    this.latest = snapshot;
+    this.presentCount += 1;
+  }
+}
+
 class FakeObservationFocusRenderer implements ObservationFocusRenderer {
   latestPlan: ObservationFocusPlan | null = null;
 
@@ -485,6 +533,7 @@ class FakeObservationCardRenderer implements ObservationCardRenderer {
       environmentVisible: true,
       featureVisible: true,
       scienceEntryVisible: true,
+      memoryEntryVisible: true,
       questionEntryVisible: true,
       primarySubjectClear: true,
       userViewRevision: 5
@@ -783,6 +832,125 @@ export default function localUnitTest() {
       expect(rendererEvent !== null).assertTrue();
     });
 
+    it('forms a sparse offline voyage trail from turns and encounters without collection pressure', 0, async (done: Function) => {
+      let trail = createVoyageTrailState();
+      const turnInput: AutomaticVoyageTrailInput = {
+        kind: 'ecology-turn',
+        depthMeters: 620,
+        environmentId: 'twilight-drift',
+        environmentLabel: '暮光漂流',
+        heroObjectId: 'twilight-drift.hero.glass-squid',
+        heroLabel: '玻璃乌贼',
+        emotionAnchor: 'dimming-light',
+        memoryAnchor: '余光退远，透明生命开始在水中显形。',
+        sourceVisitId: 'twilight-drift.arrival',
+        sourceEventId: 'twilight-drift.settled.1',
+        createdAtEpochMs: 1000
+      };
+      const firstTurn = recordAutomaticVoyageTrailNode(trail, turnInput);
+      trail = firstTurn.state;
+      expect(firstTurn.addedNode !== null).assertTrue();
+      expect(trail.nodes.length).assertEqual(1);
+
+      const duplicateTurn = recordAutomaticVoyageTrailNode(trail, turnInput);
+      expect(duplicateTurn.addedNode === null).assertTrue();
+      expect(duplicateTurn.state.nodes.length).assertEqual(1);
+
+      const encounterInput: AutomaticVoyageTrailInput = {
+        kind: 'key-encounter',
+        depthMeters: 620,
+        environmentId: 'twilight-drift',
+        environmentLabel: '暮光漂流',
+        heroObjectId: 'twilight-drift.hero.glass-squid',
+        heroLabel: '玻璃乌贼',
+        emotionAnchor: 'nearby-life',
+        memoryAnchor: '透明生命在暮光里短暂靠近。',
+        sourceVisitId: 'twilight-drift.visit.1',
+        sourceEventId: 'twilight-drift.ecology.presentation.1',
+        createdAtEpochMs: 1200
+      };
+      const firstEncounter = recordAutomaticVoyageTrailNode(trail, encounterInput);
+      trail = firstEncounter.state;
+      expect(firstEncounter.addedNode !== null).assertTrue();
+      expect(trail.nodes.length).assertEqual(2);
+      const repeatEncounterInput: AutomaticVoyageTrailInput = {
+        kind: encounterInput.kind,
+        depthMeters: encounterInput.depthMeters,
+        environmentId: encounterInput.environmentId,
+        environmentLabel: encounterInput.environmentLabel,
+        heroObjectId: encounterInput.heroObjectId,
+        heroLabel: encounterInput.heroLabel,
+        emotionAnchor: encounterInput.emotionAnchor,
+        memoryAnchor: encounterInput.memoryAnchor,
+        sourceVisitId: encounterInput.sourceVisitId,
+        sourceEventId: 'twilight-drift.ecology.presentation.2',
+        createdAtEpochMs: 1300
+      };
+      const repeatEncounter = recordAutomaticVoyageTrailNode(trail, repeatEncounterInput);
+      expect(repeatEncounter.addedNode === null).assertTrue();
+      expect(repeatEncounter.state.nodes.length).assertEqual(2);
+
+      const keptMomentInput: KeptMomentVoyageTrailInput = {
+        kind: 'kept-moment',
+        depthMeters: 620,
+        environmentId: 'twilight-drift',
+        environmentLabel: '暮光漂流',
+        heroObjectId: 'twilight-drift.hero.glass-squid',
+        heroLabel: '玻璃乌贼',
+        emotionAnchor: 'dimming-light',
+        memoryAnchor: '留住此刻：玻璃乌贼 在 暮光漂流 的这一刻。',
+        sourceVisitId: 'twilight-drift.card.selection-card-hero-1',
+        sourceEventId: 'memory-entry.observation-card.selection-card-hero-1',
+        createdAtEpochMs: 1400
+      };
+      const firstKeptMoment = recordKeptMomentVoyageTrailNode(trail, keptMomentInput);
+      trail = firstKeptMoment.state;
+      expect(firstKeptMoment.addedNode !== null).assertTrue();
+      expect(trail.nodes.length).assertEqual(3);
+      const duplicateKeptMomentInput: KeptMomentVoyageTrailInput = {
+        kind: keptMomentInput.kind,
+        depthMeters: keptMomentInput.depthMeters,
+        environmentId: keptMomentInput.environmentId,
+        environmentLabel: keptMomentInput.environmentLabel,
+        heroObjectId: keptMomentInput.heroObjectId,
+        heroLabel: keptMomentInput.heroLabel,
+        emotionAnchor: keptMomentInput.emotionAnchor,
+        memoryAnchor: keptMomentInput.memoryAnchor,
+        sourceVisitId: keptMomentInput.sourceVisitId,
+        sourceEventId: keptMomentInput.sourceEventId,
+        createdAtEpochMs: 1500
+      };
+      const duplicateKeptMoment = recordKeptMomentVoyageTrailNode(trail, duplicateKeptMomentInput);
+      expect(duplicateKeptMoment.addedNode === null).assertTrue();
+      expect(duplicateKeptMoment.state.nodes.length).assertEqual(3);
+
+      const serialized: string = JSON.stringify(trail);
+      expect(serialized.includes('completion')).assertFalse();
+      expect(serialized.includes('rarity')).assertFalse();
+      expect(serialized.includes('reward')).assertFalse();
+      expect(serialized.includes('achievement')).assertFalse();
+      expect(serialized.includes('task')).assertFalse();
+
+      const store: FakeVoyageTrailStore = new FakeVoyageTrailStore();
+      const load: LoadVoyageTrail = new LoadVoyageTrail(store);
+      const record: RecordAutomaticVoyageTrailNode = new RecordAutomaticVoyageTrailNode(store);
+      const recordMoment: RecordKeptMomentVoyageTrailNode = new RecordKeptMomentVoyageTrailNode(store);
+      const loaded: VoyageTrailState = await load.execute();
+      const storedResult = await record.execute(loaded, turnInput);
+      expect(storedResult.snapshot.nodes.length).assertEqual(1);
+      expect(store.saveCount).assertEqual(1);
+      const storedMomentResult = await recordMoment.execute(storedResult.state, keptMomentInput);
+      expect(storedMomentResult.snapshot.nodes.length).assertEqual(2);
+      expect(store.saveCount).assertEqual(2);
+      const presentation: FakeVoyageTrailPresentation = new FakeVoyageTrailPresentation();
+      const present: PresentVoyageTrail = new PresentVoyageTrail(presentation);
+      const projected: VoyageTrailSnapshot = await present.execute(storedMomentResult.state);
+      expect(projected.nodes.length).assertEqual(2);
+      expect(presentation.presentCount).assertEqual(1);
+      expect(JSON.stringify(projected)).assertEqual(JSON.stringify(createVoyageTrailSnapshot(storedMomentResult.state)));
+      done();
+    });
+
     it('keeps a macro depth slice anchored to its opening observation domain', 0, async (done: Function) => {
       let slice = createDepthSliceState('twilight-drift');
       expect(slice.open).assertFalse();
@@ -1018,6 +1186,27 @@ export default function localUnitTest() {
         action: 'question',
         actionId: heroCard.questionActionId
       });
+      validateObservationCardActionRequest(heroCard, {
+        version: 1,
+        type: 'observation-card-action-requested',
+        cardId: heroCard.cardId,
+        requestId: heroCard.requestId,
+        sceneId: heroCard.sceneId,
+        targetId: heroCard.targetId,
+        action: 'memory',
+        actionId: heroCard.memoryActionId
+      });
+      const memoryIntent = createObservationCardMemoryEntryIntent(heroCard, {
+        version: 1,
+        type: 'observation-card-action-requested',
+        cardId: heroCard.cardId,
+        requestId: heroCard.requestId,
+        sceneId: heroCard.sceneId,
+        targetId: heroCard.targetId,
+        action: 'memory',
+        actionId: heroCard.memoryActionId
+      });
+      expect(memoryIntent.entryId).assertEqual(`memory-entry.${heroCard.cardId}`);
 
       let revisedViewRejected: boolean = false;
       try {

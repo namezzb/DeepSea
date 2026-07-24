@@ -16,7 +16,8 @@ export const MIDNIGHT_FLOW_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '骨骼驱动的鳍缘缓慢摆动，身体只留下克制的冷蓝轮廓；它不会突然接近或追逐。',
       questionPrompt: '黑暗水层里的头足类为什么更适合节省能量地移动？',
       scienceActionId: 'knowledge.midnight-flow.deepwater-cephalopod',
-      questionActionId: 'contextualqa.midnight-flow.deepwater-cephalopod'
+      questionActionId: 'contextualqa.midnight-flow.deepwater-cephalopod',
+      memoryActionId: 'memory.midnight-flow.deepwater-cephalopod'
     },
     {
       targetId: 'midnight-flow.group.luminous-drift',
@@ -26,7 +27,8 @@ export const MIDNIGHT_FLOW_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '不同距离的冷光以不完全同步的节奏出现，保留黑位与水体深度，而不是铺满屏幕。',
       questionPrompt: '为什么深海生物的光常常是短促而分散的？',
       scienceActionId: 'knowledge.midnight-flow.luminous-drift',
-      questionActionId: 'contextualqa.midnight-flow.luminous-drift'
+      questionActionId: 'contextualqa.midnight-flow.luminous-drift',
+      memoryActionId: 'memory.midnight-flow.luminous-drift'
     }
   ]
 };

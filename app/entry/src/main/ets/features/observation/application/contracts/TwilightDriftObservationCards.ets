@@ -16,7 +16,8 @@ export const TWILIGHT_DRIFT_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '透明外套把仅剩的蓝光留在身体边缘，随后以短促喷射滑入更暗处。',
       questionPrompt: '透明的身体如何帮助它在暮光水层隐身？',
       scienceActionId: 'knowledge.twilight-drift.glass-squid',
-      questionActionId: 'contextualqa.twilight-drift.glass-squid'
+      questionActionId: 'contextualqa.twilight-drift.glass-squid',
+      memoryActionId: 'memory.twilight-drift.glass-squid'
     },
     {
       targetId: 'twilight-drift.stream.salp-chain',
@@ -26,7 +27,8 @@ export const TWILIGHT_DRIFT_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '一串半透明的个体保持松弛间距，像随水一起呼吸的细线。',
       questionPrompt: '这一串透明生命为什么会维持成链？',
       scienceActionId: 'knowledge.twilight-drift.salp-chain',
-      questionActionId: 'contextualqa.twilight-drift.salp-chain'
+      questionActionId: 'contextualqa.twilight-drift.salp-chain',
+      memoryActionId: 'memory.twilight-drift.salp-chain'
     },
     {
       targetId: 'twilight-drift.group.hyperiid-drift',
@@ -36,7 +38,8 @@ export const TWILIGHT_DRIFT_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '极小的透明身影不排成鱼阵，而是以不同节奏悬在余光里。',
       questionPrompt: '为什么它们不像浅海鱼群那样同步？',
       scienceActionId: 'knowledge.twilight-drift.hyperiid-drift',
-      questionActionId: 'contextualqa.twilight-drift.hyperiid-drift'
+      questionActionId: 'contextualqa.twilight-drift.hyperiid-drift',
+      memoryActionId: 'memory.twilight-drift.hyperiid-drift'
     }
   ]
 };

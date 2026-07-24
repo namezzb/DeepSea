@@ -6,6 +6,8 @@ import f011GuidedFirstDescentTest from './F011GuidedFirstDescent.test';
 import f013OperationGuideReplayTest from './F013OperationGuideReplay.test';
 import f020DepthNavigationRevisitTest from './F020DepthNavigationRevisit.test';
 import f021DepthSliceTest from './F021DepthSlice.test';
+import f060VoyageTrailTest from './F060VoyageTrail.test';
+import f061KeptMomentTest from './F061KeptMoment.test';
 import f031LightShallowsArrivalTest from './F031LightShallowsArrival.test';
 import f032TwilightDriftTest from './F032TwilightDrift.test';
 import f033MidnightFlowTest from './F033MidnightFlow.test';
@@ -428,6 +430,8 @@ export default function abilityTest() {
   f013OperationGuideReplayTest();
   f020DepthNavigationRevisitTest();
   f021DepthSliceTest();
+  f060VoyageTrailTest();
+  f061KeptMomentTest();
   f031LightShallowsArrivalTest();
   f032TwilightDriftTest();
   f033MidnightFlowTest();

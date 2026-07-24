@@ -16,7 +16,8 @@ export const ABYSSAL_STILLNESS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog 
       feature: '骨骼驱动的身体缓慢滑行只划过地形尺度的一小段；它保持距离，不接近或追逐。',
       questionPrompt: '为什么深海鱼类常以节省能量的方式在广阔水体中移动？',
       scienceActionId: 'knowledge.abyssal-stillness.abyssal-shark-silhouette',
-      questionActionId: 'contextualqa.abyssal-stillness.abyssal-shark-silhouette'
+      questionActionId: 'contextualqa.abyssal-stillness.abyssal-shark-silhouette',
+      memoryActionId: 'memory.abyssal-stillness.abyssal-shark-silhouette'
     },
     {
       targetId: 'abyssal-stillness.pressure-ridge',
@@ -26,7 +27,8 @@ export const ABYSSAL_STILLNESS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog 
       feature: '几道暗色脊线在远处递进，海雪缓慢经过，画面用尺度和安静而不是密集生命填满深海。',
       questionPrompt: '为什么深海海底地形会让距离和尺度变得难以判断？',
       scienceActionId: 'knowledge.abyssal-stillness.pressure-ridge',
-      questionActionId: 'contextualqa.abyssal-stillness.pressure-ridge'
+      questionActionId: 'contextualqa.abyssal-stillness.pressure-ridge',
+      memoryActionId: 'memory.abyssal-stillness.pressure-ridge'
     }
   ]
 };

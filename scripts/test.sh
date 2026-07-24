@@ -379,6 +379,10 @@ run_device_ui() {
   # Index 生命周期开始，避免上一轮已消费的生态状态污染本轮真实手势。
   "$HDC" -t "$HDC_TARGET" shell "aa force-stop $BUNDLE_NAME" \
     > "$RUN_DIR/pretest-restart.log" 2>&1 || true
+  # feature 运行前清掉 bundle data，避免本地 Preferences 把上一轮模拟器
+  # 的航迹或观察状态带入本轮；此处只清应用数据，不影响安装包本身。
+  "$HDC" -t "$HDC_TARGET" shell "bm clean -n $BUNDLE_NAME -d" \
+    > "$RUN_DIR/pretest-clean.log" 2>&1 || true
   "$ROOT/scripts/device.sh" "$app_hap" 2>&1 | tee "$RUN_DIR/deploy.log"
   DEVICE_APP_DEPLOYED=true
   if ! wait_for_device_connection 30; then

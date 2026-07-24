@@ -32,6 +32,7 @@ const OBSERVATION_CARD_VERSION = 1;
 const OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX = 42;
 const SCIENCE_SHEET_VERSION = 1;
 const DEPTH_NAVIGATION_VERSION = 1;
+const VOYAGE_TRAIL_VERSION = 1;
 const DEPTH_SLICE_VERSION = 1;
 const DEPTH_SLICE_MIN_DEPTH_METERS = 0;
 const DEPTH_SLICE_MAX_DEPTH_METERS = 6000;
@@ -116,12 +117,17 @@ const state = {
     sceneId: '',
     stepId: ''
   },
-  // F-020 仅是本次进程内的连续深度语义；不写入航迹、不承担续潜恢复。
+  // F-020 仅是本次进程内的连续深度语义；航迹由 ArkTS voyage feature 负责。
   depthNavigation: {
     currentBandId: 'light-shallows',
     visitedBandIds: [],
     panelOpen: false,
     transition: null
+  },
+  // F-060 只保留 ArkTS 本地存档投影；Web 进程不把它当作持久化来源。
+  voyageTrail: {
+    version: VOYAGE_TRAIL_VERSION,
+    nodes: []
   },
   // F-021 只在浏览器进程内冻结一份原观察快照；不改场景、深度仪会话或航迹。
   depthSlice: {
@@ -237,6 +243,7 @@ const observationCardName = document.querySelector('#observation-card-name');
 const observationCardFeature = document.querySelector('#observation-card-feature');
 const observationCardQuestion = document.querySelector('#observation-card-question > span:last-child');
 const observationCardScience = document.querySelector('#observation-card-science');
+const observationCardMemoryAction = document.querySelector('#observation-card-memory-action');
 const observationCardQuestionAction = document.querySelector('#observation-card-question-action');
 const scienceSheet = document.querySelector('#science-sheet');
 const scienceSheetPanel = document.querySelector('#science-sheet-panel');
@@ -264,6 +271,8 @@ const depthNavigationNodes = [...document.querySelectorAll('.depth-navigation-no
 const depthNavigationDismiss = document.querySelector('#depth-navigation-dismiss');
 const depthNavigationVeil = document.querySelector('#depth-navigation-veil');
 const depthNavigationVeilCopy = document.querySelector('#depth-navigation-veil-copy');
+const voyageTrail = document.querySelector('#voyage-trail');
+const voyageTrailList = document.querySelector('#voyage-trail-list');
 const depthSlice = document.querySelector('#depth-slice');
 const depthSliceOrigin = document.querySelector('#depth-slice-origin');
 const depthSliceViewport = document.querySelector('#depth-slice-viewport');
@@ -839,6 +848,97 @@ function normalizeDepthNavigationState(candidate) {
   };
 }
 
+function voyageTrailNodeKindLabel(kind) {
+  if (kind === 'ecology-turn') return '生态转折';
+  if (kind === 'key-encounter') return '一次相遇';
+  if (kind === 'kept-moment') return '留住此刻';
+  return '深境记忆';
+}
+
+function normalizeVoyageTrailSnapshot(candidate) {
+  if (!candidate || candidate.version !== VOYAGE_TRAIL_VERSION || !Array.isArray(candidate.nodes) ||
+      candidate.nodes.length > 32) {
+    throw new Error('深境航迹投影缺少受支持版本或节点数量无效。');
+  }
+  const ids = new Set();
+  const emotionAnchors = new Set([
+    'quiet-arrival',
+    'dimming-light',
+    'bioluminescent-drift',
+    'abyssal-stillness',
+    'nearby-life'
+  ]);
+  const nodes = candidate.nodes.map((node) => {
+    if (!node || !hasStableRendererId(node.id) || ids.has(node.id) ||
+        !['ecology-turn', 'key-encounter', 'kept-moment'].includes(node.kind) ||
+        !Number.isInteger(node.depthMeters) || node.depthMeters < 0 || node.depthMeters > DEPTH_SLICE_MAX_DEPTH_METERS ||
+        !hasStableRendererId(node.environmentId) || !isDepthNavigationBandId(node.environmentId) ||
+        typeof node.environmentLabel !== 'string' || node.environmentLabel.trim().length === 0 ||
+        !hasStableRendererId(node.heroObjectId) || typeof node.heroLabel !== 'string' || node.heroLabel.trim().length === 0 ||
+        !emotionAnchors.has(node.emotionAnchor) || typeof node.memoryAnchor !== 'string' ||
+        node.memoryAnchor.trim().length === 0) {
+      throw new Error('深境航迹投影含有不完整记忆节点。');
+    }
+    ids.add(node.id);
+    return {
+      id: node.id,
+      kind: node.kind,
+      depthMeters: node.depthMeters,
+      environmentId: node.environmentId,
+      environmentLabel: node.environmentLabel,
+      heroObjectId: node.heroObjectId,
+      heroLabel: node.heroLabel,
+      emotionAnchor: node.emotionAnchor,
+      memoryAnchor: node.memoryAnchor
+    };
+  });
+  return { version: VOYAGE_TRAIL_VERSION, nodes };
+}
+
+function refreshVoyageTrailNodeAvailability() {
+  const nodes = voyageTrailList ? [...voyageTrailList.querySelectorAll('.voyage-trail-node')] : [];
+  nodes.forEach((node) => {
+    const targetBandId = node.dataset.depthBand;
+    const current = targetBandId === state.depthNavigation.currentBandId;
+    const visited = isDepthNavigationBandId(targetBandId) && state.depthNavigation.visitedBandIds.includes(targetBandId);
+    node.disabled = current || !visited || Boolean(state.depthNavigation.transition);
+    node.setAttribute('aria-current', current ? 'true' : 'false');
+  });
+}
+
+function setVoyageTrailSnapshot(candidate) {
+  const snapshot = normalizeVoyageTrailSnapshot(candidate);
+  state.voyageTrail.nodes = [...snapshot.nodes];
+  if (voyageTrailList) {
+    while (voyageTrailList.firstChild) voyageTrailList.removeChild(voyageTrailList.firstChild);
+    snapshot.nodes.slice().reverse().forEach((node) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'voyage-trail-node';
+      button.dataset.depthBand = node.environmentId;
+      button.dataset.voyageTrailNode = node.id;
+      button.setAttribute('aria-label', `回望${voyageTrailNodeKindLabel(node.kind)} · ${node.environmentLabel} ${node.depthMeters} 米 · ${node.heroLabel}`);
+
+      const dot = document.createElement('span');
+      dot.className = 'voyage-trail-node-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const copy = document.createElement('span');
+      copy.className = 'voyage-trail-node-copy';
+      const heading = document.createElement('b');
+      heading.textContent = `${node.environmentLabel} · ${node.depthMeters}m`;
+      const memory = document.createElement('em');
+      memory.textContent = `${voyageTrailNodeKindLabel(node.kind)} · ${node.heroLabel}`;
+      copy.append(heading, memory);
+      button.append(dot, copy);
+      voyageTrailList.appendChild(button);
+    });
+  }
+  voyageTrail?.setAttribute('aria-hidden', snapshot.nodes.length > 0 ? 'false' : 'true');
+  depthNavigation?.setAttribute('data-has-trail', snapshot.nodes.length > 0 ? 'true' : 'false');
+  refreshVoyageTrailNodeAvailability();
+  addEvent('voyage-trail-synchronized', { nodeCount: snapshot.nodes.length });
+}
+
 function normalizeDepthRevisitPlan(candidate) {
   if (!candidate || !isDepthNavigationBandId(candidate.sourceBandId) ||
       !isDepthNavigationBandId(candidate.targetBandId) ||
@@ -894,9 +994,10 @@ function setDepthNavigationState(candidate) {
         ? `当前深度 · ${depthNavigationBandLabel(bandId)} ${DEPTH_NAVIGATION_BANDS[bandId].anchorDepthMeters} 米 · 展开全海洋深度切片`
         : visited
           ? `沿深度前往 ${depthNavigationBandLabel(bandId)} ${DEPTH_NAVIGATION_BANDS[bandId].anchorDepthMeters} 米`
-          : `${depthNavigationBandLabel(bandId)} 尚未抵达`
+      : `${depthNavigationBandLabel(bandId)} 尚未抵达`
     );
   });
+  refreshVoyageTrailNodeAvailability();
   addEvent('depth-navigation-synchronized', {
     currentBandId: nextState.currentBandId,
     visitedBandIds: [...nextState.visitedBandIds],
@@ -934,7 +1035,7 @@ function requestDepthNavigationDismiss() {
   reportDepthNavigationEvent('depth-navigation-dismiss-requested', { currentBandId: activeVisualZone });
 }
 
-function requestDepthNavigationTarget(targetBandId) {
+function requestDepthNavigationTarget(targetBandId, source = 'depth-band') {
   if (!state.depthNavigation.panelOpen || !isDepthNavigationBandId(targetBandId) ||
       targetBandId === activeVisualZone || !state.depthNavigation.visitedBandIds.includes(targetBandId)) {
     addEvent('depth-navigation-target-rejected', { activeVisualZone, targetBandId });
@@ -942,7 +1043,8 @@ function requestDepthNavigationTarget(targetBandId) {
   }
   reportDepthNavigationEvent('depth-navigation-target-requested', {
     currentBandId: activeVisualZone,
-    targetBandId
+    targetBandId,
+    source
   });
 }
 
@@ -1001,6 +1103,25 @@ function receiveDepthNavigationCommand(rawCommand) {
     const message = serializeError(error);
     console.error(`[DEEPSEA_F020_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
     return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-error', requestId });
+  }
+}
+
+function receiveVoyageTrailCommand(rawCommand) {
+  let requestId = 'unknown-voyage-trail-request';
+  try {
+    let command = JSON.parse(rawCommand);
+    if (typeof command === 'string') command = JSON.parse(command);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== VOYAGE_TRAIL_VERSION || command.type !== 'sync-voyage-trail' ||
+        typeof command.requestId !== 'string') {
+      throw new Error('深境航迹命令缺少版本化 envelope。');
+    }
+    setVoyageTrailSnapshot(command.snapshot);
+    return JSON.stringify({ version: VOYAGE_TRAIL_VERSION, type: 'voyage-trail-synchronized', requestId });
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F060_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({ version: VOYAGE_TRAIL_VERSION, type: 'voyage-trail-error', requestId });
   }
 }
 
@@ -1080,6 +1201,13 @@ depthNavigationNodes.forEach((node) => {
     }
     requestDepthNavigationTarget(targetBandId);
   });
+});
+
+voyageTrailList?.addEventListener('click', (event) => {
+  const target = event.target instanceof HTMLElement ? event.target.closest('.voyage-trail-node') : null;
+  const targetBandId = target?.dataset.depthBand;
+  if (!targetBandId || target instanceof HTMLButtonElement && target.disabled) return;
+  requestDepthNavigationTarget(targetBandId, 'voyage-trail');
 });
 
 depthSliceDismiss?.addEventListener('click', () => {
@@ -2065,6 +2193,11 @@ function snapshot() {
           : null,
         persistence: 'session-only'
       },
+      voyageTrail: {
+        version: state.voyageTrail.version,
+        nodes: state.voyageTrail.nodes.map((node) => ({ ...node })),
+        projection: 'arkts-local'
+      },
       depthSlice: {
         open: state.depthSlice.open,
         originBandId: state.depthSlice.originBandId,
@@ -2859,7 +2992,8 @@ function isValidObservationCard(card) {
     card.cardId === `observation-card.${card.requestId}` &&
     isEditorialCardText(card.name, 36) && isEditorialCardText(card.environment, 72) &&
     isEditorialCardText(card.feature, 120) && isEditorialCardText(card.questionPrompt, 120) &&
-    isStableObservationCardId(card.scienceActionId) && isStableObservationCardId(card.questionActionId);
+    isStableObservationCardId(card.scienceActionId) && isStableObservationCardId(card.questionActionId) &&
+    isStableObservationCardId(card.memoryActionId);
 }
 
 function isValidScienceSheet(sheet) {
@@ -2941,7 +3075,8 @@ function presentObservationCard(card) {
   const pose = observationCardPoseSnapshot();
   if (!pose || !isLocalObservationActive()) throw new Error('观察卡缺少可保持的用户观察位置。');
   if (!observationCard || !observationCardPanel || !observationCardEnvironment || !observationCardName ||
-      !observationCardFeature || !observationCardQuestion || !observationCardScience || !observationCardQuestionAction) {
+      !observationCardFeature || !observationCardQuestion || !observationCardScience ||
+      !observationCardMemoryAction || !observationCardQuestionAction) {
     throw new Error('观察卡 DOM 尚未就绪。');
   }
   observationCardEnvironment.textContent = card.environment;
@@ -2949,6 +3084,7 @@ function presentObservationCard(card) {
   observationCardFeature.textContent = card.feature;
   observationCardQuestion.textContent = card.questionPrompt;
   observationCardScience.setAttribute('aria-label', `查看${card.name}的科学资料`);
+  observationCardMemoryAction.setAttribute('aria-label', `留住${card.name}此刻`);
   observationCardQuestionAction.setAttribute('aria-label', `向${card.name}提问`);
   state.observationCard = {
     phase: 'visible',
@@ -2988,6 +3124,7 @@ function presentObservationCard(card) {
     environmentVisible: true,
     featureVisible: true,
     scienceEntryVisible: true,
+    memoryEntryVisible: true,
     questionEntryVisible: true,
     primarySubjectClear,
     userViewRevision: state.localObservation.viewRevision
@@ -3027,9 +3164,14 @@ function dismissObservationCard(dismissal) {
 }
 
 function requestObservationCardAction(action) {
-  if (!isObservationCardActive() || isScienceSheetActive() || (action !== 'science' && action !== 'question')) return false;
+  if (!isObservationCardActive() || isScienceSheetActive() ||
+      (action !== 'science' && action !== 'question' && action !== 'memory')) return false;
   const card = state.observationCard.card;
-  const actionId = action === 'science' ? card.scienceActionId : card.questionActionId;
+  const actionId = action === 'science'
+    ? card.scienceActionId
+    : action === 'question'
+      ? card.questionActionId
+      : card.memoryActionId;
   const event = {
     version: OBSERVATION_CARD_VERSION,
     type: 'observation-card-action-requested',
@@ -3895,6 +4037,10 @@ function bindInteraction() {
     event.stopPropagation();
     requestObservationCardAction('science');
   });
+  observationCardMemoryAction?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    requestObservationCardAction('memory');
+  });
   observationCardQuestionAction?.addEventListener('click', (event) => {
     event.stopPropagation();
     requestObservationCardAction('question');
@@ -4136,6 +4282,7 @@ window.deepSeaGate = {
   receiveCommand: (rawCommand) => receiveRendererCommand(rawCommand),
   receiveOperationGuideCommand: (rawCommand) => receiveOperationGuideCommand(rawCommand),
   receiveDepthNavigationCommand: (rawCommand) => receiveDepthNavigationCommand(rawCommand),
+  receiveVoyageTrailCommand: (rawCommand) => receiveVoyageTrailCommand(rawCommand),
   receiveDepthSliceCommand: (rawCommand) => receiveDepthSliceCommand(rawCommand),
   nativeAck: (response) => {
     const request = JSON.parse(response.request);

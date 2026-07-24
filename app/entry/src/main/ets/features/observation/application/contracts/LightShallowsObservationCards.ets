@@ -21,7 +21,8 @@ export const LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '它以平稳的尾摆，穿过珊瑚间的光带。',
       questionPrompt: '它为什么常沿着珊瑚边缘缓慢巡游？',
       scienceActionId: 'knowledge.light-shallows.caribbean-reef-shark',
-      questionActionId: 'contextualqa.light-shallows.caribbean-reef-shark'
+      questionActionId: 'contextualqa.light-shallows.caribbean-reef-shark',
+      memoryActionId: 'memory.light-shallows.caribbean-reef-shark'
     },
     {
       targetId: 'light-shallows.school.european-anchovy',
@@ -31,7 +32,8 @@ export const LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '群体在光线中同步收拢，又一起转向。',
       questionPrompt: '它们如何同时改变方向？',
       scienceActionId: 'knowledge.light-shallows.european-anchovy-school',
-      questionActionId: 'contextualqa.light-shallows.european-anchovy-school'
+      questionActionId: 'contextualqa.light-shallows.european-anchovy-school',
+      memoryActionId: 'memory.light-shallows.european-anchovy-school'
     },
     {
       targetId: 'light-shallows.group.damselfish',
@@ -41,7 +43,8 @@ export const LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '细小的胸鳍摆动，让它们停留在枝间。',
       questionPrompt: '它们为什么总在珊瑚附近停留？',
       scienceActionId: 'knowledge.light-shallows.damselfish-group',
-      questionActionId: 'contextualqa.light-shallows.damselfish-group'
+      questionActionId: 'contextualqa.light-shallows.damselfish-group',
+      memoryActionId: 'memory.light-shallows.damselfish-group'
     },
     {
       targetId: 'light-shallows.caustics',
@@ -51,7 +54,8 @@ export const LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '水面把移动的光纹，投到起伏的礁体上。',
       questionPrompt: '这些光纹为什么总在移动？',
       scienceActionId: 'knowledge.light-shallows.caustics',
-      questionActionId: 'contextualqa.light-shallows.caustics'
+      questionActionId: 'contextualqa.light-shallows.caustics',
+      memoryActionId: 'memory.light-shallows.caustics'
     },
     {
       targetId: 'light-shallows.surface-current',
@@ -61,7 +65,8 @@ export const LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG: ObservationCardCatalog = {
       feature: '流动让微粒与海扇，朝着同一个方向摆动。',
       questionPrompt: '这股水流从哪里来？',
       scienceActionId: 'knowledge.light-shallows.surface-current',
-      questionActionId: 'contextualqa.light-shallows.surface-current'
+      questionActionId: 'contextualqa.light-shallows.surface-current',
+      memoryActionId: 'memory.light-shallows.surface-current'
     }
   ]
 };
