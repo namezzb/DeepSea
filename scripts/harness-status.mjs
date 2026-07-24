@@ -71,8 +71,8 @@ if (registry.$schema !== './features.schema.json') {
   fail('features.json 的 $schema 必须指向 ./features.schema.json');
 }
 
-if (registry.schemaVersion !== 2 || registrySchema.properties?.schemaVersion?.const !== 2) {
-  fail('features.json 与 features.schema.json 的 schemaVersion 必须同为 2');
+if (registry.schemaVersion !== 3 || registrySchema.properties?.schemaVersion?.const !== 3) {
+  fail('features.json 与 features.schema.json 的 schemaVersion 必须同为 3');
 }
 
 if (!/^\d{4}-\d{2}-\d{2}$/.test(registry.updatedAt ?? '')) {
@@ -83,6 +83,12 @@ if (!Array.isArray(registry.selectionPolicy?.readyDependencyStatuses) ||
     registry.selectionPolicy.readyDependencyStatuses.length === 0 ||
     registry.selectionPolicy.readyDependencyStatuses.some((status) => status !== 'verified')) {
   fail('selectionPolicy.readyDependencyStatuses 当前必须明确为 verified');
+}
+const implementedDependencyGate = registry.selectionPolicy?.developmentReadyImplementedDependency;
+if (!implementedDependencyGate ||
+    implementedDependencyGate.developmentReadinessState !== 'passed' ||
+    implementedDependencyGate.visualReviewState !== 'queued') {
+  fail('selectionPolicy 必须明确 implemented 依赖仅在非视觉验收通过且视觉评审已排队时可用');
 }
 
 for (const status of allowedStatuses) {
@@ -214,9 +220,47 @@ for (const feature of registry.features) {
       (!feature.verification.checkedAt || feature.verification.evidence.length === 0)) {
     fail(`功能 ${feature.id} 的部分或失败验证必须记录 checkedAt 和 evidence`);
   }
-  if (feature.status === 'deferred' && feature.release !== 'post-v1') {
-    fail(`功能 ${feature.id} 标为 deferred 时 release 必须为 post-v1`);
+  if (feature.developmentReadiness) {
+    const readiness = feature.developmentReadiness;
+    if (!['not-ready', 'partial', 'passed', 'failed'].includes(readiness.state) ||
+        !Array.isArray(readiness.evidence) ||
+        readiness.evidence.some((item) => typeof item !== 'string' || item.trim() === '') ||
+        (readiness.checkedAt !== null && !/^\d{4}-\d{2}-\d{2}$/.test(readiness.checkedAt ?? ''))) {
+      fail(`功能 ${feature.id} 的 developmentReadiness 无效`);
+    }
+    if (readiness.state === 'not-ready' && (readiness.checkedAt !== null || readiness.evidence.length !== 0)) {
+      fail(`功能 ${feature.id} 尚未具备开发依赖资格时不得预填 developmentReadiness 证据`);
+    }
+    if (['partial', 'passed', 'failed'].includes(readiness.state) &&
+        (!readiness.checkedAt || readiness.evidence.length === 0)) {
+      fail(`功能 ${feature.id} 的 developmentReadiness.${readiness.state} 必须记录 checkedAt 和 evidence`);
+    }
+    if (readiness.state === 'passed' && !['implemented', 'verified'].includes(feature.status)) {
+      fail(`功能 ${feature.id} 只有 implemented 或 verified 才能标为 developmentReadiness.passed`);
+    }
   }
+  if (feature.visualReview) {
+    const review = feature.visualReview;
+    if (!['not-ready', 'queued', 'approved', 'changes-requested'].includes(review.state) ||
+        !Array.isArray(review.evidence) ||
+        review.evidence.some((item) => typeof item !== 'string' || item.trim() === '') ||
+        (review.batch !== null && (typeof review.batch !== 'string' || review.batch.trim() === '')) ||
+        (review.queuedAt !== null && !/^\d{4}-\d{2}-\d{2}$/.test(review.queuedAt ?? ''))) {
+      fail(`功能 ${feature.id} 的 visualReview 无效`);
+    }
+    if (review.state === 'not-ready' &&
+        (review.batch !== null || review.queuedAt !== null || review.evidence.length !== 0)) {
+      fail(`功能 ${feature.id} 尚未具备视觉验收材料时不得预填 visualReview`);
+    }
+    if (['queued', 'approved', 'changes-requested'].includes(review.state) &&
+        (!review.batch || !review.queuedAt || review.evidence.length === 0)) {
+      fail(`功能 ${feature.id} 的 visualReview.${review.state} 必须记录批次、排队日期和证据`);
+    }
+  }
+  // deferred is a scheduling state, not an implicit product-scope rewrite.
+  // A user may postpone a v1 feature to a later implementation phase while
+  // preserving its release target; post-v1 items remain expressible via the
+  // independent release field.
 }
 
 for (const feature of registry.features) {
@@ -270,9 +314,15 @@ if (!currentFeature) {
   fail(`progress.md 的当前焦点声明了 features.json 中不存在的功能：${currentFeatureId}`);
 }
 const readyDependencyStatuses = new Set(registry.selectionPolicy.readyDependencyStatuses);
+function isDependencyReady(dependencyFeature) {
+  if (readyDependencyStatuses.has(dependencyFeature.status)) return true;
+  return dependencyFeature.status === 'implemented' &&
+    dependencyFeature.developmentReadiness?.state === implementedDependencyGate.developmentReadinessState &&
+    dependencyFeature.visualReview?.state === implementedDependencyGate.visualReviewState;
+}
 const unreadyDependencies = currentFeature.dependsOn.filter((dependency) => {
   const dependencyFeature = registry.features.find((feature) => feature.id === dependency);
-  return !readyDependencyStatuses.has(dependencyFeature.status);
+  return !isDependencyReady(dependencyFeature);
 });
 if (unreadyDependencies.length > 0) {
   fail(`progress.md 的当前功能 ${currentFeatureId} 仍有未就绪依赖：${unreadyDependencies.join(', ')}`);

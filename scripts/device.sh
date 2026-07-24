@@ -54,14 +54,29 @@ done
 echo "HDC 目标已连接：$HDC_TARGET"
 "$HDC" -t "$HDC_TARGET" install -r "$HAP_PATH"
 
+# 实体机在大 HAP 安装后可能让 HDC 服务短暂重连。安装已返回成功时，不应把
+# 这段服务恢复期误报为 Ability 本身无法启动；但恢复仍受既有设备等待上限约束。
+reconnect_deadline=$((SECONDS + WAIT_SECONDS))
+until target_connected; do
+  if (( SECONDS >= reconnect_deadline )); then
+    echo "HAP 安装后 HDC 目标未在 ${WAIT_SECONDS} 秒内恢复：$HDC_TARGET" >&2
+    exit 1
+  fi
+  sleep 1
+done
+
 DEVICE_LABEL="$("$HDC" -t "$HDC_TARGET" shell param get const.product.name 2>/dev/null | tr -d '\r\n' || true)"
 DEVICE_LABEL="${DEVICE_LABEL:-$EMULATOR_NAME}"
-start_deadline=$((SECONDS + APP_WAIT_SECONDS))
+start_deadline=$((SECONDS + WAIT_SECONDS + APP_WAIT_SECONDS))
 start_output=""
 until [[ "$start_output" == *"start ability successfully"* ]]; do
+  if ! target_connected; then
+    sleep 1
+    continue
+  fi
   start_output="$("$HDC" -t "$HDC_TARGET" shell "aa start -a $ABILITY_NAME -b $BUNDLE_NAME -m $MODULE_NAME" 2>&1 | tr -d '\r' || true)"
   if (( SECONDS >= start_deadline )); then
-    echo "Ability 在 ${APP_WAIT_SECONDS} 秒内未进入可启动状态：" >&2
+    echo "Ability 在 HDC 恢复与启动总计 ${WAIT_SECONDS}+${APP_WAIT_SECONDS} 秒内未进入可启动状态：" >&2
     echo "$start_output" >&2
     exit 1
   fi
@@ -69,9 +84,13 @@ until [[ "$start_output" == *"start ability successfully"* ]]; do
 done
 echo "$start_output"
 
-app_deadline=$((SECONDS + APP_WAIT_SECONDS))
+app_deadline=$((SECONDS + WAIT_SECONDS + APP_WAIT_SECONDS))
 process_id=""
 while (( SECONDS < app_deadline )); do
+  if ! target_connected; then
+    sleep 1
+    continue
+  fi
   candidate="$("$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" 2>/dev/null | tr -d '\r\n' || true)"
   if [[ "$candidate" =~ ^[0-9]+([[:space:]][0-9]+)*$ ]]; then
     process_id="$candidate"
@@ -81,7 +100,7 @@ while (( SECONDS < app_deadline )); do
 done
 
 if [[ -z "$process_id" ]]; then
-  echo "应用启动命令已返回，但在 ${APP_WAIT_SECONDS} 秒内未找到进程：$BUNDLE_NAME" >&2
+  echo "应用启动命令已返回，但在 HDC 恢复与进程检查总计 ${WAIT_SECONDS}+${APP_WAIT_SECONDS} 秒内未找到进程：$BUNDLE_NAME" >&2
   exit 1
 fi
 

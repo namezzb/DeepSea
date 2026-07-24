@@ -117,6 +117,306 @@ if (logPath) {
     console.log(`生态观赏证据通过：可见帧不少于 ${ecologyEvidence.minimumVisibleFrames}，` +
       `${visits.size} 次进入、${routeVariants.size} 个确定性路线变体，且无相机/自动选择写入。`);
   }
+  const arrivalEvidence = runtime.arrivalEvidence;
+  if (arrivalEvidence) {
+    const readyRegex = new RegExp(arrivalEvidence.readyPattern, 'g');
+    let readyMatched = false;
+    let readyMatch;
+    while ((readyMatch = readyRegex.exec(log)) !== null) {
+      const quietSpecies = Number(readyMatch[1]);
+      const cameraWrites = Number(readyMatch[2]);
+      const automaticSelections = Number(readyMatch[3]);
+      if (quietSpecies <= arrivalEvidence.maximumQuietVisibleSpecies &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        readyMatched = true;
+        break;
+      }
+    }
+    if (!readyMatched) {
+      console.error('运行证据失败：F-031 未证明初始留白仅保留受限生态且未接管用户。');
+      process.exit(1);
+    }
+
+    const settledRegex = new RegExp(arrivalEvidence.settledPattern, 'g');
+    let settledMatched = false;
+    let settledMatch;
+    while ((settledMatch = settledRegex.exec(log)) !== null) {
+      const elapsedMs = Number(settledMatch[1]);
+      const visibleSpecies = Number(settledMatch[2]);
+      const visibleIndividuals = Number(settledMatch[3]);
+      const habitatSubjects = Number(settledMatch[4]);
+      const cameraWrites = Number(settledMatch[5]);
+      const automaticSelections = Number(settledMatch[6]);
+      const heroRouteWrites = Number(settledMatch[7]);
+      if (elapsedMs >= arrivalEvidence.minimumElapsedMs &&
+          visibleSpecies >= arrivalEvidence.minimumVisibleSpecies &&
+          visibleIndividuals >= arrivalEvidence.minimumVisibleIndividuals &&
+          habitatSubjects >= arrivalEvidence.minimumHabitatSubjects &&
+          cameraWrites === 0 && automaticSelections === 0 && heroRouteWrites === 0) {
+        settledMatched = true;
+        break;
+      }
+    }
+    if (!settledMatched) {
+      console.error('运行证据失败：F-031 未证明真实三维生态已按节奏汇入且保持用户控制。');
+      process.exit(1);
+    }
+    console.log(`光之浅海到达证据通过：初始留白受限，至少 ${arrivalEvidence.minimumVisibleSpecies} 种/` +
+      `${arrivalEvidence.minimumVisibleIndividuals} 个真实生物与 ${arrivalEvidence.minimumHabitatSubjects} 个栖息地对象完成汇入，` +
+      '且无相机、自动选择或主角路线写入。');
+  }
+  const twilightEvidence = runtime.twilightEvidence;
+  if (twilightEvidence) {
+    const entryRegex = new RegExp(twilightEvidence.entryPattern, 'g');
+    let entryMatched = false;
+    let entryMatch;
+    while ((entryMatch = entryRegex.exec(log)) !== null) {
+      const verticalDistancePx = Number(entryMatch[1]);
+      const horizontalDistancePx = Number(entryMatch[2]);
+      if (verticalDistancePx >= twilightEvidence.minimumEntryVerticalDistancePx &&
+          horizontalDistancePx >= 0 &&
+          horizontalDistancePx <= verticalDistancePx * twilightEvidence.maximumEntryHorizontalRatio) {
+        entryMatched = true;
+        break;
+      }
+    }
+    if (!entryMatched) {
+      console.error('运行证据失败：F-032 未证明第二次主动下潜满足近似垂直的入口合同。');
+      process.exit(1);
+    }
+
+    const readyRegex = new RegExp(twilightEvidence.readyPattern, 'g');
+    let readyMatched = false;
+    let readyMatch;
+    while ((readyMatch = readyRegex.exec(log)) !== null) {
+      const durationMs = Number(readyMatch[1]);
+      const cameraWrites = Number(readyMatch[2]);
+      const automaticSelections = Number(readyMatch[3]);
+      if (durationMs >= twilightEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        readyMatched = true;
+        break;
+      }
+    }
+    if (!readyMatched) {
+      console.error('运行证据失败：F-032 未证明真实三维生命流就绪且没有接管用户。');
+      process.exit(1);
+    }
+
+    const startedRegex = new RegExp(twilightEvidence.startedPattern, 'g');
+    let startedMatched = false;
+    let startedMatch;
+    while ((startedMatch = startedRegex.exec(log)) !== null) {
+      const durationMs = Number(startedMatch[1]);
+      const cameraWrites = Number(startedMatch[2]);
+      const automaticSelections = Number(startedMatch[3]);
+      if (durationMs >= twilightEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        startedMatched = true;
+        break;
+      }
+    }
+    if (!startedMatched) {
+      console.error('运行证据失败：F-032 未证明余光消退由用户主动下潜开始且没有接管用户。');
+      process.exit(1);
+    }
+
+    const settledRegex = new RegExp(twilightEvidence.settledPattern, 'g');
+    let settledMatched = false;
+    let settledMatch;
+    while ((settledMatch = settledRegex.exec(log)) !== null) {
+      const elapsedMs = Number(settledMatch[1]);
+      const visibleSpecies = Number(settledMatch[2]);
+      const visibleIndividuals = Number(settledMatch[3]);
+      const lifeStreamSubjects = Number(settledMatch[4]);
+      const cameraWrites = Number(settledMatch[5]);
+      const automaticSelections = Number(settledMatch[6]);
+      const heroRouteWrites = Number(settledMatch[7]);
+      if (elapsedMs >= twilightEvidence.minimumElapsedMs &&
+          visibleSpecies >= twilightEvidence.minimumVisibleSpecies &&
+          visibleIndividuals >= twilightEvidence.minimumVisibleIndividuals &&
+          lifeStreamSubjects >= twilightEvidence.minimumLifeStreamSubjects &&
+          cameraWrites === 0 && automaticSelections === 0 && heroRouteWrites === 0) {
+        settledMatched = true;
+        break;
+      }
+    }
+    if (!settledMatched) {
+      console.error('运行证据失败：F-032 未证明半透明生命流按节奏稳定进入，或仍存在强制控制。');
+      process.exit(1);
+    }
+    console.log(`暮光漂流证据通过：第二次主动下潜进入，至少 ${twilightEvidence.minimumVisibleSpecies} 种/` +
+      `${twilightEvidence.minimumVisibleIndividuals} 个生命体与 ${twilightEvidence.minimumLifeStreamSubjects} 个生命流对象稳定可见，` +
+      '且无相机、自动选择或主角路线写入。');
+  }
+  const midnightEvidence = runtime.midnightEvidence;
+  if (midnightEvidence) {
+    const entryRegex = new RegExp(midnightEvidence.entryPattern, 'g');
+    let entryMatched = false;
+    let entryMatch;
+    while ((entryMatch = entryRegex.exec(log)) !== null) {
+      const verticalDistancePx = Number(entryMatch[1]);
+      const horizontalDistancePx = Number(entryMatch[2]);
+      if (verticalDistancePx >= midnightEvidence.minimumEntryVerticalDistancePx &&
+          horizontalDistancePx >= 0 &&
+          horizontalDistancePx <= verticalDistancePx * midnightEvidence.maximumEntryHorizontalRatio) {
+        entryMatched = true;
+        break;
+      }
+    }
+    if (!entryMatched) {
+      console.error('运行证据失败：F-033 未证明第三次主动下潜满足近似垂直的入口合同。');
+      process.exit(1);
+    }
+
+    const readyRegex = new RegExp(midnightEvidence.readyPattern, 'g');
+    let readyMatched = false;
+    let readyMatch;
+    while ((readyMatch = readyRegex.exec(log)) !== null) {
+      const durationMs = Number(readyMatch[1]);
+      const cameraWrites = Number(readyMatch[2]);
+      const automaticSelections = Number(readyMatch[3]);
+      if (durationMs >= midnightEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        readyMatched = true;
+        break;
+      }
+    }
+    if (!readyMatched) {
+      console.error('运行证据失败：F-033 未证明近黑水体、骨骼 PBR 主角与发光生命已就绪且没有接管用户。');
+      process.exit(1);
+    }
+
+    const descendingRegex = new RegExp(midnightEvidence.descendingPattern, 'g');
+    let descendingMatched = false;
+    let descendingMatch;
+    while ((descendingMatch = descendingRegex.exec(log)) !== null) {
+      const durationMs = Number(descendingMatch[1]);
+      const cameraWrites = Number(descendingMatch[2]);
+      const automaticSelections = Number(descendingMatch[3]);
+      if (durationMs >= midnightEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        descendingMatched = true;
+        break;
+      }
+    }
+    if (!descendingMatched) {
+      console.error('运行证据失败：F-033 未证明午夜显现由第三次用户主动下潜开始且没有接管用户。');
+      process.exit(1);
+    }
+
+    const settledRegex = new RegExp(midnightEvidence.settledPattern, 'g');
+    let settledMatched = false;
+    let settledMatch;
+    while ((settledMatch = settledRegex.exec(log)) !== null) {
+      const elapsedMs = Number(settledMatch[1]);
+      const visibleSpecies = Number(settledMatch[2]);
+      const visibleIndividuals = Number(settledMatch[3]);
+      const bioluminescentSubjects = Number(settledMatch[4]);
+      const cameraWrites = Number(settledMatch[5]);
+      const automaticSelections = Number(settledMatch[6]);
+      const heroRouteWrites = Number(settledMatch[7]);
+      if (elapsedMs >= midnightEvidence.minimumElapsedMs &&
+          visibleSpecies >= midnightEvidence.minimumVisibleSpecies &&
+          visibleIndividuals >= midnightEvidence.minimumVisibleIndividuals &&
+          bioluminescentSubjects >= midnightEvidence.minimumBioluminescentSubjects &&
+          cameraWrites === 0 && automaticSelections === 0 && heroRouteWrites === 0) {
+        settledMatched = true;
+        break;
+      }
+    }
+    if (!settledMatched) {
+      console.error('运行证据失败：F-033 未证明近黑水体内的分层生物发光与真实生命对象已稳定进入，或仍存在强制控制。');
+      process.exit(1);
+    }
+    console.log(`午夜流域证据通过：第三次主动下潜进入，至少 ${midnightEvidence.minimumVisibleSpecies} 种/` +
+      `${midnightEvidence.minimumVisibleIndividuals} 个生命体与 ${midnightEvidence.minimumBioluminescentSubjects} 个发光对象稳定可见，` +
+      '且无相机、自动选择或主角路线写入。');
+  }
+  const abyssalEvidence = runtime.abyssalEvidence;
+  if (abyssalEvidence) {
+    const entryRegex = new RegExp(abyssalEvidence.entryPattern, 'g');
+    let entryMatched = false;
+    let entryMatch;
+    while ((entryMatch = entryRegex.exec(log)) !== null) {
+      const verticalDistancePx = Number(entryMatch[1]);
+      const horizontalDistancePx = Number(entryMatch[2]);
+      if (verticalDistancePx >= abyssalEvidence.minimumEntryVerticalDistancePx &&
+          horizontalDistancePx >= 0 &&
+          horizontalDistancePx <= verticalDistancePx * abyssalEvidence.maximumEntryHorizontalRatio) {
+        entryMatched = true;
+        break;
+      }
+    }
+    if (!entryMatched) {
+      console.error('运行证据失败：F-034 未证明第四次主动下潜满足近似垂直的入口合同。');
+      process.exit(1);
+    }
+
+    const readyRegex = new RegExp(abyssalEvidence.readyPattern, 'g');
+    let readyMatched = false;
+    let readyMatch;
+    while ((readyMatch = readyRegex.exec(log)) !== null) {
+      const durationMs = Number(readyMatch[1]);
+      const cameraWrites = Number(readyMatch[2]);
+      const automaticSelections = Number(readyMatch[3]);
+      if (durationMs >= abyssalEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        readyMatched = true;
+        break;
+      }
+    }
+    if (!readyMatched) {
+      console.error('运行证据失败：F-034 未证明辽阔地形、极慢粒子与稀少生命已就绪且没有接管用户。');
+      process.exit(1);
+    }
+
+    const descendingRegex = new RegExp(abyssalEvidence.descendingPattern, 'g');
+    let descendingMatched = false;
+    let descendingMatch;
+    while ((descendingMatch = descendingRegex.exec(log)) !== null) {
+      const durationMs = Number(descendingMatch[1]);
+      const cameraWrites = Number(descendingMatch[2]);
+      const automaticSelections = Number(descendingMatch[3]);
+      if (durationMs >= abyssalEvidence.minimumElapsedMs &&
+          cameraWrites === 0 && automaticSelections === 0) {
+        descendingMatched = true;
+        break;
+      }
+    }
+    if (!descendingMatched) {
+      console.error('运行证据失败：F-034 未证明深渊静域由第四次用户主动下潜开始且没有接管用户。');
+      process.exit(1);
+    }
+
+    const settledRegex = new RegExp(abyssalEvidence.settledPattern, 'g');
+    let settledMatched = false;
+    let settledMatch;
+    while ((settledMatch = settledRegex.exec(log)) !== null) {
+      const elapsedMs = Number(settledMatch[1]);
+      const visibleSpecies = Number(settledMatch[2]);
+      const visibleIndividuals = Number(settledMatch[3]);
+      const terrainSubjects = Number(settledMatch[4]);
+      const cameraWrites = Number(settledMatch[5]);
+      const automaticSelections = Number(settledMatch[6]);
+      const heroRouteWrites = Number(settledMatch[7]);
+      if (elapsedMs >= abyssalEvidence.minimumElapsedMs &&
+          visibleSpecies >= abyssalEvidence.minimumVisibleSpecies &&
+          visibleIndividuals >= abyssalEvidence.minimumVisibleIndividuals &&
+          terrainSubjects >= abyssalEvidence.minimumTerrainSubjects &&
+          cameraWrites === 0 && automaticSelections === 0 && heroRouteWrites === 0) {
+        settledMatched = true;
+        break;
+      }
+    }
+    if (!settledMatched) {
+      console.error('运行证据失败：F-034 未证明辽阔地形、极慢粒子与少量独特生命已稳定进入，或仍存在强制控制。');
+      process.exit(1);
+    }
+    console.log(`深渊静域证据通过：第四次主动下潜进入，至少 ${abyssalEvidence.minimumVisibleSpecies} 种/` +
+      `${abyssalEvidence.minimumVisibleIndividuals} 个生命体与 ${abyssalEvidence.minimumTerrainSubjects} 个地形对象稳定可见，` +
+      '且无相机、自动选择或主角路线写入。');
+  }
   const observationFocusEvidence = runtime.observationFocusEvidence;
   if (observationFocusEvidence) {
     const completionRegex = new RegExp(observationFocusEvidence.completionPattern, 'g');
@@ -272,6 +572,100 @@ if (logPath) {
     }
     console.log(`科学展开证据通过：${scienceSheetEvidence.contentId} 已展示可追溯事实、` +
       `离线出处链接，并在同一观察版本返回原卡。`);
+  }
+  const contextualQaSpikeEvidence = runtime.contextualQaSpikeEvidence;
+  if (contextualQaSpikeEvidence) {
+    const platformRegex = new RegExp(contextualQaSpikeEvidence.platformPattern, 'g');
+    let platformMatch;
+    let verifiedProbe = false;
+    while ((platformMatch = platformRegex.exec(log)) !== null) {
+      const naturalLanguage = platformMatch[1] === 'true';
+      const localChatModel = platformMatch[2] === 'true';
+      const cannLlmEngine = platformMatch[3] === 'true';
+      const generateAiLlm = platformMatch[4] === 'true';
+      const initialized = platformMatch[5] === 'true';
+      const questionSegments = Number(platformMatch[6]);
+      const firstFollowupSegments = Number(platformMatch[7]);
+      const secondFollowupSegments = Number(platformMatch[8]);
+      const elapsedMs = Number(platformMatch[9]);
+      const failure = platformMatch[10];
+      if (naturalLanguage && initialized && failure === 'none' &&
+          questionSegments >= contextualQaSpikeEvidence.minimumQuestionSegments &&
+          firstFollowupSegments >= contextualQaSpikeEvidence.minimumFollowupSegments &&
+          secondFollowupSegments >= contextualQaSpikeEvidence.minimumFollowupSegments &&
+          Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+        console.log(`F-050 平台基线：中文自由文本与两次追问输入已由系统 NLP 实机处理（${elapsedMs} ms）；` +
+          `LocalChatModel=${localChatModel}、CANN LLMEngine=${cannLlmEngine}、GenerateAI.LLM=${generateAiLlm}。`);
+        console.log('该结果只证明公开系统能力边界，不等于离线自由问答已通过；仍须真实生成模型完成 AC-01。');
+        verifiedProbe = true;
+        break;
+      }
+    }
+    if (!verifiedProbe) {
+      console.error('运行证据失败：F-050 未取得系统 NLP 的中文问题与两次追问输入基线；不得据此声称端侧自由问答可用。');
+      process.exit(1);
+    }
+
+    const copyRegex = new RegExp(contextualQaSpikeEvidence.copyPattern, 'g');
+    let copiedModel = false;
+    let copyMatch;
+    while ((copyMatch = copyRegex.exec(log)) !== null) {
+      const objectId = copyMatch[1];
+      const rawfile = copyMatch[2];
+      const bytes = Number(copyMatch[3]);
+      const elapsedMs = Number(copyMatch[4]);
+      if (objectId === contextualQaSpikeEvidence.targetContentId &&
+          rawfile === contextualQaSpikeEvidence.modelRawfile &&
+          bytes === contextualQaSpikeEvidence.modelBytes &&
+          Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+        copiedModel = true;
+        break;
+      }
+    }
+    if (!copiedModel) {
+      console.error('运行证据失败：F-050 未证明已从签名 HAP 的精确 rawfile 区间复制经审计的 GGUF 模型。');
+      process.exit(1);
+    }
+
+    const turnRegex = new RegExp(contextualQaSpikeEvidence.turnPattern, 'g');
+    const turns = new Map();
+    let turnMatch;
+    while ((turnMatch = turnRegex.exec(log)) !== null) {
+      const objectId = turnMatch[1];
+      const turn = Number(turnMatch[2]);
+      const contextMessages = Number(turnMatch[3]);
+      const answerChars = Number(turnMatch[4]);
+      const promptTokens = Number(turnMatch[5]);
+      const generatedTokens = Number(turnMatch[6]);
+      const elapsedMs = Number(turnMatch[7]);
+      const modelLoadMs = Number(turnMatch[8]);
+      const rssBeforeBytes = Number(turnMatch[9]);
+      const rssAfterBytes = Number(turnMatch[10]);
+      const failure = turnMatch[11];
+      if (objectId === contextualQaSpikeEvidence.targetContentId && Number.isInteger(turn) && turn > 0 &&
+          Number.isInteger(contextMessages) && Number.isInteger(answerChars) && Number.isInteger(promptTokens) &&
+          Number.isInteger(generatedTokens) && Number.isFinite(elapsedMs) && elapsedMs >= 0 &&
+          Number.isFinite(modelLoadMs) && modelLoadMs >= 0 && Number.isFinite(rssBeforeBytes) && rssBeforeBytes >= 0 &&
+          Number.isFinite(rssAfterBytes) && rssAfterBytes >= 0 && failure === 'none') {
+        turns.set(turn, { contextMessages, answerChars, promptTokens, generatedTokens, elapsedMs, modelLoadMs,
+          rssBeforeBytes, rssAfterBytes });
+      }
+    }
+
+    let previousPromptTokens = 0;
+    for (let turn = 1; turn <= contextualQaSpikeEvidence.minimumTurns; turn += 1) {
+      const evidence = turns.get(turn);
+      if (!evidence || evidence.contextMessages !== turn * 2 ||
+          evidence.answerChars < contextualQaSpikeEvidence.minimumAnswerCharacters || evidence.promptTokens <= 0 ||
+          evidence.generatedTokens <= 0 || evidence.promptTokens <= previousPromptTokens ||
+          (turn === 1 && evidence.modelLoadMs <= 0)) {
+        console.error(`运行证据失败：F-050 第 ${turn} 轮未证明真实模型生成、同对象追问上下文或可审计的首轮模型装载。`);
+        process.exit(1);
+      }
+      previousPromptTokens = evidence.promptTokens;
+    }
+    console.log(`F-050 本地生成证据通过：已复制 ${contextualQaSpikeEvidence.modelBytes} 字节 GGUF，` +
+      `${contextualQaSpikeEvidence.minimumTurns} 轮回答均来自连续上下文；延迟与 RSS 已记录。`);
   }
 } else if ((runtime.rangeProbes ?? []).length > 0) {
   console.error('运行证据失败：范围探针需要 hilog。');

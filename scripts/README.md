@@ -6,11 +6,14 @@
 | --- | --- |
 | `build-web.sh` | 将 ArkWeb G1 源码与离线资产构建到 HAP 的 rawfile 目录；缺少依赖时失败关闭。 |
 | `build.sh` | 先执行内容登记内部校验、构建 ArkWeb 离线包，再用 DevEco Studio 内置 Hvigor 构建应用 HAP；设 `DEEPSEA_CONTENT_BUILD_TARGET=release` 时按发布 profile 失败关闭。 |
-| `find-hap.sh` | 定位应用或 ohosTest HAP；优先选择签名产物。 |
+| `find-hap.sh` | 按 HDC 目标定位应用或 ohosTest HAP；模拟器优先 unsigned，实体机优先 signed。 |
+| `hap-selection.sh` | 封装 HDC 目标类别与 HAP 签名 lineage 选择规则，供产物选择与回归测试复用。 |
 | `dev.sh` | 构建 HAP，再委托设备脚本部署并启动。 |
 | `device.sh` | 等待本地 HDC 目标，按需启动模拟器，安装并启动应用。 |
 | `test.sh` | 运行宿主单测、设备 UI 测试和运行证据门禁，并归档结果。 |
-| `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏，归档 F-003 的 10–15 秒连续评审视频。 |
+| `runtime-evidence-state.sh` | 供测试运行器记录首轮运行证据已开始采集，防止失败清理覆盖原始现场。 |
+| `test-target-kind.sh` | 对功能闭环的实体机／显式临时模拟器目标分类，防止模拟器结果被误作真机验收。 |
+| `record-device-review.sh` | 仅在显式指定的 Mate 60 Pro 上调用系统录屏：归档 F-003 的稳定生态片段，或 F-031 的真实“留白 → 汇入 → 稳定”连续评审视频。 |
 | `check-test-manifest.mjs` | 校验功能测试契约与源码锚点。 |
 | `check-exploration-boundaries.mjs` | 拒绝当前核心 feature（exploration、journey、ecology、observation、knowledge）的 domain/application 反向依赖 ArkUI、ArkWeb、Three.js 或 infrastructure。 |
 | `verify-content-registry.mjs` | 校验随包内容登记；内部构建要求逐路径完整登记，发布构建还要求科学身份与商用、修改、再分发权均已审核。 |

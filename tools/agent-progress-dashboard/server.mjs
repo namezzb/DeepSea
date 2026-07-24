@@ -245,8 +245,9 @@ function createRegistrySummary(registry, currentFeatureId) {
   if (!registry || !Array.isArray(registry.features)) {
     throw new Error('缺少 features 数组。');
   }
-  if (!registry.selectionPolicy || !Array.isArray(registry.selectionPolicy.readyDependencyStatuses)) {
-    throw new Error('缺少 selectionPolicy.readyDependencyStatuses。');
+  if (!registry.selectionPolicy || !Array.isArray(registry.selectionPolicy.readyDependencyStatuses) ||
+      !registry.selectionPolicy.developmentReadyImplementedDependency) {
+    throw new Error('缺少 selectionPolicy 的依赖就绪规则。');
   }
   const counts = Object.fromEntries(statusOrder.map((status) => [status, 0]));
   for (const feature of registry.features) {
@@ -255,13 +256,20 @@ function createRegistrySummary(registry, currentFeatureId) {
 
   const byId = new Map(registry.features.map((feature) => [feature.id, feature]));
   const readyStatuses = new Set(registry.selectionPolicy?.readyDependencyStatuses || []);
+  const implementedGate = registry.selectionPolicy.developmentReadyImplementedDependency;
+  const isDependencyReady = (dependency) => dependency && (
+    readyStatuses.has(dependency.status) ||
+    (dependency.status === 'implemented' &&
+      dependency.developmentReadiness?.state === implementedGate.developmentReadinessState &&
+      dependency.visualReview?.state === implementedGate.visualReviewState)
+  );
   const readyQueue = registry.features
     .filter((feature) => (
       feature.status !== 'verified' &&
       feature.status !== 'deferred' &&
       feature.dependsOn.every((dependencyId) => {
         const dependency = byId.get(dependencyId);
-        return dependency && readyStatuses.has(dependency.status);
+        return isDependencyReady(dependency);
       })
     ))
     .sort((left, right) => {

@@ -80,6 +80,32 @@ grep -F '标为 verified 时必须具有 passed、checkedAt 和真实 evidence' 
   "$FIXTURE/invalid-verification.out" > /dev/null
 cp "$ROOT/features.json" "$FIXTURE/features.json"
 
+node - "$FIXTURE/progress.md" "$FIXTURE/features.json" <<'NODE'
+const fs = require('node:fs');
+const progressFile = process.argv[2];
+const featuresFile = process.argv[3];
+const progress = fs.readFileSync(progressFile, 'utf8');
+const registry = JSON.parse(fs.readFileSync(featuresFile, 'utf8'));
+const f031 = registry.features.find((feature) => feature.id === 'F-031');
+const f032 = registry.features.find((feature) => feature.id === 'F-032');
+if (!f031 || !f032) process.exit(1);
+const changedProgress = progress.replace(/^(-\s*当前功能：\s*`)F-\d{3}(`)/m, '$1F-032$2');
+if (!/^\-\s*当前功能：\s*`F-032`/m.test(changedProgress)) process.exit(1);
+f031.developmentReadiness = { state: 'not-ready', checkedAt: null, evidence: [] };
+fs.writeFileSync(progressFile, changedProgress);
+fs.writeFileSync(featuresFile, `${JSON.stringify(registry, null, 2)}\n`);
+NODE
+
+if run_fixture > "$FIXTURE/invalid-implemented-dependency.out" 2>&1; then
+  echo 'Harness 未拒绝缺少非视觉通过证据的 implemented 依赖。' >&2
+  exit 1
+fi
+
+grep -F '当前功能 F-032 仍有未就绪依赖：F-031' \
+  "$FIXTURE/invalid-implemented-dependency.out" > /dev/null
+cp "$ROOT/features.json" "$FIXTURE/features.json"
+cp "$ROOT/progress.md" "$FIXTURE/progress.md"
+
 node - "$FIXTURE/progress.md" <<'NODE'
 const fs = require('node:fs');
 const file = process.argv[2];

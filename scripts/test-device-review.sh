@@ -20,10 +20,11 @@ expect_rejection() {
   fi
 }
 
-expect_rejection "当前只支持 F-003" env -u DEEPSEA_HDC_TARGET "$SCRIPT" F-001
+expect_rejection "当前只支持 F-003 或 F-031" env -u DEEPSEA_HDC_TARGET "$SCRIPT" F-001
 expect_rejection "必须显式设置 DEEPSEA_HDC_TARGET" env -u DEEPSEA_HDC_TARGET "$SCRIPT" F-003
 expect_rejection "拒绝模拟器目标" env DEEPSEA_HDC_TARGET=127.0.0.1:5555 "$SCRIPT" F-003
 expect_rejection "必须是 10–15 的整数" env DEEPSEA_HDC_TARGET=physical-device \
   DEEPSEA_REVIEW_DURATION_SECONDS=9 "$SCRIPT" F-003
+expect_rejection "指定真机当前不可见" env DEEPSEA_HDC_TARGET=physical-device "$SCRIPT" F-031
 
-echo "真机评审门禁验证通过：拒绝错误功能、隐式目标、模拟器与越界时长"
+echo "真机评审门禁验证通过：F-003/F-031 均拒绝错误目标、模拟器与越界时长"

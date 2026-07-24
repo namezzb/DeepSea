@@ -1,12 +1,16 @@
 {
   "$schema": "./features.schema.json",
-  "schemaVersion": 2,
-  "updatedAt": "2026-07-22",
+  "schemaVersion": 3,
+  "updatedAt": "2026-07-24",
   "project": "深境（DeepSea）",
   "registryPurpose": "供长周期编码 agent 选择一个边界清晰的工作项，并以产品可观察结果或明确技术证据判断完成状态。",
   "selectionPolicy": {
-    "description": "先排除 verified 与 deferred；只选择全部依赖均为 verified 的条目；再按 priority（P0、P1、P2）和 order 升序选择一项。",
-    "readyDependencyStatuses": ["verified"]
+    "description": "候选只从 planned 条目中选择，并排除 verified、implemented、deferred 与 blocked；默认只选择全部依赖均为 verified 的条目。批量开发期间，只有显式证明非视觉验收已通过且已进入统一视觉验收队列的 implemented 依赖可继续解锁后续实现；视觉批准仍是标为 verified 的必要条件。随后按 priority（P0、P1、P2）和 order 升序选择一项。",
+    "readyDependencyStatuses": ["verified"],
+    "developmentReadyImplementedDependency": {
+      "developmentReadinessState": "passed",
+      "visualReviewState": "queued"
+    }
   },
   "statusDefinitions": {
     "planned": "范围、边界和验收已明确，但尚未开始。",
@@ -14,7 +18,7 @@
     "blocked": "缺少已记录的外部决策、依赖或环境变更，暂时无法继续。",
     "implemented": "代码或内容已存在，但尚未取得全部验收证据；视觉项尚未通过用户视觉确认时也停留在此状态。",
     "verified": "全部验收情境已检查并记录真实证据；生态视觉项还必须同时通过目标真机检查和用户视觉评审。",
-    "deferred": "明确不属于当前发布版本，本轮不选择。"
+    "deferred": "明确不在本轮推进，等待后续排期；若仍标记为 v1，不自动改变最终产品范围。"
   },
   "kindDefinitions": {
     "product_feature": "用户能够直接看见、听见、操作或完成的独立产品结果。",
@@ -46,6 +50,10 @@
     {
       "id": "DOD-006",
       "description": "完成实质性工作后必须运行适用验证、保持无关改动不受影响，并在 progress.md 记录当前结果、阻塞项和准确下一步。"
+    },
+    {
+      "id": "DOD-007",
+      "description": "批量开发期间，生态视觉项可在非视觉验收真实通过并将真机画面排入统一视觉验收队列后解锁后续开发；用户批准前仍不得标为 verified 或作为发布通过证据。"
     }
   ],
   "legacyIdMap": {
@@ -748,7 +756,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 130,
-      "status": "planned",
+      "status": "deferred",
       "dependsOn": ["F-001", "F-006"],
       "scope": [
         "端侧模型或系统能力可用性、上下文输入、中文自由文本、1–2 次同对象追问、延迟、内存和离线行为。"
@@ -781,9 +789,15 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "partial",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-050` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1/API 23）通过：Hypium 9/9、ArkXTest 11/11、运动探针 109→184。签名 HAP 内的 Qwen2.5-0.5B Q4_K_M 通过 llama.cpp N-API 生成三轮真实中文回答，消息上下文为 2→4→6、prompt token 为 260→331→370；首轮模型装载 3737 ms，三轮耗时 112419/24739/78801 ms，RSS 约 947 MB。证据目录 `artifacts/test-runs/20260723-005227-feature-F-050`。",
+          "2026-07-22 — 同一经审计 rawfile 首次精确复制 491400032 字节、2813 ms、`reused=false`；后续完整回归复用应用私有副本而非网络资源。证据目录 `artifacts/test-runs/20260722-235411-feature-F-050`。",
+          "2026-07-23 — F-050 运行器新增网络前后置快照与 IPv4/IPv6 路由校验；在仍联网的目标机上，`artifacts/test-runs/20260723-011232-feature-F-050` 已于部署前准确拒绝 `wlan0` 与 `rmnet0` 的活动地址和 IPv6 默认路由，避免把口头断网误记为验收通过。静态门禁还拒绝 `ohos.permission.INTERNET`、llama.cpp server 与 CURL 回退。",
+          "AC-01 仍未完成：本轮未取得目标设备 WLAN 与移动数据均关闭的外部状态证明，不能把本地实现独立于网络误写成断网真机验收。",
+          "2026-07-23 — 用户明确要求将一切离线工作后置；F-050 保留 partial 真机与静态边界证据，但不在本轮继续取得断网 AC-01 通过或将其误标为 verified。"
+        ]
       }
     },
     {
@@ -795,7 +809,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 140,
-      "status": "planned",
+      "status": "deferred",
       "dependsOn": ["F-006", "F-041", "F-050"],
       "scope": [
         "观察卡唯一入口、2–3 个上下文建议、自由文本、离线直接回答和回答关闭。"
@@ -848,7 +862,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 150,
-      "status": "planned",
+      "status": "deferred",
       "dependsOn": ["F-051"],
       "scope": [
         "同一对象短追问、对象上下文维持、相关海洋主题扩展和无关问题自然回引。"
@@ -895,7 +909,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 160,
-      "status": "planned",
+      "status": "deferred",
       "dependsOn": ["F-051"],
       "scope": [
         "问答内麦克风入口、按需授权、识别结果确认或提交、拒绝授权后的文字输入回退。"
@@ -938,14 +952,15 @@
       "release": "v1",
       "priority": "P0",
       "order": 170,
-      "status": "planned",
-      "dependsOn": ["F-006", "F-030", "F-042", "F-052"],
+      "status": "implemented",
+      "dependsOn": ["F-006", "F-030", "F-042"],
       "scope": [
         "0–200m 科学参考下的通透蓝色水体、日光、珊瑚、从边缘汇入的鱼群和竖屏构图。",
         "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
       ],
       "outOfScope": [
-        "开屏堆满生物、静态水族箱、横屏优先和宣称复现真实地点密度。"
+        "开屏堆满生物、静态水族箱、横屏优先和宣称复现真实地点密度。",
+        "离线直接问答与同对象短追问由后置的 F-051/F-052 接入；本项只确保问一问入口不扩展为通用聊天。"
       ],
       "sourceRefs": [
         {
@@ -968,7 +983,7 @@
           "id": "AC-02",
           "given": "用户在浅海观察域停留并自由环视",
           "when": "远景、群游、主角和调度层持续运行",
-          "then": "至少一个主角生物与一个群体或环境现象自然可见、可点选，并可完成观察卡、科学展开和离线问答"
+          "then": "至少一个主角生物与一个群体或环境现象自然可见、可点选，并可完成观察卡和科学展开；问一问入口保持当前对象边界，离线回答与短追问由后置 F-051/F-052 验收"
         },
         {
           "id": "AC-03",
@@ -978,9 +993,32 @@
         }
       ],
       "verification": {
-        "state": "not-run",
-        "checkedAt": null,
-        "evidence": []
+        "state": "partial",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-031 以独立 ecology domain/application/ArkWeb port 实现留白、真实资产开始汇入和完成三个阶段；纯 ArkTS 仍不依赖 ArkUI、ArkWeb、Three.js 或设备 API。宿主 Hypium 10/10 通过，其中到达切片覆盖初始最多 1 种可见生物、真实 bloom 开始事件、完成时的三维可见性下限及禁止相机/自动选择/主角路线写入。",
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-031` 在 HUAWEI Mate 60 Pro（HarmonyOS 6.1/API 23）通过：ArkXTest 1/1 使用产品重播入口和真实向下拖动触发汇入；Hilog 区分 `BLOOM_REQUESTED` 与资产已挂载后的 `BLOOM_STARTED`。真实完成记录为 3451 ms、10 种/26 个生物、15 个栖息地对象，cameraWrites/autoSelections/heroRouteWrites 均为 0；强制停止重启后再次完成 3512 ms 的同一链路。运行证据运动探针 88→153。证据目录 `artifacts/test-runs/20260723-114904-feature-F-031`。",
+          "2026-07-23 — 目标真机最终截图为 1260×2720、281650 bytes，显示完整鲨鱼、珊瑚层次、蓝色水体与竖屏构图。AC-03 仍等待用户对“电影级写实幻想”作视觉评审；在该人工确认前不得标为 verified。",
+          "2026-07-23 — 在用户临时授权的 Pura 90 模拟器上，`DEEPSEA_HDC_TARGET=127.0.0.1:5555 DEEPSEA_ALLOW_SIMULATOR_FEATURE=1 ./run.sh test feature F-031` 通过：ArkXTest 1/1；Hilog 记录 3400 ms bloom 后 3432 ms 完成，10 种/26 个生物、15 个栖息地对象，cameraWrites/autoSelections/heroRouteWrites 均为 0。证据目录 `artifacts/test-runs/20260723-132518-simulator-feature-F-031` 的 `environment.txt` 明确标记 `test_target_kind=simulator` 与 `physical_device_evidence=false`，并使用 unsigned HAP；这只是工程回归，不替代前述目标真机证据或 AC-03 视觉评审。",
+      "2026-07-23 — 模拟器视觉审看经真实的原生“重播首次下潜提示”入口与 `uitest uiInput drag` 完成：`00-quiet.png` 为留白与向下提示，`02-bloom-mid.png`、`03-bloom-late.png`、`04-settled.png` 为同一运行中的生态汇入序列，最终原生 UI 锚点为“光之浅海生态已汇入”。目录 `artifacts/simulator-reviews/20260723-134524-f031-simulator-arrival-frames/`；Pura 90 系统录屏服务虽返回媒体 URI 却稳定导出 0 字节，故未把它伪报为视频证据。该序列仅辅助用户视觉审看，不替代真机或 AC-03 人工确认。",
+      "2026-07-23 — 补齐 F-031 自身 AC-02 的端到端真机验收：`DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-031` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过，工件 `artifacts/test-runs/20260723-142446-feature-F-031/` 明确为 `physical-device`。独立 ArkXTest 1/1 经产品重播入口和真实向下拖动完成“留白 → 3403 ms 汇入 → 10 种／26 个生物／15 个栖息地”，运动探针为 220→395，三种禁止写入均为 0；随后依次验证加勒比礁鲨观察卡、科学资料、出处链接、返回原卡、收起原卡，以及欧洲鳀鱼群观察卡。Hilog 记录同一主角的 F-042 展示／出处／返回事件和群体 F-041 卡片事件。AC-03 仍等待用户对电影级写实幻想的视觉确认。",
+      "2026-07-23 — 在已解锁的同一 Mate 60 Pro 上，通过 HDC 真实启动、原生重播按钮与真实纵向拖动，额外采集 5 帧连续到达画面：`artifacts/device-reviews/20260723-144713-f031-arrival-real-device/00-quiet.jpeg`、`01-bloom-early.jpeg`、`02-bloom-mid.jpeg`、`03-bloom-late.jpeg`、`04-settled.jpeg`。五个文件 SHA-256 均不同；最终全局 UI 树的 `deepsea-f031-status` 为“光之浅海生态已汇入”。该序列是目标真机视觉评审材料，不替代仍由用户作出的 AC-03 判定。"
+    ]
+  },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-031 的宿主 Hypium 10/10、目标 Mate 60 Pro ArkXTest 1/1 与完整主角／群体观察、科学资料、出处和返回链路均通过；工件 `artifacts/test-runs/20260723-142446-feature-F-031/` 为 physical-device。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — 目标 Mate 60 Pro F-031 连续视觉材料：`artifacts/device-reviews/20260723-144713-f031-arrival-real-device/00-quiet.jpeg`、`02-bloom-mid.jpeg`、`04-settled.jpeg`；用户要求全部视觉验收统一后置。"
+        ]
       }
     },
     {
@@ -992,14 +1030,15 @@
       "release": "v1",
       "priority": "P0",
       "order": 180,
-      "status": "planned",
-      "dependsOn": ["F-006", "F-030", "F-031", "F-042", "F-052"],
+      "status": "implemented",
+      "dependsOn": ["F-006", "F-030", "F-031", "F-042"],
       "scope": [
         "200–1000m 科学参考、消退的蓝色余光、半透明生命流和区别于浅海群游的漂浮行为。",
         "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
       ],
       "outOfScope": [
-        "把浅海鱼群简单染成深蓝、静态水母墙和无层次暗场。"
+        "把浅海鱼群简单染成深蓝、静态水母墙和无层次暗场。",
+        "离线直接问答与同对象短追问由后置的 F-051/F-052 接入；本项只确保问一问入口不扩展为通用聊天。"
       ],
       "sourceRefs": [
         {
@@ -1022,7 +1061,7 @@
           "id": "AC-02",
           "given": "用户在暮光观察域自由环视",
           "when": "四层生态和观赏保障运行",
-          "then": "至少一个主角与一个群体或环境现象自然可见、可点选，并可完成观察卡、科学展开和离线问答"
+          "then": "至少一个主角与一个群体或环境现象自然可见、可点选，并可完成观察卡和科学展开；问一问入口保持当前对象边界，离线回答与短追问由后置 F-051/F-052 验收"
         },
         {
           "id": "AC-03",
@@ -1035,6 +1074,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-032` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过；工件 `artifacts/test-runs/20260723-171355-feature-F-032/` 为 physical-device。宿主 Hypium 12/12、ArkXTest 1/1 均通过：真实重播入口后的两次近似垂直下潜完成暮光转折，运行证据为 160→336 帧、3 种／15 个生命体／6 个生命流对象，cameraWrites／autoSelections／heroRouteWrites 均为 0。",
+          "2026-07-23 — 同一真机链路完整验证玻璃乌贼主角及海樽生命链群体的点选 → 观察卡 → 科学资料 → 离线出处链接 → 原卡原处返回；两条资料的记录、来源与策展边界均由 `TWILIGHT_DRIFT_SCIENCE_RECORDS` 和 F-006 内容登记约束。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-032 已有目标真机功能与运行证据，但专项连续视觉材料需在统一视觉验收批次单独补录；通用 feature test 的收尾截图会重启至浅海基线，不能冒充暮光漂流视觉评审材料。视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1046,14 +1101,15 @@
       "release": "v1",
       "priority": "P0",
       "order": 190,
-      "status": "planned",
-      "dependsOn": ["F-006", "F-030", "F-032", "F-042", "F-052"],
+      "status": "implemented",
+      "dependsOn": ["F-006", "F-030", "F-032", "F-042"],
       "scope": [
         "1000–4000m 科学参考、近黑水体、分层生物发光、独特主角轮廓和克制出现节奏。",
         "四层生态、至少一个可点选主角、至少一个可点选群体或环境现象及完整观察信息路径。"
       ],
       "outOfScope": [
-        "黑屏等待、跳吓、攻击性追逐、全屏霓虹和强制镜头震动。"
+        "黑屏等待、跳吓、攻击性追逐、全屏霓虹和强制镜头震动。",
+        "离线直接问答与同对象短追问由后置的 F-051/F-052 接入；本项只确保问一问入口不扩展为通用聊天。"
       ],
       "sourceRefs": [
         {
@@ -1076,7 +1132,7 @@
           "id": "AC-02",
           "given": "用户在午夜观察域探索",
           "when": "四层生态和观赏保障运行",
-          "then": "至少一个主角与一个群体或环境现象可点选，并可完成观察卡、科学展开和离线问答"
+          "then": "至少一个主角与一个群体或环境现象可点选，并可完成观察卡和科学展开；问一问入口保持当前对象边界，离线回答与短追问由后置 F-051/F-052 验收"
         },
         {
           "id": "AC-03",
@@ -1089,6 +1145,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-033` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过；工件 `artifacts/test-runs/20260723-175053-feature-F-033/` 为 physical-device。宿主 Hypium 14/14、ArkXTest 1/1 均通过：真实重播入口后的第三次近似垂直下潜完成午夜转折，运行证据为 289→419 帧、2 种／8 个生命体／9 个发光对象，cameraWrites／autoSelections／heroRouteWrites 均为 0。",
+          "2026-07-23 — 同一真机链路完整验证深水头足类剪影主角及发光漂流层群体的点选 → 观察卡 → 科学资料 → 离线出处链接 → 原卡原处返回；资料明确区分策展化 PBR 剪影与物种识别，MBARI 参考来源和内部审核状态已登记到 F-006 内容注册表。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-033 已有目标真机功能与运行证据，但专项连续视觉材料需在统一视觉验收批次单独补录；通用 feature test 的收尾截图会重启至浅海基线，不能冒充午夜流域的黑位、发光节奏或主角可信感评审材料。视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1100,14 +1172,15 @@
       "release": "v1",
       "priority": "P0",
       "order": 200,
-      "status": "planned",
-      "dependsOn": ["F-006", "F-030", "F-033", "F-042", "F-052"],
+      "status": "implemented",
+      "dependsOn": ["F-006", "F-030", "F-033", "F-042"],
       "scope": [
         "4000–6000m 科学参考、辽阔海底地形、极慢粒子、少量独特生命和保留安静的构图。",
         "四层生态按深海密度重新解释，至少一个可点选主角和一个可点选环境现象具有完整观察信息路径。"
       ],
       "outOfScope": [
-        "持续发光群体、浅海密度复制、恐怖空旷、鲸落／热泉完整开放和 6000m+ 海沟冒充第五主带。"
+        "持续发光群体、浅海密度复制、恐怖空旷、鲸落／热泉完整开放和 6000m+ 海沟冒充第五主带。",
+        "离线直接问答与同对象短追问由后置的 F-051/F-052 接入；本项只确保问一问入口不扩展为通用聊天。"
       ],
       "sourceRefs": [
         {
@@ -1130,7 +1203,7 @@
           "id": "AC-02",
           "given": "用户在深渊观察域自由环视",
           "when": "深海版本的四层生态和观赏保障运行",
-          "then": "至少一个独特主角与一个环境现象可点选，并可完成观察卡、科学展开和离线问答"
+          "then": "至少一个独特主角与一个环境现象可点选，并可完成观察卡和科学展开；问一问入口保持当前对象边界，离线回答与短追问由后置 F-051/F-052 验收"
         },
         {
           "id": "AC-03",
@@ -1143,6 +1216,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-034` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过；工件 `artifacts/test-runs/20260723-184423-feature-F-034/` 为 physical-device。宿主 Hypium 17/17、ArkXTest 1/1 均通过：真实重播入口后的第四次近似垂直下潜为 vertical=351/horizontal=0，5605 ms 后 2 种／3 个生命体／7 个地形主体稳定进入，cameraWrites／autoSelections／heroRouteWrites 均为 0。",
+          "2026-07-23 — 同一真机链路完整验证深渊鲨形剪影主角与压力脊地形现象的点选 → 观察卡 → 科学资料 → 出处链接 → 原卡原处返回；主角明确为策展化骨骼 PBR 剪影而非深渊物种识别，NOAA 海底地形参考和内部审核状态已登记到 F-006 内容注册表。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-034 已有目标真机功能与运行证据，但通用 feature test 收尾截图会重启至浅海基线，不能冒充深渊静域的地形尺度、黑位层次、粒子速度或生命稀疏度专项评审。视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1154,7 +1243,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 210,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-010", "F-031", "F-032", "F-033", "F-034"],
       "scope": [
         "约 8–10 分钟首潜、纵向拖动推进、预设跨带轨迹、四次生态转折和每带可停留观察。"
@@ -1190,6 +1279,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-011` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过；工件 `artifacts/test-runs/20260723-190251-feature-F-011/` 为 physical-device。宿主 Hypium 18/18、ArkXTest 1/1 均通过；真实四次纵向手势依次抵达 0–200m 光之浅海、200–1000m 暮光漂流、1000–4000m 午夜流域、4000–6000m 深渊静域。",
+          "2026-07-23 — 真机路线从第一次主动下潜开始，四段在 3416 / 16605 / 30234 / 44076 ms 分别成为稳定可观察域；最终以 `shorter-than-target` 完成，证明 8–10 分钟是 480000–600000ms 的建议体验窗而非强制等待。路线层的 camera/task/reward directives 均为 0，且每带的真实渲染器继续记录 cameraWrites／autoSelections／heroRouteWrites 为 0。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-011 已有目标真机功能与运行证据，但通用 feature test 收尾会回到浅海基线，不能替代四带连续节奏、各带停留空间与情绪递进的专项视觉评审。视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1201,7 +1306,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 220,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-011", "F-012", "F-040"],
       "scope": [
         "设置入口、当前场景内分步提示、随真实动作完成和主动退出。"
@@ -1237,6 +1342,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-013` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过；工件 `artifacts/test-runs/20260723-194437-feature-F-013/` 为 physical-device。宿主 Hypium 19/19、ArkXTest 1/1 均通过。",
+          "2026-07-23 — 真实路径先稳定进入暮光漂流（`DEEPSEA_F032_TWILIGHT_SETTLED elapsed=4210 species=3 individuals=13 lifeStream=6`），再从可见“设置 · 操作提示”完成横向环视、一次被提示会话消费的纵向动作和生命点选；日志严格依序记录 F-013 `orbit`、`descend`、`focus` 三步及 completed，运行门禁同时确认没有 F-033 午夜入口。提示会话是临时 composition，不读写首潜、航迹或访问持久化端口。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — F-013 的真机功能、日志与截图门禁已通过，但 feature test 收尾截图会回到基线，不能替代用户对当前生态域提示层、文字可读性和海洋画面主体性的视觉审批；视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1248,7 +1369,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 230,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-011"],
       "scope": [
         "连续深度、当前深度、四带入口、已访问状态、重访进入与原处返回。"
@@ -1284,6 +1405,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — 已将签名 app / ohosTest HAP 明确安装到 HUAWEI Mate 60 Pro（ALN-AL00，HDC `FMRGK24522000171`），并直接运行 `aa test -b com.zzb.deepsea -m entry_test -s unittest OpenHarmonyTestRunner -s class DeepSeaF020DepthNavigationRevisitTest`；工件 `artifacts/test-runs/20260723-210000-manual-F-020/` 的 `ui-test.log` 记录 `Tests run: 1, Failure: 0, Error: 0, Pass: 1` 与 `TestFinished-ResultCode: 0`。",
+          "2026-07-23 — 同一目标真机日志严格记录 86m 光之浅海、620m 暮光漂流、1680m 午夜流域、4820m 深渊静域依序成为已抵达带；之后真实右缘深度仪从深渊请求并稳定重访暮光（保留 `visited=4`），暮光生态重新进入，且 cameraDirectives / autoSelections 均为 0。用户随后可再次展开并收起深度仪。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-23",
+        "evidence": [
+          "2026-07-23 — 目标真机 1260×2720 起始观察域截图已归档为 `artifacts/test-runs/20260723-210000-manual-F-020/visual-review-start.jpeg`；功能回归确认连续深度仪行为，但不能替代用户对深度仪展开层、各带重访转场、文字层级与海洋画面主体性的统一视觉审批。视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1295,7 +1432,7 @@
       "release": "v1",
       "priority": "P0",
       "order": 240,
-      "status": "planned",
+      "status": "implemented",
       "dependsOn": ["F-020"],
       "scope": [
         "当前深度定位、所在生态带高亮、全剖面拖动、光照／压力／生命现象三线和原处返回。"
@@ -1331,6 +1468,22 @@
         "state": "not-run",
         "checkedAt": null,
         "evidence": []
+      },
+      "developmentReadiness": {
+        "state": "passed",
+        "checkedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — 手机 HDC 目标不可用时按当前策略在 Pura 90 模拟器（`127.0.0.1:5555`）运行 `DEEPSEA_HDC_TARGET=127.0.0.1:5555 DEEPSEA_ALLOW_SIMULATOR_FEATURE=1 ./run.sh test feature F-021`；工件 `artifacts/test-runs/20260724-095932-simulator-feature-F-021/` 标记 `test_target_kind=simulator`、`physical_device_evidence=false`，但完整功能回归通过：宿主单元、ArkXTest 1/1、运动探针与 F-021 运行证据契约均通过。",
+          "2026-07-24 — 该工件的运行日志依次记录 `DEEPSEA_F021_SLICE_OPENED`、`DEEPSEA_F021_PROFILE_BROWSED` 与 `DEEPSEA_F021_RETURNED`：当前带打开、完整剖面浏览和原 scene／view revision／yaw／distance 返回均真实发生。其后修正原生回归锚点的透明命中与返回焦点释放，重建 HAP 后以同一 `DeepSeaF021DepthSliceTest` 直接 HDC 回归再次 1/1 通过，且不再出现 `aria-hidden` 焦点告警。"
+        ]
+      },
+      "visualReview": {
+        "state": "queued",
+        "batch": "v1-unified-visual-review",
+        "queuedAt": "2026-07-24",
+        "evidence": [
+          "2026-07-24 — F-021 已完成模拟器功能回归，但该证据不能替代用户对全海洋深度切片的版式、文字层级、浏览手感、实时海洋背景连续性和原处返回视觉连续性的统一审批；视觉未批准前不得标为 verified。"
+        ]
       }
     },
     {
@@ -1625,9 +1778,9 @@
       "priority": "P0",
       "order": 310,
       "status": "planned",
-      "dependsOn": ["F-010", "F-053"],
+      "dependsOn": ["F-010"],
       "scope": [
-        "首次启动、首潜、观察、文字问答和语音输入的权限时机及拒绝后的回退。"
+        "首次启动、首潜、观察与已实现核心能力的零预授权；未来受保护能力只能在用户明确触发时请求权限，并且拒绝后不阻断核心旅程。"
       ],
       "outOfScope": [
         "影像导出权限和首版范围外能力的授权流程。"
@@ -1646,7 +1799,7 @@
         {
           "id": "AC-01",
           "given": "应用为全新安装且没有任何系统权限",
-          "when": "用户完成入海、四带下潜、观察卡和文字问答",
+          "when": "用户完成入海、四带下潜、观察卡、科学展开和本地状态续潜",
           "then": "核心路径可完成且没有出现权限请求或权限墙"
         },
         {
@@ -1667,14 +1820,14 @@
       "kind": "technical_enabler",
       "area": "resilience",
       "title": "无网可完成的核心资源包",
-      "description": "用户在没有实时网络时仍能完成首潜、进入已下载的四带观察域、查看观察卡和科学资料、进行基础自由问答、记录航迹并续潜。",
+      "description": "用户在没有实时网络时仍能完成首潜、进入随包四带观察域、查看观察卡和科学资料、记录航迹并续潜；延期的离线问答不成为本轮核心包阻断。",
       "release": "v1",
       "priority": "P0",
       "order": 320,
       "status": "planned",
-      "dependsOn": ["F-006", "F-011", "F-021", "F-042", "F-052", "F-062", "F-072"],
+      "dependsOn": ["F-006", "F-011", "F-021", "F-042", "F-062", "F-072"],
       "scope": [
-        "首潜必需场景、模型、纹理、动画、声音、观察内容、端侧问答资源和本地状态。"
+        "首潜必需场景、模型、纹理、动画、声音、观察内容和本地状态。F-050–F-053 延期的端侧问答模型与语音资源保持独立，不得阻断本轮核心包。"
       ],
       "outOfScope": [
         "运行时依赖第三方物种、模型、知识或内容服务，以及未下载的后续内容。"
@@ -1694,7 +1847,7 @@
           "id": "AC-01",
           "given": "应用已安装完整 v1 核心资源且设备断开实时网络",
           "when": "新用户完成入海、四带首潜、观察、科学展开、自由问答、深度切片、留住此刻、退出和续潜",
-          "then": "所有核心步骤可用且不存在空白页、在线服务错误或要求联网才能继续的阻断"
+          "then": "入海、四带观察、观察卡、科学展开、深度切片、留住此刻、退出和续潜均可用，不存在空白页、在线服务错误或要求联网才能继续的阻断；延期的 F-050–F-053 问答能力不作为本轮资源包完成前置"
         },
         {
           "id": "AC-02",
@@ -1803,15 +1956,15 @@
       "id": "F-091",
       "kind": "release_gate",
       "area": "content",
-      "title": "v1 科学内容与资产发布资格门禁",
-      "description": "发布负责人能够对 v1 的物种事实、模型、纹理、图片、声音和动画进行完整审计，确保每项都科学可追溯且拥有竞赛分发及后续发布所需权利。",
+      "title": "v1 内部竞赛内容与资产资格门禁",
+      "description": "内部竞赛负责人能够对 v1 的物种事实、模型、纹理、图片、声音和动画进行完整审计，确保每项科学可追溯、许可边界明确，并把仅限内部竞赛的资产与未来公开发布资格严格分开。",
       "release": "v1",
       "priority": "P0",
       "order": 350,
       "status": "planned",
       "dependsOn": ["F-006", "F-031", "F-032", "F-033", "F-034", "F-080"],
       "scope": [
-        "v1 全量重点物种、事实、模型、纹理、图片、声音、动画和本地派生资产审计。"
+        "v1 全量重点物种、事实、模型、纹理、图片、声音、动画和本地派生资产审计，以及内部竞赛／公开发布两级资格结论。"
       ],
       "outOfScope": [
         "仅供内部参考且未进入提交／发布构建的素材。"
@@ -1825,9 +1978,9 @@
       "acceptanceScenarios": [
         {
           "id": "AC-01",
-          "given": "候选 v1 发布构建及其完整内容资产清单",
-          "when": "发布资格门禁检查所有物种事实和随包资产",
-          "then": "每项均能追溯身份、依据、来源、许可、获取时间、派生关系和审核状态，且构建中没有授权不明、仅限非商业或不可再分发内容"
+          "given": "候选 v1 内部竞赛构建及其完整内容资产清单",
+          "when": "资格门禁检查所有物种事实和随包资产",
+          "then": "每项均能追溯身份、依据、来源、许可、获取时间、派生关系和审核状态；授权不明或禁止再分发内容被拒绝，已明确仅限内部竞赛的资产只能进入对应构建，不能被误标为公开发布可用"
         },
         {
           "id": "AC-02",
@@ -1847,14 +2000,14 @@
       "kind": "release_gate",
       "area": "release",
       "title": "第一版个人探索闭环端到端验收",
-      "description": "一个没有额外说明的新用户能独自完成入海、四带下潜、自由观察、点选、观察卡、离线问答、深度切片、留住此刻、退出和续潜，全程保持非游戏化与观赏优先。",
+      "description": "一个没有额外说明的新用户能独自完成入海、四带下潜、自由观察、点选、观察卡、科学展开、深度切片、留住此刻、退出和续潜，全程保持非游戏化与观赏优先；F-050–F-053 的离线问答另行验收，不阻断本轮闭环。",
       "release": "v1",
       "priority": "P0",
       "order": 360,
       "status": "planned",
       "dependsOn": ["F-013", "F-021", "F-061", "F-062", "F-070", "F-071", "F-072", "F-073", "F-080", "F-081", "F-082", "F-091"],
       "scope": [
-        "目标真机上的完整新用户旅程、离线与零预授权、四带视觉、状态恢复和所有产品红线。"
+        "目标真机上的完整新用户旅程、无网核心资源与零预授权、四带视觉、状态恢复和所有产品红线；延期的 F-050–F-053 离线问答不纳入本轮闭环。"
       ],
       "outOfScope": [
         "三处生态奇观完整开放、账号、跨端、媒体导出、完整知识库和海洋档案。"
@@ -1874,7 +2027,7 @@
           "id": "AC-01",
           "given": "全新安装、无账号、无实时网络、未预授任何权限且没有讲解员",
           "when": "新用户独自使用目标真机",
-          "then": "用户完成入海、四带下潜、自由观察、点选、观察卡、自由问答、深度切片、留住此刻、退出和续潜"
+          "then": "用户完成入海、四带下潜、自由观察、点选、观察卡、科学展开、深度切片、留住此刻、退出和续潜；没有 F-050–F-053 的前提下也不会被问答入口、权限或联网错误阻断"
         },
         {
           "id": "AC-02",
@@ -1904,7 +2057,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 500,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["可直接重访的完整鲸落观察域和独特记忆锚点。"],
       "outOfScope": ["把鲸落作为第五主生态带或首版必经路线。"],
@@ -1933,7 +2086,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 510,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["可直接重访的完整热泉观察域和独特记忆锚点。"],
       "outOfScope": ["把热泉作为任务副本或首版必经内容。"],
@@ -1962,7 +2115,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 520,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["6000m+ 海沟带科学基底、可直接重访的完整观察域和独特记忆锚点。"],
       "outOfScope": ["将海沟笼统归入 4000–6000m 深渊静域或称为第五主生态带。"],
@@ -1991,7 +2144,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 530,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["策展内容入库、版本、来源、审核、检索和问答约束。"],
       "outOfScope": ["未经审核的实时全网搜索和阻断 v1 离线问答。"],
@@ -2020,7 +2173,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 540,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-110"],
       "scope": ["物种外宏观主题、权威来源和用户主动进入的档案浏览。"],
       "outOfScope": ["主下潜旅程常驻仪表盘和虚构场景实时数据。"],
@@ -2049,7 +2202,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 550,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-061", "F-090"],
       "scope": ["用户主动截图或视频导出、按需权限和本地分享边界。"],
       "outOfScope": ["v1 自动生成媒体、强制分享和社交网络。"],
@@ -2078,7 +2231,7 @@
       "release": "post-v1",
       "priority": "P1",
       "order": 560,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["手机控制面、平板共享画面、会话连接和断连回退。"],
       "outOfScope": ["v1 个人探索依赖第二台设备、账号同步和社交网络。"],
@@ -2107,7 +2260,7 @@
       "release": "post-v1",
       "priority": "P2",
       "order": 570,
-      "status": "deferred",
+      "status": "planned",
       "dependsOn": ["F-090"],
       "scope": ["镜头运动、转场速度和视觉刺激的舒缓选项及当前场景生效。"],
       "outOfScope": ["以舒缓模式改变产品为关卡、静态图集或不同美术方向。"],

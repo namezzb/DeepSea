@@ -6,6 +6,88 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+source "$ROOT/scripts/runtime-evidence-state.sh"
+source "$ROOT/scripts/test-target-kind.sh"
+source "$ROOT/scripts/hap-selection.sh"
+
+HAP_OUTPUT_ROOT="$TMP/hap-output"
+mkdir -p "$HAP_OUTPUT_ROOT/default" "$HAP_OUTPUT_ROOT/ohosTest"
+touch "$HAP_OUTPUT_ROOT/default/entry-default-signed.hap" \
+  "$HAP_OUTPUT_ROOT/default/entry-default-unsigned.hap" \
+  "$HAP_OUTPUT_ROOT/ohosTest/entry-ohosTest-signed.hap" \
+  "$HAP_OUTPUT_ROOT/ohosTest/entry-ohosTest-unsigned.hap"
+if [[ "$(resolve_hap_selection_kind '127.0.0.1:5555')" != 'simulator' ]] || \
+   [[ "$(resolve_hap_selection_kind 'FMRGK24522000171')" != 'physical-device' ]]; then
+  echo "错误：HAP 目标类别未正确区分模拟器与实体机" >&2
+  exit 1
+fi
+if [[ "$(select_hap_for_target "$HAP_OUTPUT_ROOT/default" simulator)" != \
+      "$HAP_OUTPUT_ROOT/default/entry-default-unsigned.hap" ]] || \
+   [[ "$(select_hap_for_target "$HAP_OUTPUT_ROOT/ohosTest" physical-device)" != \
+      "$HAP_OUTPUT_ROOT/ohosTest/entry-ohosTest-signed.hap" ]]; then
+  echo "错误：HAP 选择没有按目标签名 lineage 排序" >&2
+  exit 1
+fi
+if [[ "$(DEEPSEA_HAP_OUTPUT_ROOT="$HAP_OUTPUT_ROOT" DEEPSEA_HDC_TARGET=127.0.0.1:5555 \
+      "$ROOT/scripts/find-hap.sh" app)" != "$HAP_OUTPUT_ROOT/default/entry-default-unsigned.hap" ]] || \
+   [[ "$(DEEPSEA_HAP_OUTPUT_ROOT="$HAP_OUTPUT_ROOT" DEEPSEA_HDC_TARGET=FMRGK24522000171 \
+      "$ROOT/scripts/find-hap.sh" test)" != "$HAP_OUTPUT_ROOT/ohosTest/entry-ohosTest-signed.hap" ]]; then
+  echo "错误：find-hap 没有接入目标感知 HAP 选择" >&2
+  exit 1
+fi
+echo "HAP 选择回归通过：模拟器优先 unsigned，实体机优先 signed。"
+
+if resolve_feature_test_target_kind '127.0.0.1:5555' 0 >/dev/null 2>&1; then
+  echo "错误：功能验收默许模拟器回退" >&2
+  exit 1
+fi
+if [[ "$(resolve_feature_test_target_kind '127.0.0.1:5555' 1)" != 'simulator' ]]; then
+  echo "错误：显式临时模拟器授权没有产生 simulator 目标类别" >&2
+  exit 1
+fi
+if [[ "$(resolve_feature_test_target_kind 'FMRGK24522000171' 0)" != 'physical-device' ]]; then
+  echo "错误：实体 HDC 目标没有保留 physical-device 类别" >&2
+  exit 1
+fi
+if resolve_feature_test_target_kind '127.0.0.1:5555' enabled >/dev/null 2>&1; then
+  echo "错误：模拟器临时授权接受了非二元值" >&2
+  exit 1
+fi
+echo "功能目标分类回归通过：默认拒绝模拟器，显式授权会留下 simulator 审计类别。"
+
+# 运行证据在首轮采集后失败时，清理路径不得以第二次采集覆盖原始失败现场；
+# 采集尚未开始时才允许补采一次诊断证据。
+EVIDENCE_DIR="$TMP/runtime-evidence"
+mkdir -p "$EVIDENCE_DIR"
+failure_capture_attempts=0
+fallback_capture() {
+  failure_capture_attempts=$((failure_capture_attempts + 1))
+}
+failure_cleanup() {
+  if runtime_evidence_capture_started "$EVIDENCE_DIR"; then
+    return 0
+  fi
+  fallback_capture
+}
+failure_cleanup
+if [[ "$failure_capture_attempts" -ne 1 ]]; then
+  echo "错误：未开始采集时，失败清理没有补采运行证据" >&2
+  exit 1
+fi
+mark_runtime_evidence_capture_started "$EVIDENCE_DIR"
+failure_cleanup
+if [[ "$failure_capture_attempts" -ne 1 ]] || \
+   ! grep -Fq 'capture_started_at_utc=' "$EVIDENCE_DIR/runtime-evidence-capture-started.txt"; then
+  echo "错误：首轮运行证据开始后，失败清理仍可能覆盖原始现场" >&2
+  exit 1
+fi
+if ! grep -Fq 'if runtime_evidence_capture_started "$RUN_DIR"; then' "$ROOT/scripts/test.sh" || \
+   ! grep -Fq 'mark_runtime_evidence_capture_started "$RUN_DIR"' "$ROOT/scripts/test.sh"; then
+  echo "错误：运行器未接入首轮证据保留状态" >&2
+  exit 1
+fi
+echo "失败证据归档回归通过：首轮采集后不会被失败清理覆盖。"
+
 printf '%s' '{"features":{"TEST":{"runtime":{"requiredTexts":["READY"],"motionProbe":{"pattern":"TICKS (\\d+)","group":1},"rangeProbes":[{"label":"测试范围","pattern":"RANGE \\[([0-9.]+),([0-9.]+)\\]","lowerGroup":1,"upperGroup":2,"minimumSpread":0.15}],"forbiddenLogPatterns":["FATAL"]}}}}' > "$TMP/manifest.json"
 printf '%s' '{"text":"READY TICKS 7"}' > "$TMP/before.json"
 printf '%s' '{"text":"READY TICKS 7"}' > "$TMP/static.json"
@@ -52,6 +134,63 @@ if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/ecology-manifest.json"
 fi
 
 echo "生态观赏门禁受控故障验证通过：强制相机写入被拒绝"
+
+printf '%s' '{"features":{"MIDNIGHT":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["MIDNIGHT_READY","MIDNIGHT_SETTLED"],"forbiddenLogPatterns":["FATAL"],"midnightEvidence":{"minimumEntryVerticalDistancePx":96,"maximumEntryHorizontalRatio":0.45,"minimumElapsedMs":4800,"minimumVisibleSpecies":2,"minimumVisibleIndividuals":8,"minimumBioluminescentSubjects":7,"entryPattern":"MIDNIGHT_ENTRY vertical=([0-9]+) horizontal=([0-9]+)","readyPattern":"MIDNIGHT_READY duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)","descendingPattern":"MIDNIGHT_DESCENDING duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)","settledPattern":"MIDNIGHT_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) bioluminescent=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"}}}}}' > "$TMP/midnight-manifest.json"
+printf '%s\n' \
+  'MIDNIGHT_ENTRY vertical=420 horizontal=0' \
+  'MIDNIGHT_READY duration=4800 cameraWrites=0 autoSelections=0' \
+  'MIDNIGHT_DESCENDING duration=4800 cameraWrites=0 autoSelections=0' \
+  'MIDNIGHT_SETTLED elapsed=4800 species=2 individuals=8 bioluminescent=7 cameraWrites=0 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/midnight-good.log"
+printf '%s\n' \
+  'MIDNIGHT_ENTRY vertical=420 horizontal=0' \
+  'MIDNIGHT_READY duration=4800 cameraWrites=0 autoSelections=0' \
+  'MIDNIGHT_DESCENDING duration=4800 cameraWrites=0 autoSelections=0' \
+  'MIDNIGHT_SETTLED elapsed=4800 species=2 individuals=8 bioluminescent=7 cameraWrites=1 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/midnight-forced.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/midnight-manifest.json" MIDNIGHT \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/midnight-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/midnight-manifest.json" MIDNIGHT \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/midnight-forced.log" >/dev/null 2>&1; then
+  echo "错误：午夜流域门禁接受了强制相机写入" >&2
+  exit 1
+fi
+
+echo "午夜流域门禁受控故障验证通过：第三次主动下潜、分层发光与零强制控制均被校验"
+
+printf '%s' '{"features":{"ABYSSAL":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["ABYSSAL_READY","ABYSSAL_SETTLED"],"forbiddenLogPatterns":["FATAL"],"abyssalEvidence":{"minimumEntryVerticalDistancePx":96,"maximumEntryHorizontalRatio":0.45,"minimumElapsedMs":5600,"minimumVisibleSpecies":2,"minimumVisibleIndividuals":3,"minimumTerrainSubjects":6,"entryPattern":"ABYSSAL_ENTRY vertical=([0-9]+) horizontal=([0-9]+)","readyPattern":"ABYSSAL_READY duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)","descendingPattern":"ABYSSAL_DESCENDING duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)","settledPattern":"ABYSSAL_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) terrainSubjects=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"}}}}}' > "$TMP/abyssal-manifest.json"
+printf '%s\n' \
+  'ABYSSAL_ENTRY vertical=420 horizontal=0' \
+  'ABYSSAL_READY duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_DESCENDING duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_SETTLED elapsed=5600 species=2 individuals=3 terrainSubjects=6 cameraWrites=0 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/abyssal-good.log"
+printf '%s\n' \
+  'ABYSSAL_ENTRY vertical=420 horizontal=0' \
+  'ABYSSAL_READY duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_DESCENDING duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_SETTLED elapsed=5600 species=2 individuals=3 terrainSubjects=6 cameraWrites=1 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/abyssal-forced-control.log"
+printf '%s\n' \
+  'ABYSSAL_ENTRY vertical=420 horizontal=0' \
+  'ABYSSAL_READY duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_DESCENDING duration=5600 cameraWrites=0 autoSelections=0' \
+  'ABYSSAL_SETTLED elapsed=5600 species=2 individuals=3 terrainSubjects=5 cameraWrites=0 autoSelections=0 heroRouteWrites=0' \
+  > "$TMP/abyssal-forced-terrain.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/abyssal-manifest.json" ABYSSAL \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/abyssal-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/abyssal-manifest.json" ABYSSAL \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/abyssal-forced-control.log" >/dev/null 2>&1; then
+  echo "错误：深渊静域门禁接受了强制相机写入" >&2
+  exit 1
+fi
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/abyssal-manifest.json" ABYSSAL \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/abyssal-forced-terrain.log" >/dev/null 2>&1; then
+  echo "错误：深渊静域门禁接受了不足的地形对象" >&2
+  exit 1
+fi
+
+echo "深渊静域门禁受控故障验证通过：第四次主动下潜、地形数量与零强制控制均被校验"
 
 printf '%s' '{"features":{"FOCUS":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["FOCUS_STARTED","FOCUS_COMPLETED"],"forbiddenLogPatterns":["FATAL"],"observationFocusEvidence":{"targetId":"light-shallows.hero.caribbean-reef-shark","minimumZoomGestures":1,"completionReason":"elapsed","completionPattern":"FOCUS_COMPLETED target=([a-z0-9.-]+) kind=(hero|group|phenomenon) zoomGestures=([0-9]+) automaticPoseWrites=([0-9]+) controlReturned=(true|false) cardRequested=([0-9]+) reason=([a-z-]+)"}}}}}' > "$TMP/focus-manifest.json"
 printf '%s\n' \
@@ -134,6 +273,111 @@ fi
 
 echo "科学展开门禁受控故障验证通过：事实、出处链接与原卡原处返回均被校验"
 
+printf '%s' '{"features":{"F-050":{"runtime":{"requiredTexts":["READY"],"motionProbe":null,"requiredLogPatterns":["PROBE","DEEPSEA_F050_MODEL_COPY","DEEPSEA_F050_GENERATION_TURN"],"forbiddenLogPatterns":["FATAL"],"contextualQaSpikeEvidence":{"targetContentId":"species.carcharhinus-perezi","modelRawfile":"g1/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf","modelBytes":491400032,"minimumTurns":3,"minimumAnswerCharacters":12,"platformPattern":"PROBE natural=(true|false) local=(true|false) cann=(true|false) generate=(true|false) initialized=(true|false) q=([0-9]+) f1=([0-9]+) f2=([0-9]+) elapsed=([0-9]+) failure=([a-z-]+)","copyPattern":"DEEPSEA_F050_MODEL_COPY object=([a-z0-9.-]+) rawfile=([^\\s]+) bytes=([0-9]+) elapsedMs=([0-9]+) reused=(true|false)","turnPattern":"DEEPSEA_F050_GENERATION_TURN object=([a-z0-9.-]+) turn=([0-9]+) contextMessages=([0-9]+) answerChars=([0-9]+) promptTokens=([0-9]+) generatedTokens=([0-9]+) elapsedMs=([0-9]+) modelLoadMs=([0-9]+) rssBeforeBytes=([0-9]+) rssAfterBytes=([0-9]+) failure=([a-z-]+)","minimumQuestionSegments":1,"minimumFollowupSegments":1},"offlineNetworkEvidence":{"monitoredInterfaces":["wlan0","rmnet0"]}}}}}' > "$TMP/f050-manifest.json"
+printf '%s\n' \
+  'PROBE natural=true local=false cann=false generate=true initialized=true q=18 f1=10 f2=10 elapsed=20 failure=none' \
+  'DEEPSEA_F050_MODEL_COPY object=species.carcharhinus-perezi rawfile=g1/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf bytes=491400032 elapsedMs=1 reused=false' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=1 contextMessages=2 answerChars=20 promptTokens=100 generatedTokens=30 elapsedMs=100 modelLoadMs=50 rssBeforeBytes=100 rssAfterBytes=200 failure=none' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=2 contextMessages=4 answerChars=20 promptTokens=150 generatedTokens=30 elapsedMs=100 modelLoadMs=0 rssBeforeBytes=200 rssAfterBytes=200 failure=none' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=3 contextMessages=6 answerChars=20 promptTokens=210 generatedTokens=30 elapsedMs=100 modelLoadMs=0 rssBeforeBytes=200 rssAfterBytes=200 failure=none' \
+  > "$TMP/f050-good.log"
+printf '%s\n' \
+  'PROBE natural=true local=false cann=false generate=true initialized=true q=18 f1=10 f2=10 elapsed=20 failure=none' \
+  'DEEPSEA_F050_MODEL_COPY object=species.carcharhinus-perezi rawfile=g1/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf bytes=491400032 elapsedMs=1 reused=false' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=1 contextMessages=2 answerChars=20 promptTokens=100 generatedTokens=30 elapsedMs=100 modelLoadMs=50 rssBeforeBytes=100 rssAfterBytes=200 failure=none' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=2 contextMessages=4 answerChars=20 promptTokens=150 generatedTokens=30 elapsedMs=100 modelLoadMs=0 rssBeforeBytes=200 rssAfterBytes=200 failure=none' \
+  'DEEPSEA_F050_GENERATION_TURN object=species.carcharhinus-perezi turn=3 contextMessages=2 answerChars=20 promptTokens=210 generatedTokens=30 elapsedMs=100 modelLoadMs=0 rssBeforeBytes=200 rssAfterBytes=200 failure=none' \
+  > "$TMP/f050-broken-followup.log"
+node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/f050-manifest.json" F-050 \
+  "$TMP/before.json" "$TMP/after.json" "$TMP/f050-good.log" >/dev/null
+if node "$ROOT/scripts/verify-runtime-evidence.mjs" "$TMP/f050-manifest.json" F-050 \
+    "$TMP/before.json" "$TMP/after.json" "$TMP/f050-broken-followup.log" >/dev/null 2>&1; then
+  echo "错误：F-050 门禁接受了缺失追问上下文的伪造第三轮" >&2
+  exit 1
+fi
+
+echo "F-050 门禁受控故障验证通过：模型复制、首轮装载与三轮连续上下文均被校验"
+
+cat > "$TMP/f050-offline-good.txt" <<'EOF'
+schema=deepsea-f050-offline-network-v1
+--- ifconfig ---
+lo        Link encap:Local Loopback
+          inet addr:127.0.0.1  Mask:255.0.0.0
+wlan0     Link encap:Ethernet
+          UP BROADCAST MULTICAST  MTU:1500
+rmnet0    Link encap:Ethernet
+          UP NOARP  MTU:1400
+--- proc-net-route ---
+Iface	Destination	Gateway
+--- proc-net-ipv6-route ---
+00000000000000000000000000000001 80 00000000000000000000000000000000 00 00000000000000000000000000000000 00000000 0000000f 00000000 80200001 lo
+EOF
+cat > "$TMP/f050-offline-ipv4-active.txt" <<'EOF'
+schema=deepsea-f050-offline-network-v1
+--- ifconfig ---
+wlan0     Link encap:Ethernet
+          inet addr:30.75.220.79  Bcast:30.75.223.255  Mask:255.255.248.0
+rmnet0    Link encap:Ethernet
+          UP NOARP  MTU:1400
+--- proc-net-route ---
+Iface	Destination	Gateway
+--- proc-net-ipv6-route ---
+EOF
+cat > "$TMP/f050-offline-ipv6-active.txt" <<'EOF'
+schema=deepsea-f050-offline-network-v1
+--- ifconfig ---
+wlan0     Link encap:Ethernet
+          UP BROADCAST MULTICAST  MTU:1500
+rmnet0    Link encap:Ethernet
+          UP NOARP  MTU:1400
+--- proc-net-route ---
+Iface	Destination	Gateway
+--- proc-net-ipv6-route ---
+00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe80000000000000979108982920c853 00000400 00000007 00000000 00000003 rmnet0
+EOF
+node "$ROOT/scripts/verify-offline-network-evidence.mjs" "$TMP/f050-manifest.json" F-050 "$TMP/f050-offline-good.txt" >/dev/null
+if node "$ROOT/scripts/verify-offline-network-evidence.mjs" "$TMP/f050-manifest.json" F-050 "$TMP/f050-offline-ipv4-active.txt" >/dev/null 2>&1; then
+  echo "错误：F-050 断网门禁接受了 WLAN IPv4 地址" >&2
+  exit 1
+fi
+if node "$ROOT/scripts/verify-offline-network-evidence.mjs" "$TMP/f050-manifest.json" F-050 "$TMP/f050-offline-ipv6-active.txt" >/dev/null 2>&1; then
+  echo "错误：F-050 断网门禁接受了移动数据 IPv6 默认路由" >&2
+  exit 1
+fi
+
+echo "F-050 断网门禁受控故障验证通过：WLAN IPv4 与移动数据 IPv6 路由均被拒绝"
+
+printf '%s\n' \
+  '{"module":{"name":"entry"}}' \
+  > "$TMP/f050-module-good.json5"
+printf '%s\n' \
+  'set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)' \
+  'set(LLAMA_CURL OFF CACHE BOOL "" FORCE)' \
+  > "$TMP/f050-cmake-good.txt"
+printf '%s\n' \
+  '{"module":{"requestPermissions":[{"name":"ohos.permission.INTERNET"}]}}' \
+  > "$TMP/f050-module-network.json5"
+printf '%s\n' \
+  'set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)' \
+  'set(LLAMA_CURL ON CACHE BOOL "" FORCE)' \
+  > "$TMP/f050-cmake-curl.txt"
+node "$ROOT/scripts/verify-f050-offline-boundary.mjs" \
+  "$TMP/f050-module-good.json5" "$TMP/f050-cmake-good.txt" >/dev/null
+if node "$ROOT/scripts/verify-f050-offline-boundary.mjs" \
+    "$TMP/f050-module-network.json5" "$TMP/f050-cmake-good.txt" >/dev/null 2>&1; then
+  echo "错误：F-050 离线边界接受了 INTERNET 权限" >&2
+  exit 1
+fi
+if node "$ROOT/scripts/verify-f050-offline-boundary.mjs" \
+    "$TMP/f050-module-good.json5" "$TMP/f050-cmake-curl.txt" >/dev/null 2>&1; then
+  echo "错误：F-050 离线边界接受了 llama.cpp CURL" >&2
+  exit 1
+fi
+node "$ROOT/scripts/verify-f050-offline-boundary.mjs" \
+  "$ROOT/app/entry/src/main/module.json5" "$ROOT/app/entry/src/main/cpp/CMakeLists.txt" >/dev/null
+
+echo "F-050 离线边界受控故障验证通过：INTERNET 权限与 llama.cpp CURL 均被拒绝"
+
 printf '%s' '{"features":{"FRAME":{"runtime":{"backgroundMotionProbe":{"region":[0,0,1,1],"pixelDelta":12,"minChangedRatio":0.1,"minPassingComparisons":1,"maxShiftPx":4}}}}}' \
   > "$TMP/frame-manifest.json"
 node - "$TMP/frame-a.bmp" "$TMP/frame-static.bmp" "$TMP/frame-dynamic.bmp" <<'NODE'
@@ -178,3 +422,37 @@ node "$ROOT/scripts/verify-frame-motion.mjs" "$TMP/frame-manifest.json" FRAME \
   "$TMP/frame-a.bmp" "$TMP/frame-dynamic.bmp" >/dev/null
 
 echo "背景运动门禁受控故障验证通过：静止帧被拒绝，动态帧被接受"
+
+node - "$ROOT/tests/manifest.json" "$TMP/device-suite-default-contaminated.json" <<'NODE'
+const fs = require('node:fs');
+const [source, destination] = process.argv.slice(2);
+const manifest = JSON.parse(fs.readFileSync(source, 'utf8'));
+manifest.defaultDeviceTestSuites = [
+  'DeepSeaBaselineUiTest',
+  'DeepSeaF050OfflineContextualQaTest'
+];
+fs.writeFileSync(destination, JSON.stringify(manifest));
+NODE
+if DEEPSEA_TEST_MANIFEST="$TMP/device-suite-default-contaminated.json" \
+    node "$ROOT/scripts/check-test-manifest.mjs" >/dev/null 2>&1; then
+  echo "错误：常规功能真机套件默认值接受了 F-050 本地生成" >&2
+  exit 1
+fi
+
+node - "$ROOT/tests/manifest.json" "$TMP/device-suite-f050-incomplete.json" <<'NODE'
+const fs = require('node:fs');
+const [source, destination] = process.argv.slice(2);
+const manifest = JSON.parse(fs.readFileSync(source, 'utf8'));
+manifest.features['F-050'].deviceTestSuites = [
+  'DeepSeaF050PlatformCapabilityTest',
+  'DeepSeaF050NativeBridgeTest'
+];
+fs.writeFileSync(destination, JSON.stringify(manifest));
+NODE
+if DEEPSEA_TEST_MANIFEST="$TMP/device-suite-f050-incomplete.json" \
+    node "$ROOT/scripts/check-test-manifest.mjs" >/dev/null 2>&1; then
+  echo "错误：F-050 真机套件接受了缺失三轮生成的配置" >&2
+  exit 1
+fi
+
+echo "真机套件隔离受控故障验证通过：常规功能不会连带本地模型，F-050 也不能缺少其自身验收。"

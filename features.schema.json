@@ -23,7 +23,7 @@
       "const": "./features.schema.json"
     },
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "updatedAt": {
       "type": "string",
@@ -40,7 +40,11 @@
     "selectionPolicy": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["description", "readyDependencyStatuses"],
+      "required": [
+        "description",
+        "readyDependencyStatuses",
+        "developmentReadyImplementedDependency"
+      ],
       "properties": {
         "description": {
           "type": "string",
@@ -52,6 +56,19 @@
           "uniqueItems": true,
           "items": {
             "const": "verified"
+          }
+        },
+        "developmentReadyImplementedDependency": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["developmentReadinessState", "visualReviewState"],
+          "properties": {
+            "developmentReadinessState": {
+              "const": "passed"
+            },
+            "visualReviewState": {
+              "const": "queued"
+            }
           }
         }
       }
@@ -187,6 +204,60 @@
         }
       }
     },
+    "developmentReadiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "checkedAt", "evidence"],
+      "properties": {
+        "state": {
+          "enum": ["not-ready", "partial", "passed", "failed"]
+        },
+        "checkedAt": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            { "type": "null" }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "visualReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "batch", "queuedAt", "evidence"],
+      "properties": {
+        "state": {
+          "enum": ["not-ready", "queued", "approved", "changes-requested"]
+        },
+        "batch": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "null" }
+          ]
+        },
+        "queuedAt": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            { "type": "null" }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "feature": {
       "type": "object",
       "additionalProperties": false,
@@ -295,6 +366,12 @@
         },
         "verification": {
           "$ref": "#/$defs/verification"
+        },
+        "developmentReadiness": {
+          "$ref": "#/$defs/developmentReadiness"
+        },
+        "visualReview": {
+          "$ref": "#/$defs/visualReview"
         }
       }
     }

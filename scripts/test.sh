@@ -15,6 +15,10 @@ BUNDLE_NAME="${DEEPSEA_BUNDLE_NAME:-com.zzb.deepsea}"
 UNIT_RESULT="$PROJECT_ROOT/entry/.test/default/intermediates/test/coverage_data/test_result.txt"
 MODE="${1:-quick}"
 FEATURE_ID=""
+TEST_TARGET_KIND="not-applicable"
+PHYSICAL_DEVICE_EVIDENCE="false"
+
+source "$ROOT/scripts/test-target-kind.sh"
 
 DEFAULT_FEATURE="$(node -e "const m=require(process.argv[1]); process.stdout.write(m.defaultFeature)" "$MANIFEST")"
 case "$MODE" in
@@ -35,16 +39,17 @@ case "$MODE" in
     ;;
 esac
 
-# feature 是可写入 features.json 的完整产品验收，不能静默退回本机模拟器。
-# 日常 dev/ui 工程链路仍可沿用默认 Pura 90；只有 feature 闭环强制用户显式
-# 指定一台非本地 HDC 目标，确保“通过”始终有实体设备证据。
+# feature 默认是可写入 features.json 的完整产品验收，不能静默退回本机模拟器。
+# 日常 dev/ui 工程链路仍可沿用默认 Pura 90；只有在用户明确设置临时开关时，
+# 才允许用模拟器做回归，并让 artifact scope 与环境事实显式标记它不是真机证据。
 if [[ "$MODE" == "feature" ]]; then
-  case "${DEEPSEA_HDC_TARGET:-}" in
-    ''|127.0.0.1:*|localhost:*|::1:*)
-      echo "功能真机验收必须显式设置非模拟器 DEEPSEA_HDC_TARGET；不会回退到 Pura 90。" >&2
-      exit 2
-      ;;
-  esac
+  TEST_TARGET_KIND="$(resolve_feature_test_target_kind \
+    "${DEEPSEA_HDC_TARGET:-}" "${DEEPSEA_ALLOW_SIMULATOR_FEATURE:-0}")" || exit $?
+  if [[ "$TEST_TARGET_KIND" == "simulator" ]]; then
+    echo "临时模拟器功能回归已显式允许：不会生成真机验收，feature 状态不得仅据此提升为 verified。"
+  else
+    PHYSICAL_DEVICE_EVIDENCE="true"
+  fi
 fi
 
 node -e 'const m=require(process.argv[1]); if (!m.features[process.argv[2]]) process.exit(1)' \
@@ -54,6 +59,9 @@ node -e 'const m=require(process.argv[1]); if (!m.features[process.argv[2]]) pro
   }
 
 RUN_LABEL="$MODE-$FEATURE_ID"
+if [[ "$TEST_TARGET_KIND" == "simulator" ]]; then
+  RUN_LABEL="simulator-$RUN_LABEL"
+fi
 RUN_ID="$(date '+%Y%m%d-%H%M%S')-$RUN_LABEL"
 RUN_DIR="${DEEPSEA_TEST_ARTIFACT_ROOT:-$ROOT/artifacts/test-runs}/$RUN_ID"
 mkdir -p "$RUN_DIR"
@@ -61,6 +69,8 @@ mkdir -p "$RUN_DIR"
 STAGE="初始化"
 RESULT="failed"
 DEVICE_APP_DEPLOYED=false
+
+source "$ROOT/scripts/runtime-evidence-state.sh"
 
 write_result() {
   local exit_code="$1"
@@ -74,7 +84,12 @@ finish() {
   local exit_code="$?"
   trap - EXIT
   if [[ "$exit_code" -ne 0 && "$DEVICE_APP_DEPLOYED" == true ]]; then
-    collect_device_evidence || true
+    if runtime_evidence_capture_started "$RUN_DIR"; then
+      printf '%s\n' '首轮运行证据已开始采集；失败清理不会覆盖原始快照、截图或日志。' \
+        > "$RUN_DIR/failure-evidence-preserved.txt"
+    else
+      collect_device_evidence || true
+    fi
   fi
   write_result "$exit_code"
   echo
@@ -92,8 +107,9 @@ for required_path in "$PROJECT_ROOT" "$MANIFEST" "$DEVECO_SDK_HOME" "$NODE_HOME"
   fi
 done
 
-printf 'run_id=%s\nscope=%s\npwd=%s\ndev_eco=%s\nhdc_target=%s\n' \
-  "$RUN_ID" "$RUN_LABEL" "$ROOT" "$DEVECO_APP" "$HDC_TARGET" > "$RUN_DIR/environment.txt"
+printf 'run_id=%s\nscope=%s\npwd=%s\ndev_eco=%s\nhdc_target=%s\ntest_target_kind=%s\nphysical_device_evidence=%s\n' \
+  "$RUN_ID" "$RUN_LABEL" "$ROOT" "$DEVECO_APP" "$HDC_TARGET" \
+  "$TEST_TARGET_KIND" "$PHYSICAL_DEVICE_EVIDENCE" > "$RUN_DIR/environment.txt"
 git -C "$ROOT" -c core.quotepath=false status --short > "$RUN_DIR/git-status.txt"
 
 run_content_registry_internal() {
@@ -133,6 +149,38 @@ run_unit() {
 
 device_connected() {
   "$HDC" list targets 2>/dev/null | tr -d '\r' | awk -v target="$HDC_TARGET" '$0 == target { found = 1 } END { exit !found }'
+}
+
+wait_for_device_connection() {
+  local timeout_seconds="$1"
+  local deadline=$((SECONDS + timeout_seconds))
+  while (( SECONDS < deadline )); do
+    if device_connected; then
+      return 0
+    fi
+    sleep 1
+  done
+  device_connected
+}
+
+capture_f050_offline_network_state() {
+  [[ "$FEATURE_ID" == "F-050" ]] || return 0
+  local phase="$1"
+  local snapshot="$RUN_DIR/f050-network-${phase}.txt"
+  local verification="$RUN_DIR/f050-network-${phase}-verification.log"
+  {
+    printf 'schema=deepsea-f050-offline-network-v1\n'
+    printf 'captured_at_utc=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    printf 'device_target=%s\n' "$HDC_TARGET"
+    printf '%s\n' '--- ifconfig ---'
+    "$HDC" -t "$HDC_TARGET" shell 'ifconfig'
+    printf '%s\n' '--- proc-net-route ---'
+    "$HDC" -t "$HDC_TARGET" shell 'cat /proc/net/route'
+    printf '%s\n' '--- proc-net-ipv6-route ---'
+    "$HDC" -t "$HDC_TARGET" shell 'cat /proc/net/ipv6_route'
+  } > "$snapshot"
+  node "$ROOT/scripts/verify-offline-network-evidence.mjs" "$MANIFEST" "$FEATURE_ID" "$snapshot" \
+    | tee "$verification"
 }
 
 capture_ui() {
@@ -214,6 +262,7 @@ assemble_hilog_evidence() {
 
 collect_device_evidence() {
   device_connected || return 0
+  mark_runtime_evidence_capture_started "$RUN_DIR"
   "$HDC" -t "$HDC_TARGET" shell "pidof $BUNDLE_NAME" > "$RUN_DIR/app-process.txt" 2>&1 || true
   wait_for_ui_text '10 种生物均已产生可测三维运动' 15 || true
   capture_ui before || true
@@ -267,9 +316,44 @@ validate_motion_frames() {
 }
 
 run_device_ui() {
+  local device_case_timeout_ms device_case_wait_ms device_test_suites
   for required_path in "$HDC"; do
     [[ -x "$required_path" ]] || { echo "缺少设备测试工具：$required_path" >&2; return 2; }
   done
+
+  device_case_timeout_ms="$(node -e '
+    const manifest = require(process.argv[1]);
+    const feature = manifest.features[process.argv[2]];
+    const timeout = feature?.runtime?.deviceTestTimeoutMs ?? 60000;
+    if (!Number.isInteger(timeout) || timeout < 1) process.exit(1);
+    process.stdout.write(String(timeout));
+  ' "$MANIFEST" "$FEATURE_ID")" || {
+    echo "无法读取功能真机用例超时配置" >&2
+    return 2
+  }
+  device_case_wait_ms=$((device_case_timeout_ms + 120000))
+  device_test_suites="$(node -e '
+    const manifest = require(process.argv[1]);
+    const feature = manifest.features[process.argv[2]];
+    const suites = feature?.deviceTestSuites ?? manifest.defaultDeviceTestSuites;
+    if (!Array.isArray(suites) || suites.length === 0 ||
+        new Set(suites).size !== suites.length ||
+        suites.some((suite) => typeof suite !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(suite))) {
+      process.exit(1);
+    }
+    process.stdout.write(suites.join(","));
+  ' "$MANIFEST" "$FEATURE_ID")" || {
+    echo "无法读取功能真机测试套件配置" >&2
+    return 2
+  }
+  printf 'feature=%s\ndevice_test_suites=%s\n' "$FEATURE_ID" "$device_test_suites" \
+    > "$RUN_DIR/device-test-suites.txt"
+
+  if [[ "$FEATURE_ID" == "F-050" ]]; then
+    STAGE="F-050 断网状态前置取证"
+    echo "[$STAGE] 仅 USB HDC 保持连接"
+    capture_f050_offline_network_state 'pretest'
+  fi
 
   STAGE="ArkWeb 离线包构建"
   "$ROOT/scripts/build-web.sh" 2>&1 | tee "$RUN_DIR/build-web.log"
@@ -297,13 +381,42 @@ run_device_ui() {
     > "$RUN_DIR/pretest-restart.log" 2>&1 || true
   "$ROOT/scripts/device.sh" "$app_hap" 2>&1 | tee "$RUN_DIR/deploy.log"
   DEVICE_APP_DEPLOYED=true
+  if ! wait_for_device_connection 30; then
+    echo "应用部署后 HDC 目标未在 30 秒内恢复连接：$HDC_TARGET" >&2
+    return 1
+  fi
   "$HDC" -t "$HDC_TARGET" install -r "$test_hap" 2>&1 | tee "$RUN_DIR/install-test-hap.log"
 
   STAGE="设备 UI 测试"
-  echo "[$STAGE] ArkXTest/UiTest"
-  "$HDC" -t "$HDC_TARGET" shell \
-    "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000 -w 180000" \
-    2>&1 | tee "$RUN_DIR/ui-test.log"
+  echo "[$STAGE] ArkXTest/UiTest suites=$device_test_suites"
+  : > "$RUN_DIR/ui-test.log"
+  local test_attempt test_attempt_log test_command_failed=false
+  for test_attempt in 1 2; do
+    if ! wait_for_device_connection 30; then
+      echo "ArkXTest 启动前 HDC 目标未在 30 秒内恢复连接：$HDC_TARGET" >&2
+      return 1
+    fi
+    test_attempt_log="$RUN_DIR/ui-test-attempt-${test_attempt}.log"
+    if "$HDC" -t "$HDC_TARGET" shell \
+      "aa test -b $BUNDLE_NAME -m entry_test -s unittest OpenHarmonyTestRunner -s class $device_test_suites -s timeout $device_case_timeout_ms -w $device_case_wait_ms" \
+      2>&1 | tee "$test_attempt_log"; then
+      test_command_failed=false
+    else
+      test_command_failed=true
+    fi
+    cat "$test_attempt_log" >> "$RUN_DIR/ui-test.log"
+    if ! grep -Fq '[Fail][E001005] Device not found or connected' "$test_attempt_log" &&
+       [[ "$test_command_failed" == false ]]; then
+      break
+    fi
+    if [[ "$test_attempt" == 1 ]]; then
+      echo "ArkXTest 遇到 HDC 瞬时断链；等待目标恢复后重试一次。" | tee -a "$RUN_DIR/ui-test.log"
+      sleep 2
+      continue
+    fi
+    echo "ArkXTest 的 HDC 目标在重试后仍不可用。" >&2
+    return 1
+  done
   if ! grep -Eq 'OHOS_REPORT_RESULT: stream=Tests run: [1-9][0-9]*, Failure: 0, Error: 0, Pass: [1-9][0-9]*' "$RUN_DIR/ui-test.log" || \
      ! grep -q 'TestFinished-ResultCode: 0' "$RUN_DIR/ui-test.log"; then
     echo "设备报告未满足通过条件；不能只依据 aa test 退出码。" >&2
@@ -340,6 +453,11 @@ run_device_ui() {
   if ! validate_motion_frames; then
     echo "F-003 真机连续帧数量、动态唯一性或开放水域动态不足。" >&2
     return 1
+  fi
+  if [[ "$FEATURE_ID" == "F-050" ]]; then
+    STAGE="F-050 断网状态后置取证"
+    echo "[$STAGE] 确认三轮本地推理期间未恢复 WLAN 或移动数据"
+    capture_f050_offline_network_state 'posttest'
   fi
 }
 

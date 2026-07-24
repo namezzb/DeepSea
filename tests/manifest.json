@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "defaultFeature": "F-001",
+  "defaultDeviceTestSuites": ["DeepSeaBaselineUiTest"],
   "features": {
     "F-001": {
       "title": "HarmonyOS 工程与静态入海基线",
@@ -316,6 +317,63 @@
         }
       }
     },
+    "F-011": {
+      "title": "约 8–10 分钟的四带引导式首潜",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF011GuidedFirstDescentTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f010-status",
+        "deepsea-f011-status",
+        "deepsea-f031-status",
+        "deepsea-f032-status",
+        "deepsea-f033-status",
+        "deepsea-f034-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 150000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F011_JOURNEY_STARTED program=journey.guided-first-descent.v1 targetMinMs=480000 targetMaxMs=600000 targetMs=540000 cameraDirectives=0 taskDirectives=0 rewardDirectives=0",
+          "DEEPSEA_F011_STAGE_ARRIVED sequence=1 stage=journey.stage.light-shallows zone=light-shallows depth=0-200 elapsedMs=([0-9]+) observationTargetMs=120000",
+          "DEEPSEA_F011_STAGE_ARRIVED sequence=2 stage=journey.stage.twilight-drift zone=twilight-drift depth=200-1000 elapsedMs=([0-9]+) observationTargetMs=135000",
+          "DEEPSEA_F011_STAGE_ARRIVED sequence=3 stage=journey.stage.midnight-flow zone=midnight-flow depth=1000-4000 elapsedMs=([0-9]+) observationTargetMs=150000",
+          "DEEPSEA_F011_STAGE_ARRIVED sequence=4 stage=journey.stage.abyssal-stillness zone=abyssal-stillness depth=4000-6000 elapsedMs=([0-9]+) observationTargetMs=135000",
+          "DEEPSEA_F011_JOURNEY_COMPLETED stages=4 elapsedMs=([0-9]+) pace=shorter-than-target cameraDirectives=0 taskDirectives=0 rewardDirectives=0",
+          "DEEPSEA_F011_JOURNEY_STARTED[\\s\\S]*DEEPSEA_F011_STAGE_ARRIVED sequence=1[\\s\\S]*DEEPSEA_F011_STAGE_ARRIVED sequence=2[\\s\\S]*DEEPSEA_F011_STAGE_ARRIVED sequence=3[\\s\\S]*DEEPSEA_F011_STAGE_ARRIVED sequence=4[\\s\\S]*DEEPSEA_F011_JOURNEY_COMPLETED",
+          "DEEPSEA_F011_UI_GUIDED_DESCENT_COMPLETED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F011_(JOURNEY|STAGE)_(FAILED|REJECTED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "THREE.GLTFLoader: Couldn't load texture",
+          "THREE\\.WebGLProgram: Shader Error",
+          "WebGL: INVALID_OPERATION",
+          "DEEPSEA_SHADER_(COMPILE_FAILED|PROGRAM_INVALID)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
     "F-012": {
       "title": "生态观察域局部环视与靠近控制",
       "suites": ["unit", "build", "device-ui", "runtime-evidence"],
@@ -343,6 +401,156 @@
           "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-013": {
+      "title": "当前观察域中的操作提示重播",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF013OperationGuideReplayTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f013-status",
+        "deepsea-f031-status",
+        "deepsea-f032-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 120000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F013_REPLAY_STARTED scene=twilight-drift",
+          "DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=orbit sequence=1",
+          "DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=descend sequence=2",
+          "DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=focus sequence=3",
+          "DEEPSEA_F013_REPLAY_COMPLETED scene=twilight-drift steps=3",
+          "DEEPSEA_F013_UI_OPERATION_GUIDE_COMPLETED",
+          "DEEPSEA_F013_REPLAY_STARTED[\\s\\S]*DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=orbit sequence=1[\\s\\S]*DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=descend sequence=2[\\s\\S]*DEEPSEA_F013_STEP_COMPLETED scene=twilight-drift step=focus sequence=3[\\s\\S]*DEEPSEA_F013_REPLAY_COMPLETED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F013_(REPLAY|STEP)_(FAILED|REJECTED)",
+          "DEEPSEA_F033_MIDNIGHT_(BEGIN|ENTRY)_REQUESTED",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-020": {
+      "title": "连续深度仪与已抵达主生态带重访",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF020DepthNavigationRevisitTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f010-status",
+        "deepsea-f020-status",
+        "deepsea-f032-status",
+        "deepsea-f034-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 220000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F020_BAND_SETTLED zone=light-shallows depth=86 visited=1 sessionOnly=1",
+          "DEEPSEA_F020_BAND_SETTLED zone=twilight-drift depth=620 visited=2 sessionOnly=1",
+          "DEEPSEA_F020_BAND_SETTLED zone=midnight-flow depth=1680 visited=3 sessionOnly=1",
+          "DEEPSEA_F020_BAND_SETTLED zone=abyssal-stillness depth=4820 visited=4 sessionOnly=1",
+          "DEEPSEA_F020_RAIL_OPENED current=abyssal-stillness visited=4",
+          "DEEPSEA_F020_REVISIT_REQUESTED source=abyssal-stillness target=twilight-drift depth=620",
+          "DEEPSEA_F020_REVISIT_SETTLED source=abyssal-stillness target=twilight-drift depth=620 visited=4 cameraDirectives=0 autoSelections=0",
+          "DEEPSEA_F020_RAIL_DISMISSED current=twilight-drift",
+          "DEEPSEA_F020_UI_REVISIT_COMPLETED",
+          "DEEPSEA_F020_RAIL_OPENED[\\s\\S]*DEEPSEA_F020_REVISIT_REQUESTED[\\s\\S]*DEEPSEA_F020_REVISIT_SETTLED[\\s\\S]*DEEPSEA_F020_RAIL_DISMISSED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F020_(BAND_SETTLE|REVISIT|COMMAND)_(FAILED|REJECTED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-021": {
+      "title": "从当前深度展开的全海洋深度切片",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF021DepthSliceTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f010-status",
+        "deepsea-f012-status",
+        "deepsea-f020-status",
+        "deepsea-f021-status",
+        "deepsea-f031-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 180000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F021_SLICE_OPENED origin=light-shallows depth=86 posePreserved=1",
+          "DEEPSEA_F021_PROFILE_BROWSED origin=light-shallows",
+          "DEEPSEA_F021_RETURNED origin=light-shallows depth=86",
+          "DEEPSEA_F021_UI_SLICE_COMPLETED",
+          "DEEPSEA_F021_SLICE_OPENED[\\s\\S]*DEEPSEA_F021_PROFILE_BROWSED[\\s\\S]*DEEPSEA_F021_RETURNED[\\s\\S]*DEEPSEA_F021_UI_SLICE_COMPLETED"
+        ],
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F021_(SLICE|COMMAND|RETURN)_(FAILED|REJECTED)",
+          "DEEPSEA_F020_(REVISIT_REQUESTED|REVISIT_SETTLED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "APP_CRASH",
           "cppcrash",
           "fatal signal",
@@ -395,6 +603,271 @@
           "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-031": {
+      "title": "光之浅海代表性生态观察域",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF031LightShallowsArrivalTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f010-status",
+        "deepsea-f031-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 90000,
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "光之浅海生态已汇入",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F031_ARRIVAL_READY",
+          "DEEPSEA_F031_ARRIVAL_BLOOM_STARTED",
+          "DEEPSEA_F031_ARRIVAL_SETTLED",
+          "DEEPSEA_F042_SHEET_PRESENTED target=light-shallows.hero.caribbean-reef-shark",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=light-shallows.hero.caribbean-reef-shark",
+          "DEEPSEA_F042_SHEET_DISMISSED target=light-shallows.hero.caribbean-reef-shark",
+          "DEEPSEA_F040_FOCUS_STARTED target=light-shallows.school.european-anchovy kind=group",
+          "DEEPSEA_F041_CARD_PRESENTED target=light-shallows.school.european-anchovy kind=group"
+        ],
+        "arrivalEvidence": {
+          "maximumQuietVisibleSpecies": 1,
+          "minimumVisibleSpecies": 3,
+          "minimumVisibleIndividuals": 6,
+          "minimumHabitatSubjects": 4,
+          "minimumElapsedMs": 2200,
+          "readyPattern": "DEEPSEA_F031_ARRIVAL_READY quietSpecies=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "settledPattern": "DEEPSEA_F031_ARRIVAL_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) habitat=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F031_(ARRIVAL_(CONFIGURE|BLOOM|EVENT)_FAILED|ARRIVAL_COMMAND_FAILED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-032": {
+      "title": "暮光漂流代表性生态观察域",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF032TwilightDriftTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f031-status",
+        "deepsea-f032-status",
+        "deepsea-f041-status",
+        "deepsea-f042-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 120000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F032_TWILIGHT_ENTRY_REQUESTED",
+          "DEEPSEA_F032_TWILIGHT_READY",
+          "DEEPSEA_F032_TWILIGHT_STARTED",
+          "DEEPSEA_F032_TWILIGHT_SETTLED",
+          "DEEPSEA_F032_ECOLOGY_ENTRY",
+          "DEEPSEA_F032_UI_TWILIGHT_COMPLETED",
+          "DEEPSEA_F042_SHEET_PRESENTED target=twilight-drift.hero.glass-squid",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=twilight-drift.hero.glass-squid",
+          "DEEPSEA_F042_SHEET_DISMISSED target=twilight-drift.hero.glass-squid",
+          "DEEPSEA_F041_CARD_PRESENTED target=twilight-drift.stream.salp-chain kind=group",
+          "DEEPSEA_F042_SHEET_PRESENTED target=twilight-drift.stream.salp-chain",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=twilight-drift.stream.salp-chain",
+          "DEEPSEA_F042_SHEET_DISMISSED target=twilight-drift.stream.salp-chain"
+        ],
+        "twilightEvidence": {
+          "minimumEntryVerticalDistancePx": 96,
+          "maximumEntryHorizontalRatio": 0.45,
+          "minimumElapsedMs": 4200,
+          "minimumVisibleSpecies": 2,
+          "minimumVisibleIndividuals": 10,
+          "minimumLifeStreamSubjects": 6,
+          "entryPattern": "DEEPSEA_F032_TWILIGHT_ENTRY_REQUESTED vertical=([0-9]+) horizontal=([0-9]+)",
+          "readyPattern": "DEEPSEA_F032_TWILIGHT_READY duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "startedPattern": "DEEPSEA_F032_TWILIGHT_STARTED duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "settledPattern": "DEEPSEA_F032_TWILIGHT_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) lifeStream=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F032_(TWILIGHT_(BEGIN|COMMAND|ENTRY|EVENT)_(FAILED|REJECTED)|ECOLOGY_ENTRY_FAILED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-033": {
+      "title": "午夜流域代表性生态观察域",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF033MidnightFlowTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f032-status",
+        "deepsea-f033-status",
+        "deepsea-f041-status",
+        "deepsea-f042-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 150000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F033_MIDNIGHT_ENTRY_REQUESTED",
+          "DEEPSEA_F033_MIDNIGHT_READY",
+          "DEEPSEA_F033_MIDNIGHT_DESCENDING",
+          "DEEPSEA_F033_MIDNIGHT_SETTLED",
+          "DEEPSEA_F033_ECOLOGY_ENTRY",
+          "DEEPSEA_F033_UI_MIDNIGHT_COMPLETED",
+          "DEEPSEA_F042_SHEET_PRESENTED target=midnight-flow.hero.deepwater-cephalopod",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=midnight-flow.hero.deepwater-cephalopod",
+          "DEEPSEA_F042_SHEET_DISMISSED target=midnight-flow.hero.deepwater-cephalopod",
+          "DEEPSEA_F041_CARD_PRESENTED target=midnight-flow.group.luminous-drift kind=group",
+          "DEEPSEA_F042_SHEET_PRESENTED target=midnight-flow.group.luminous-drift",
+          "DEEPSEA_F042_SOURCE_LINK_REQUESTED target=midnight-flow.group.luminous-drift",
+          "DEEPSEA_F042_SHEET_DISMISSED target=midnight-flow.group.luminous-drift"
+        ],
+        "midnightEvidence": {
+          "minimumEntryVerticalDistancePx": 96,
+          "maximumEntryHorizontalRatio": 0.45,
+          "minimumElapsedMs": 4800,
+          "minimumVisibleSpecies": 2,
+          "minimumVisibleIndividuals": 8,
+          "minimumBioluminescentSubjects": 7,
+          "entryPattern": "DEEPSEA_F033_MIDNIGHT_ENTRY_REQUESTED vertical=([0-9]+) horizontal=([0-9]+)",
+          "readyPattern": "DEEPSEA_F033_MIDNIGHT_READY duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "descendingPattern": "DEEPSEA_F033_MIDNIGHT_DESCENDING duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "settledPattern": "DEEPSEA_F033_MIDNIGHT_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) bioluminescent=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F033_(MIDNIGHT_(BEGIN|COMMAND|ENTRY|EVENT)_(FAILED|REJECTED)|ECOLOGY_ENTRY_FAILED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "THREE.GLTFLoader: Couldn't load texture",
+          "THREE\\.WebGLProgram: Shader Error",
+          "WebGL: INVALID_OPERATION",
+          "DEEPSEA_SHADER_(COMPILE_FAILED|PROGRAM_INVALID)",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-034": {
+      "title": "深渊静域代表性生态观察域",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": ["DeepSeaF034AbyssalStillnessTest"],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web",
+        "deepsea-f033-status",
+        "deepsea-f034-status",
+        "deepsea-f041-status",
+        "deepsea-f042-status"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 180000,
+        "requiredTexts": [
+          "深境",
+          "G1 黄金切片已就绪"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F034_ABYSSAL_ENTRY_REQUESTED",
+          "DEEPSEA_F034_ABYSSAL_READY",
+          "DEEPSEA_F034_ABYSSAL_DESCENDING",
+          "DEEPSEA_F034_ABYSSAL_SETTLED",
+          "DEEPSEA_F034_ECOLOGY_ENTRY",
+          "DEEPSEA_F034_UI_ABYSSAL_COMPLETED"
+        ],
+        "abyssalEvidence": {
+          "minimumEntryVerticalDistancePx": 96,
+          "maximumEntryHorizontalRatio": 0.45,
+          "minimumElapsedMs": 5600,
+          "minimumVisibleSpecies": 2,
+          "minimumVisibleIndividuals": 3,
+          "minimumTerrainSubjects": 6,
+          "entryPattern": "DEEPSEA_F034_ABYSSAL_ENTRY_REQUESTED vertical=([0-9]+) horizontal=([0-9]+)",
+          "readyPattern": "DEEPSEA_F034_ABYSSAL_READY duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "descendingPattern": "DEEPSEA_F034_ABYSSAL_DESCENDING duration=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+)",
+          "settledPattern": "DEEPSEA_F034_ABYSSAL_SETTLED elapsed=([0-9]+) species=([0-9]+) individuals=([0-9]+) terrainSubjects=([0-9]+) cameraWrites=([0-9]+) autoSelections=([0-9]+) heroRouteWrites=([0-9]+)"
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_F034_(ABYSSAL_(BEGIN|COMMAND|ENTRY|EVENT)_(FAILED|REJECTED)|ECOLOGY_ENTRY_FAILED)",
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "THREE.GLTFLoader: Couldn't load texture",
+          "THREE\\.WebGLProgram: Shader Error",
+          "WebGL: INVALID_OPERATION",
+          "DEEPSEA_SHADER_(COMPILE_FAILED|PROGRAM_INVALID)",
           "APP_CRASH",
           "cppcrash",
           "fatal signal",
@@ -552,6 +1025,67 @@
           "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "\\\"(webgl2|glb|ktx2|bridge|nativeProbe)\\\":\\\"failed\\\"",
+          "APP_CRASH",
+          "cppcrash",
+          "fatal signal",
+          "SIGSEGV"
+        ],
+        "screenshot": {
+          "minWidth": 1000,
+          "minHeight": 2000,
+          "minBytes": 180000
+        }
+      }
+    },
+    "F-050": {
+      "title": "离线端侧情境问答可行性门禁",
+      "suites": ["unit", "build", "device-ui", "runtime-evidence"],
+      "unitEntry": "app/entry/src/test/LocalUnit.test.ets",
+      "deviceEntry": "app/entry/src/ohosTest/ets/test/Ability.test.ets",
+      "deviceTestSuites": [
+        "DeepSeaF050PlatformCapabilityTest",
+        "DeepSeaF050NativeBridgeTest",
+        "DeepSeaF050OfflineContextualQaTest"
+      ],
+      "anchors": [
+        "deepsea-app-root",
+        "deepsea-g0-web"
+      ],
+      "runtime": {
+        "deviceTestTimeoutMs": 480000,
+        "requiredTexts": [
+          "光之浅海",
+          "G1 黄金切片已就绪",
+          "10 种生物均已产生可测三维运动"
+        ],
+        "motionProbe": {
+          "pattern": "frames (\\d+)",
+          "group": 1
+        },
+        "requiredLogPatterns": [
+          "DEEPSEA_F050_PLATFORM_PROBE",
+          "DEEPSEA_F050_NATIVE_BRIDGE",
+          "DEEPSEA_F050_MODEL_COPY",
+          "DEEPSEA_F050_GENERATION_TURN"
+        ],
+        "contextualQaSpikeEvidence": {
+          "targetContentId": "species.carcharhinus-perezi",
+          "modelRawfile": "g1/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+          "modelBytes": 491400032,
+          "minimumTurns": 3,
+          "minimumAnswerCharacters": 12,
+          "platformPattern": "DEEPSEA_F050_PLATFORM_PROBE \\{\\\"naturalLanguage\\\":(true|false),\\\"localChatModel\\\":(true|false),\\\"cannLlmEngine\\\":(true|false),\\\"generateAiLlm\\\":(true|false),\\\"initialized\\\":(true|false),\\\"questionSegments\\\":([0-9]+),\\\"firstFollowupSegments\\\":([0-9]+),\\\"secondFollowupSegments\\\":([0-9]+),\\\"elapsedMs\\\":([0-9]+),\\\"failure\\\":\\\"([a-z-]+)\\\"\\}",
+          "copyPattern": "DEEPSEA_F050_MODEL_COPY object=([a-z0-9.-]+) rawfile=([^\\s]+) bytes=([0-9]+) elapsedMs=([0-9]+) reused=(true|false)",
+          "turnPattern": "DEEPSEA_F050_GENERATION_TURN object=([a-z0-9.-]+) turn=([0-9]+) contextMessages=([0-9]+) answerChars=([0-9]+) promptTokens=([0-9]+) generatedTokens=([0-9]+) elapsedMs=([0-9]+) modelLoadMs=([0-9]+) rssBeforeBytes=([0-9]+) rssAfterBytes=([0-9]+) failure=([a-z-]+)",
+          "minimumQuestionSegments": 1,
+          "minimumFollowupSegments": 1
+        },
+        "offlineNetworkEvidence": {
+          "monitoredInterfaces": ["wlan0", "rmnet0"]
+        },
+        "forbiddenLogPatterns": [
+          "DEEPSEA_G0_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
+          "DEEPSEA_G1_(RESOURCE_ERROR|RENDER_EXIT|HANDSHAKE_ACK_FAILED|NATIVE_PROBE_FAILED)",
           "APP_CRASH",
           "cppcrash",
           "fatal signal",

@@ -12,6 +12,7 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const reviewStatuses = new Set(['approved-for-release', 'internal-only', 'pending-release-review']);
 const rightStates = new Set(['allowed', 'prohibited', 'unknown']);
 const assetTypes = new Set(['model', 'texture', 'image', 'sound', 'animation']);
+const taxonRanks = new Set(['species', 'genus', 'family', 'suborder']);
 const contentExtensions = new Set(['.glb', '.webp', '.png', '.ktx2']);
 
 function issue(code, subject, detail) {
@@ -114,7 +115,10 @@ export function validateRegistry(registry, options = {}) {
       speciesById.set(species.id, species);
     }
     requireText(species.scientificName, 'scientific-name-missing', subject, 'scientificName', issues);
-    requireText(species.taxonRank, 'taxon-rank-missing', subject, 'taxonRank', issues);
+    const hasTaxonRank = requireText(species.taxonRank, 'taxon-rank-missing', subject, 'taxonRank', issues);
+    if (hasTaxonRank && !taxonRanks.has(species.taxonRank)) {
+      issues.push(issue('taxon-rank-invalid', subject, `不支持的 taxonRank：${species.taxonRank}`));
+    }
     const authority = species.authorityTaxon;
     if (!isPlainObject(authority)) {
       issues.push(issue('authority-taxon-missing', subject, 'authorityTaxon 必填'));

@@ -14,12 +14,22 @@ DURATION_SECONDS="${DEEPSEA_REVIEW_DURATION_SECONDS:-13}"
 READY_WAIT_SECONDS="${DEEPSEA_REVIEW_READY_WAIT_SECONDS:-20}"
 ARTIFACT_ROOT="${DEEPSEA_REVIEW_ARTIFACT_ROOT:-$ROOT/artifacts/device-reviews}"
 EXPECTED_DEVICE_NAME="HUAWEI Mate 60 Pro"
-READY_TEXT="10 种生物均已产生可测三维运动"
+READY_TEXT=""
+REVIEW_FLOW=""
 
-if [[ "$FEATURE_ID" != "F-003" ]]; then
-  echo "当前只支持 F-003 真机连续画面评审：$FEATURE_ID" >&2
-  exit 2
-fi
+case "$FEATURE_ID" in
+  F-003)
+    REVIEW_FLOW="settled-scene"
+    READY_TEXT="10 种生物均已产生可测三维运动"
+    ;;
+  F-031)
+    REVIEW_FLOW="light-shallows-arrival"
+    ;;
+  *)
+    echo "当前只支持 F-003 或 F-031 真机连续画面评审：$FEATURE_ID" >&2
+    exit 2
+    ;;
+esac
 
 if [[ -z "$HDC_TARGET" ]]; then
   echo "真机评审必须显式设置 DEEPSEA_HDC_TARGET；不会使用默认模拟器。" >&2
@@ -66,13 +76,14 @@ fi
 DEVICE_NAME="$("$HDC" -t "$HDC_TARGET" shell param get const.product.name 2>/dev/null | \
   tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
 if [[ "$DEVICE_NAME" != "$EXPECTED_DEVICE_NAME" ]]; then
-  echo "F-003 评审要求 ${EXPECTED_DEVICE_NAME}，当前目标识别为：${DEVICE_NAME:-未知设备}" >&2
+  echo "真机评审要求 ${EXPECTED_DEVICE_NAME}，当前目标识别为：${DEVICE_NAME:-未知设备}" >&2
   exit 2
 fi
 
-RUN_ID="$(date '+%Y%m%d-%H%M%S')-f003"
+FEATURE_SLUG="$(printf '%s' "$FEATURE_ID" | tr '[:upper:]' '[:lower:]')"
+RUN_ID="$(date '+%Y%m%d-%H%M%S')-${FEATURE_SLUG}"
 RUN_DIR="$ARTIFACT_ROOT/$RUN_ID"
-RECORDING_NAME="deepsea-f003-review-${RUN_ID}.mp4"
+RECORDING_NAME="deepsea-${FEATURE_SLUG}-review-${RUN_ID}.mp4"
 REMOTE_LAYOUT="/data/local/tmp/deepsea-${RUN_ID}-ready.json"
 REMOTE_VIDEO="/data/local/tmp/$RECORDING_NAME"
 LOCAL_VIDEO="$RUN_DIR/review.mp4"
@@ -93,8 +104,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-printf 'feature=%s\nhdc_target=%s\ndevice=%s\nduration_seconds=%s\n' \
-  "$FEATURE_ID" "$HDC_TARGET" "$DEVICE_NAME" "$DURATION_SECONDS" \
+printf 'feature=%s\nreview_flow=%s\nhdc_target=%s\ndevice=%s\nduration_seconds=%s\n' \
+  "$FEATURE_ID" "$REVIEW_FLOW" "$HDC_TARGET" "$DEVICE_NAME" "$DURATION_SECONDS" \
   > "$RUN_DIR/environment.txt"
 git -C "$ROOT" -c core.quotepath=false status --short > "$RUN_DIR/git-status.txt"
 
@@ -105,24 +116,101 @@ echo "正在目标真机启动 DeepSea：${DEVICE_NAME}（${HDC_TARGET}）"
   "aa start -a '$ABILITY_NAME' -b '$BUNDLE_NAME' -m '$MODULE_NAME'" \
   >> "$RUN_DIR/app-start.log" 2>&1
 
-deadline=$((SECONDS + READY_WAIT_SECONDS))
-ready=false
-while (( SECONDS < deadline )); do
+capture_ready_layout() {
   "$HDC" -t "$HDC_TARGET" shell \
     "uitest dumpLayout -p '$REMOTE_LAYOUT' -b '$BUNDLE_NAME'" \
     > "$RUN_DIR/ready-command.log" 2>&1 || true
   "$HDC" -t "$HDC_TARGET" file recv "$REMOTE_LAYOUT" "$RUN_DIR/ready.json" \
     >> "$RUN_DIR/ready-command.log" 2>&1 || true
-  if [[ -s "$RUN_DIR/ready.json" ]] && grep -Fq -- "$READY_TEXT" "$RUN_DIR/ready.json"; then
-    ready=true
-    break
-  fi
-  sleep 1
-done
+}
 
-if [[ "$ready" != true ]]; then
-  echo "页面在 ${READY_WAIT_SECONDS} 秒内没有达到 F-003 运动就绪语义；不录制无效画面。" >&2
-  exit 1
+wait_for_ready_text() {
+  local expected_text="$1"
+  local deadline=$((SECONDS + READY_WAIT_SECONDS))
+  while (( SECONDS < deadline )); do
+    capture_ready_layout
+    if [[ -s "$RUN_DIR/ready.json" ]] && grep -Fq -- "$expected_text" "$RUN_DIR/ready.json"; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+component_center() {
+  local component_id="$1"
+  node -e '
+    const fs = require("fs");
+    const [layoutPath, id] = process.argv.slice(1);
+    const root = JSON.parse(fs.readFileSync(layoutPath, "utf8"));
+    let bounds = "";
+    const visit = (node) => {
+      if (!node || bounds) return;
+      if (node.attributes?.id === id) bounds = node.attributes.bounds ?? "";
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(root);
+    const match = bounds.match(/^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$/);
+    if (!match) process.exit(1);
+    const [, left, top, right, bottom] = match.map(Number);
+    process.stdout.write(`${Math.floor((left + right) / 2)} ${Math.floor((top + bottom) / 2)}`);
+  ' "$RUN_DIR/ready.json" "$component_id"
+}
+
+wait_for_component_center() {
+  local component_id="$1"
+  local deadline=$((SECONDS + READY_WAIT_SECONDS))
+  local center=""
+  while (( SECONDS < deadline )); do
+    capture_ready_layout
+    center="$(component_center "$component_id" 2>/dev/null || true)"
+    if [[ "$center" =~ ^[0-9]+[[:space:]][0-9]+$ ]]; then
+      printf '%s' "$center"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+display_size() {
+  node -e '
+    const fs = require("fs");
+    const root = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    const bounds = root.attributes?.bounds ?? "";
+    const match = bounds.match(/^\[0,0\]\[(\d+),(\d+)\]$/);
+    if (!match) process.exit(1);
+    process.stdout.write(`${match[1]} ${match[2]}`);
+  ' "$RUN_DIR/ready.json"
+}
+
+if [[ "$REVIEW_FLOW" == "light-shallows-arrival" ]]; then
+  replay_center="$(wait_for_component_center 'deepsea-f010-replay' || true)"
+  if [[ ! "$replay_center" =~ ^[0-9]+[[:space:]][0-9]+$ ]]; then
+    echo "F-031 评审缺少可点击的首次下潜重播入口。" >&2
+    exit 1
+  fi
+  "$HDC" -t "$HDC_TARGET" shell "uitest uiInput click $replay_center" \
+    > "$RUN_DIR/arrival-replay.log" 2>&1
+  READY_TEXT="光之浅海初始留白已就绪"
+  if ! wait_for_ready_text "$READY_TEXT"; then
+    echo "F-031 重播后未进入光之浅海留白；不录制无效画面。" >&2
+    exit 1
+  fi
+  arrival_display="$(display_size 2>/dev/null || true)"
+  if [[ ! "$arrival_display" =~ ^[0-9]+[[:space:]][0-9]+$ ]]; then
+    echo "F-031 评审无法读取设备显示尺寸。" >&2
+    exit 1
+  fi
+  read -r display_width display_height <<< "$arrival_display"
+  descent_x=$((display_width / 2))
+  descent_start_y=$((display_height * 31 / 100))
+  descent_end_y=$((display_height * 73 / 100))
+else
+  if ! wait_for_ready_text "$READY_TEXT"; then
+    echo "页面在 ${READY_WAIT_SECONDS} 秒内没有达到 ${FEATURE_ID} 所需语义“${READY_TEXT}”；不录制无效画面。" >&2
+    exit 1
+  fi
 fi
 
 echo "正在录制 ${DURATION_SECONDS} 秒真机竖屏连续画面……"
@@ -130,11 +218,29 @@ echo "正在录制 ${DURATION_SECONDS} 秒真机竖屏连续画面……"
   "aa start -b com.huawei.hmos.screenrecorder -a com.huawei.hmos.screenrecorder.ServiceExtAbility --ps 'CustomizedFileName' '$RECORDING_NAME'" \
   > "$RUN_DIR/record-start.log" 2>&1
 RECORDING_STARTED=true
+
+if [[ "$REVIEW_FLOW" == "light-shallows-arrival" ]]; then
+  # 先保留一小段安静留白，再以与 F-031 真机用例相同的比例真实下潜。
+  sleep 1
+  "$HDC" -t "$HDC_TARGET" shell \
+    "uitest uiInput drag $descent_x $descent_start_y $descent_x $descent_end_y 900" \
+    > "$RUN_DIR/arrival-descent.log" 2>&1
+fi
+
 sleep "$DURATION_SECONDS"
 "$HDC" -t "$HDC_TARGET" shell \
   'aa start -b com.huawei.hmos.screenrecorder -a com.huawei.hmos.screenrecorder.ServiceExtAbility' \
   > "$RUN_DIR/record-stop.log" 2>&1
 RECORDING_STARTED=false
+
+if [[ "$REVIEW_FLOW" == "light-shallows-arrival" ]]; then
+  READY_TEXT="光之浅海生态已汇入"
+  if ! wait_for_ready_text "$READY_TEXT"; then
+    echo "F-031 录制后未进入稳定生态；拒绝归档无效到达视频。" >&2
+    exit 1
+  fi
+  cp "$RUN_DIR/ready.json" "$RUN_DIR/f031-settled.json"
+fi
 
 media_uri=""
 for _ in 1 2 3 4 5 6 7 8; do

@@ -5,13 +5,15 @@
 <!-- harness:current-start -->
 ## 当前焦点
 
-- 当前功能：`F-050` — 离线端侧情境问答可行性门禁。
-- 状态：`planned`；F-001/F-006 已验证，按注册表是当前依赖就绪的最高优先级项。先只读取其产品 seam、现有离线内容登记与目标设备能力，形成真机 Spike 或明确降级决策；不把通用聊天入口接进产品。
-- 最近验证：2026-07-22 — `DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-042` 在 Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117/API 23）通过：宿主 Hypium 9/9、ArkXTest 8/8、运动探针 160→279、运行证据契约通过。用户从真实观察卡主动打开 `species.carcharhinus-perezi` 的随包科学资料，学名、典型深度、来源、更新时间、审核状态、策展边界与离线出处链接均由 renderer 回执和日志确认；关闭后回到同一 card，view 27→27。证据在 `artifacts/test-runs/20260722-220051-feature-F-042/`。
-- 工程与目标：`app/` 为 ArkTS Empty Ability；`runtimeOS=HarmonyOS`、目标 API 24、兼容 API 23。用户已把当前实体目标更换为另一台 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23，HDC `FMRGK24522000171`）；旧 ALN-AL80 的通过结果只保留为历史回归证据，不代表新机验收。`Pura 90` 模拟器只用于工程链路，不是图形性能目标。
-- 开发运行器：`build`、`dev` 与设备测试均先调用 `scripts/build-web.sh` 刷新 ArkWeb bundle，再构建 HAP；当前所有验收命令必须显式设置 `DEEPSEA_HDC_TARGET=FMRGK24522000171`。`./run.sh review F-003` 还会拒绝模拟器与非 Mate 60 Pro，并归档 10–15 秒系统录屏到 `artifacts/device-reviews/`。
-- 鸿蒙调研入口：项目 skill 为 `.agents/skills/harmonyos-research/`，用于 ArkTS、HarmonyOS API、官方 Samples/Codelabs、OpenHarmony 底层资料与优秀开源实现的版本化检索；关键结论仍须进入编译或真机验证。
-- 下一步：开始 `F-050` 的最小真机可行性 Spike；先核对目标设备可用的端侧推理能力、离线模型/权限边界和 F-006 内容契约，再决定是否能进入 F-051。F-004 在核心功能完成后、F-081 自动品质适配前恢复处理。
+- 当前功能：`F-021` — 从当前深度展开的全海洋深度切片；已实现，等待统一视觉验收。
+- 状态：2026-07-24 — 手机 HDC 目标不可用时按用户明确策略回退 Pura 90 模拟器。完整 `./run.sh test feature F-021` 以 `DEEPSEA_HDC_TARGET=127.0.0.1:5555 DEEPSEA_ALLOW_SIMULATOR_FEATURE=1` 通过，工件 `artifacts/test-runs/20260724-095932-simulator-feature-F-021/` 标记 `test_target_kind=simulator`、`physical_device_evidence=false`；ArkXTest 1/1、运动探针和 F-021 运行证据契约通过。后续修正原生回归锚点吞触摸、返回按钮动态坐标和切片焦点释放后，重建 HAP 并直接运行同一 ArkXTest 仍 1/1 通过，日志依序记录打开、完整剖面浏览和原处返回且无 `aria-hidden` 焦点告警。真机恢复后需补同一回归；视觉评审已排入统一队列，未批准前不标 `verified`。用户要求只允许 F-050–F-053 离线能力后置。功能注册表已恢复其余 deferred 条目为 planned，并将候选限定为 planned，避免已实现的视觉待审条目反复占用调度。
+- F-011 已完成：2026-07-23 — 新增纯 ArkTS 四带首潜路线（0–6000m 连续、建议 8–10 分钟、每带可停留），复用已验证的 F-031–F-034 真实 Three.js 转场，不引入进度条、任务、奖励或强制镜头。`DEEPSEA_HDC_TARGET=FMRGK24522000171 ./run.sh test feature F-011` 在 HUAWEI Mate 60 Pro（ALN-AL00，HarmonyOS 6.1.0.117 / API 23）通过，工件 `artifacts/test-runs/20260723-190251-feature-F-011/`：Hypium 18/18、ArkXTest 1/1；四次真实纵向手势在 3416 / 16605 / 30234 / 44076ms 依次到达浅海／暮光／午夜／深渊。快速 44076ms 完成被明确记录为 `shorter-than-target`，证明目标时长是观察建议而非等待门槛；路线层 camera/task/reward directives 均为 0，各带渲染器的三类强制控制写入也均为 0。
+- 路线与发布边界：F-073 不再依赖延期语音，仍验证所有已实现核心路径的零预授权；F-080/F-090 从本轮核心资源和闭环中排除 F-050–F-053 的延期问答，F-091 改为内部竞赛资格与未来公开发布资格分离。专项视觉验收继续统一排队但不阻断实现；`verified` 仍必须等待用户视觉批准。
+- F-013 已完成：与 F-010 首潜重播隔离，新增当前稳定观察域的临时操作提示会话；在暮光漂流的真实横向拖动、纵向拖动和生命点选依序完成，纵向动作被提示会话消费，未进入午夜。Mate 60 Pro 的 `artifacts/test-runs/20260723-194437-feature-F-013/` 通过：Hypium 19/19、ArkXTest 1/1，视觉评审已排入统一队列。
+- F-020 已完成：新增纯 ArkTS 会话态连续深度导航、application renderer port、ArkWeb adapter 与独立 composition；每一带只在真实 settled 回调后记录本次会话已抵达状态，深度仪只提供连续深度语义，不创建航迹、不重置 F-010。Mate 60 Pro（HDC `FMRGK24522000171`）的直接 ArkXTest 通过：`artifacts/test-runs/20260723-210000-manual-F-020/ui-test.log` 为 1/1，`hilog-ui-test.log` 记录四带依次到达、深渊→暮光重访、生态重新进入、再次展开／收起和零自动镜头／选择写入。视觉评审已排入统一队列。
+- F-021 实现：新增探索 feature 的纯 ArkTS 深度切片会话、use case/renderer port、ArkWeb adapter 与 composition；入口仅为已展开 F-020 内的当前带节点，切片浏览保持原 scene、zone、view revision、yaw 与距离，关闭时精确返回。`node --check app/web/arkweb-g1/src/main.js`、`./run.sh check`、ohosTest HAP 构建与 `./run.sh test quick` 均通过；完整模拟器功能回归见上述 `20260724-095932-simulator-feature-F-021/`。
+- 当前基线：此前 `./run.sh build`、`./run.sh test quick`、`scripts/test-test-harness.sh`、F-011 与 F-013 真机全链路均通过；F-020 的签名 HAP 构建和直接真机 ArkXTest 已通过，完成归档后 `./run.sh check` 也通过。实体目标保持 HDC `FMRGK24522000171`；目标在线时用真机，否则按用户策略用模拟器并明确标记证据边界。
+- 下一步：注册表当前候选为 `F-060`（自动形成的非收集式深境航迹）：其 `F-020` 依赖已具备 development readiness 且进入统一视觉队列，`F-041` 已验证。先读取 F-060 的 PRD/CONTEXT seam 并运行已有基线，再只实现该垂直切片；F-004 性能优化继续按用户指令后置。手机恢复可用时补 F-021 的真实首潜→环视→深度仪当前带→全海洋剖面拖动→原处返回，视觉审批继续统一排队且不阻塞下一 feature。
 <!-- harness:current-end -->
 
 ## 阻塞项与待定决策
@@ -19,6 +21,8 @@
 - 当前 ALN-AL00 已分别通过 F-002/G0（`20260721-165009`）与 F-003/G1（`20260721-171325`）；若最终答辩机再次更换，两项都必须在新机复跑，当前 `phone_all_arm` 模拟器仍只用于工程链路验证。
 - 首版三维性能预算仍必须在 `F-004` 用代表性黄金切片验证，不能由 G0 的短时诊断 fps、模拟器或桌面帧率外推；但依据用户 2026-07-22 的直接指令，性能优化后置到核心功能完成之后。
 - G1 已是经用户确认路线的实时三维基座，但最远背景仍使用导演图维持单一竖屏镜头的珊瑚密度，不证明任意自由镜头或四带完整大场景有同等细节。当前骨骼鲨鱼已跑通近景技术路线，但为 CC BY-NC 内部竞赛资产；发布前必须采购授权或等价替换。6 种低面数 OceanViz 鱼仍只有 346–787 源 triangles，其余 OceanViz 生物和海扇按 EUPL-1.2 保留固定源 commit、源入口与派生记录。
+- F-020 的 `./run.sh test feature F-020` 包装器曾在宿主 Hypium 报告 20/20 后被 DevEco Previewer 命令管道卡住；这不是产品或真机用例失败，已改用签名 HAP + 固定实体目标的直接 ArkXTest 取得 1/1 证据。后续需要单独修复该 harness 收尾问题，但它不阻塞 F-021。
+- F-021 尚待补充当前目标真机的同一回归；目标在线且已解锁时优先真机，否则按用户策略回退 Pura 90，并将工件明确标为 simulator，不能替代真机或视觉验收。
 
 ## 已验证基线
 
@@ -28,6 +32,10 @@
 
 ## 最近节点
 
+- 2026-07-23 — F-020 连续深度仪与主生态带重访完成：建立只保留本次进程已抵达带的导航会话，真实四带 settled 后才开放右缘深度仪；深渊静域中选择暮光漂流会直接切换已加载的真实 Three.js 系统、重新进入暮光生态且不重放首潜。Mate 60 Pro 的签名 HAP 直接 ArkXTest 通过（1/1）：86m／620m／1680m／4820m 均依序落账，`abyssal-stillness → twilight-drift` 保持 `visited=4`，相机和自动选择写入均为 0，随后能够再次展开／收起。`ui-test.log`、`hilog-ui-test.log` 和 1260×2720 真机截图归档于 `artifacts/test-runs/20260723-210000-manual-F-020/`；视觉审批排入 `v1-unified-visual-review`，焦点切换至 F-021。
+- 2026-07-23 — F-013 当前观察域操作提示重播完成：新增 journey 的纯 ArkTS 提示会话、application contract/use case、ArkWeb renderer adapter 与独立 composition，不复用会重置浅海的 F-010。Mate 60 Pro 的 `artifacts/test-runs/20260723-194437-feature-F-013/` 通过：Hypium 19/19、ArkXTest 1/1；真实进入并稳定停留暮光漂流后，从可见“设置 · 操作提示”依序完成环视、被提示会话消费的纵向手势与玻璃乌贼点选。日志精确记录 `orbit → descend → focus → completed`，禁止的 F-033 午夜入口不存在，仍为暮光漂流。视觉评审排入 `v1-unified-visual-review`，焦点切换至 F-020。
+- 2026-07-23 — F-011 四带引导式首潜完成：新增 journey 的纯 ArkTS 领域路线、application contract/use case 与无外部 adapter 的 composition；首次有效下潜后才启动，四个生态带各自在真实稳定事件后严格按顺序落账。Mate 60 Pro 的 `artifacts/test-runs/20260723-190251-feature-F-011/` 通过：Hypium 18/18、ArkXTest 1/1、真实 UI 四次竖向手势 62.832 秒完成；路线深度严格为 0–200／200–1000／1000–4000／4000–6000m，建议 480000–600000ms，实际 44076ms 被接受为非强制的 `shorter-than-target`，相机／任务／奖励路线指令全为 0。视觉评审排入 `v1-unified-visual-review`，焦点切换至 F-013。
+- 2026-07-23 — F-034 深渊静域完成：修复两个已被真机证实的合同边界（环境现象不能伪装为生态对象／镜头目标；全局光影没有对象目标）以及慢粒子包装对象访问错误；`./run.sh build`、`./run.sh check`、`./run.sh test quick`、Three.js 地形烟测和 Mate 60 Pro F-034 全链路均通过。工件 `artifacts/test-runs/20260723-184423-feature-F-034/` 记录第四次真实下潜 351px、5605ms、2 种／3 个生命体／7 个地形主体、三类强制控制为 0，并验证鲨形剪影与压力脊的完整观察—科学资料路径；视觉审批仍排队，焦点切换至 F-011。
 - 2026-07-15 — 建立并验证长周期 harness：功能注册表、恢复 Hook、状态契约与本地 Git 工作流。详细实现历史以 Git 为准。
 - 2026-07-16 — F-001 完成 ArkTS 工程、HDC 部署和一次性模拟器生命周期验证；模拟器按用户要求保持关闭。
 - 2026-07-16 — 收敛运行文档职责：根 `AGENTS.md` 保留导航与约束，`scripts/AGENTS.md` 管理脚本局部规则，`docs/开发运行手册.md` 记录已验证环境与人工操作。
