@@ -2,8 +2,8 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "registryId": "deepsea.shallows-content",
-  "contentVersion": "2026-07-22",
-  "updatedAt": "2026-07-22",
+  "contentVersion": "2026-07-23",
+  "updatedAt": "2026-07-23",
   "sources": [
     {
       "id": "source.worms.lates-calcarifer",
@@ -96,11 +96,83 @@
       "runtimeDependency": false
     },
     {
+      "id": "source.worms.cranchiidae",
+      "kind": "taxonomy-authority",
+      "title": "WoRMS: Cranchiidae Prosch, 1849",
+      "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=11774",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.mbari.glass-squid",
+      "kind": "species-fact-summary",
+      "title": "MBARI: Glass squid",
+      "url": "https://www.mbari.org/animal/glass-squid/",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.worms.salpidae",
+      "kind": "taxonomy-authority",
+      "title": "WoRMS: Salpidae Lahille, 1888",
+      "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=137217",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.mbari.salp-context",
+      "kind": "species-fact-summary",
+      "title": "MBARI Deep-Sea Guide: Thaliacea / Salpida",
+      "url": "https://dsg.mbari.org/dsg/browsetree/concept/Thaliacea",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.worms.hyperiidea",
+      "kind": "taxonomy-authority",
+      "title": "WoRMS: Hyperiidea H. Milne Edwards, 1830",
+      "url": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1205",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.mbari.vampire-squid",
+      "kind": "species-fact-summary",
+      "title": "MBARI: Vampire squid",
+      "url": "https://www.mbari.org/animal/vampire-squid/",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.mbari.bioluminescence-project",
+      "kind": "ecosystem-fact-summary",
+      "title": "MBARI: Bioluminescence and Fluorescence",
+      "url": "https://www.mbari.org/project/bioluminescence-and-fluorescence/",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
+      "id": "source.noaa.abyssal-plain",
+      "kind": "ecosystem-fact-summary",
+      "title": "NOAA Ocean Exploration: Ocean floor features",
+      "url": "https://prod-01-alb-www-noaa.woc.noaa.gov/education/resource-collections/ocean-coasts/ocean-floor-features",
+      "accessedAt": "2026-07-23",
+      "authoritative": true,
+      "runtimeDependency": false
+    },
+    {
       "id": "source.deepsea.project-authored",
       "kind": "project-authored",
       "title": "DeepSea project-authored visual and motion material",
       "repositoryPath": "app/web/arkweb-g1/ASSETS.md",
-      "accessedAt": "2026-07-22",
+      "accessedAt": "2026-07-23",
       "authoritative": true,
       "runtimeDependency": false
     },
@@ -229,6 +301,62 @@
       "contentVersion": "2026-07-22",
       "acquiredAt": "2026-07-21",
       "review": { "status": "pending-release-review", "reviewedAt": "2026-07-22", "reviewer": "DeepSea content backlog" }
+    },
+    {
+      "id": "species.cranchiidae",
+      "scientificName": "Cranchiidae",
+      "taxonRank": "family",
+      "authorityTaxon": { "sourceId": "source.worms.cranchiidae", "identifier": "AphiaID:11774", "verified": true },
+      "chineseName": { "value": "玻璃乌贼科", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [
+        { "id": "fact.cranchiidae.identity", "field": "identity", "value": "Cranchiidae Prosch, 1849", "sourceIds": ["source.worms.cranchiidae"] },
+        { "id": "fact.cranchiidae.midwater-context", "field": "midwater-context", "value": "MBARI 将玻璃乌贼描述为以暮光（中层）水体为主的类群，并列出海面至 2,000 m 的范围。", "sourceIds": ["source.mbari.glass-squid"] }
+      ],
+      "contentVersion": "2026-07-23",
+      "acquiredAt": "2026-07-23",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-23", "reviewer": "DeepSea internal competition review" }
+    },
+    {
+      "id": "species.salpidae",
+      "scientificName": "Salpidae",
+      "taxonRank": "family",
+      "authorityTaxon": { "sourceId": "source.worms.salpidae", "identifier": "AphiaID:137217", "verified": true },
+      "chineseName": { "value": "海樽科", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [
+        { "id": "fact.salpidae.identity", "field": "identity", "value": "Salpidae Lahille, 1888", "sourceIds": ["source.worms.salpidae"] },
+        { "id": "fact.salpidae.editorial-chain-boundary", "field": "editorial-chain-boundary", "value": "“海樽生命链”是对 Salpidae 的策展化群体展示，不表示单一物种、链长或现场丰度实测。", "sourceIds": ["source.mbari.salp-context", "source.deepsea.project-authored"] }
+      ],
+      "contentVersion": "2026-07-23",
+      "acquiredAt": "2026-07-23",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-23", "reviewer": "DeepSea internal competition review" }
+    },
+    {
+      "id": "species.hyperiidea",
+      "scientificName": "Hyperiidea",
+      "taxonRank": "suborder",
+      "authorityTaxon": { "sourceId": "source.worms.hyperiidea", "identifier": "AphiaID:1205", "verified": true },
+      "chineseName": { "value": "端足类漂流", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [
+        { "id": "fact.hyperiidea.identity", "field": "identity", "value": "Hyperiidea H. Milne Edwards, 1830", "sourceIds": ["source.worms.hyperiidea"] },
+        { "id": "fact.hyperiidea.editorial-boundary", "field": "editorial-boundary", "value": "“透明端足类漂流”是策展化类群展示，不对应单一物种、位置或密度实测。", "sourceIds": ["source.deepsea.project-authored"] }
+      ],
+      "contentVersion": "2026-07-23",
+      "acquiredAt": "2026-07-23",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-23", "reviewer": "DeepSea internal competition review" }
+    },
+    {
+      "id": "species.vampyroteuthis-infernalis",
+      "scientificName": "Vampyroteuthis infernalis",
+      "taxonRank": "species",
+      "authorityTaxon": { "sourceId": "source.mbari.vampire-squid", "identifier": "MBARI-vampire-squid-reference", "verified": false },
+      "chineseName": { "value": "幽灵蛸（参考语境）", "sourceId": "source.deepsea.editorial-provisional", "verified": false },
+      "facts": [
+        { "id": "fact.vampyroteuthis-infernalis.midwater-context", "field": "midwater-depth-context", "value": "MBARI 资料页列为约 600–900m 的中层及低氧水体；午夜流域当前 GLB 不是该物种识别。", "sourceIds": ["source.mbari.vampire-squid"] },
+        { "id": "fact.vampyroteuthis-infernalis.editorial-boundary", "field": "editorial-boundary", "value": "“深水头足类剪影”是以现有骨骼 PBR GLB 构成的策展化轮廓，不表示该物种的外形、位置、深度或行为实测。", "sourceIds": ["source.deepsea.project-authored", "source.mbari.vampire-squid"] }
+      ],
+      "contentVersion": "2026-07-23",
+      "acquiredAt": "2026-07-23",
+      "review": { "status": "internal-only", "reviewedAt": "2026-07-23", "reviewer": "DeepSea internal competition review" }
     }
   ],
   "assets": [

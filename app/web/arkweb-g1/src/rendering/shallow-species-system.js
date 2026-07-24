@@ -465,6 +465,64 @@ function updateEcologyOffset(entity, time, delta) {
   ecology.offset.z = THREE.MathUtils.clamp(ecology.offset.z, -ECOLOGY_OFFSET_LIMITS.z, ECOLOGY_OFFSET_LIMITS.z);
 }
 
+/**
+ * F-031 只改写真实渲染实体的入场呈现，不改 route、mixer 或 camera。主角在
+ * 留白阶段保留远处剪影，其他生物从画面边缘以不同节奏进入；到达完成后所有
+ * 实体恢复其既有的真实游动路线与 PBR/骨骼动画。
+ */
+function arrivalRevealForEntity(entity, progress) {
+  const speciesOrder = SHALLOW_SPECIES.findIndex((species) => species.id === entity.species.id);
+  const ordinal = Math.max(0, speciesOrder) * 3 + entity.index;
+  const start = entity.species.hero ? 0 : 0.08 + (ordinal % 8) * 0.075;
+  const end = entity.species.hero ? 0.44 : Math.min(0.96, start + 0.42 + (ordinal % 3) * 0.055);
+  const bloom = THREE.MathUtils.smoothstep(progress, start, end);
+  return entity.species.hero ? 0.14 + bloom * 0.86 : bloom;
+}
+
+function arrivalInflowOffset(species, index) {
+  if (species.hero) return new THREE.Vector3(-0.16, 0.18, -2.05);
+  const side = deterministicUnit(species.id.length * 173, index + 1) >= 0.5 ? 1 : -1;
+  return new THREE.Vector3(
+    side * (1.7 + deterministicUnit(species.id.length * 97, index + 3) * 0.78),
+    (deterministicUnit(species.id.length * 67, index + 5) - 0.5) * 0.55,
+    0.56 + deterministicUnit(species.id.length * 43, index + 7) * 0.82
+  );
+}
+
+function setMaterialArrivalOpacity(material, reveal) {
+  if (!material) return;
+  const baseOpacity = material.userData.arrivalBaseOpacity ?? material.opacity ?? 1;
+  const baseTransparent = material.userData.arrivalBaseTransparent ?? material.transparent;
+  const baseDepthWrite = material.userData.arrivalBaseDepthWrite ?? material.depthWrite;
+  material.userData.arrivalBaseOpacity = baseOpacity;
+  material.userData.arrivalBaseTransparent = baseTransparent;
+  material.userData.arrivalBaseDepthWrite = baseDepthWrite;
+  const opacity = THREE.MathUtils.clamp(baseOpacity * reveal, 0, baseOpacity);
+  const transparent = baseTransparent || opacity < baseOpacity - 0.004;
+  const depthWrite = baseDepthWrite && opacity > 0.92;
+  if (material.transparent !== transparent || material.depthWrite !== depthWrite) {
+    material.transparent = transparent;
+    material.depthWrite = depthWrite;
+    material.needsUpdate = true;
+  }
+  material.opacity = opacity;
+}
+
+function applyArrivalPresentation(entity, progress) {
+  const reveal = arrivalRevealForEntity(entity, progress);
+  entity.arrival.reveal = reveal;
+  entity.arrival.offset.copy(entity.arrival.inflowOffset).multiplyScalar(1 - reveal);
+  entity.node.visible = reveal > 0.018;
+  entity.materials.forEach((material) => setMaterialArrivalOpacity(material, reveal));
+  if (entity.arrival.baseScale) {
+    entity.node.scale.copy(entity.arrival.baseScale).multiplyScalar(0.72 + reveal * 0.28);
+  }
+}
+
+function isArrivalVisible(entity) {
+  return entity.node.visible && entity.arrival.reveal >= 0.08;
+}
+
 function makeEntity(species, index, visual, materialOrMaterials, mixer) {
   const node = new THREE.Group();
   node.name = `${species.id}-${index + 1}`;
@@ -524,6 +582,12 @@ function makeEntity(species, index, visual, materialOrMaterials, mixer) {
       expiresAt: 0,
       commandCount: 0,
       lastDirectiveId: ''
+    },
+    arrival: {
+      reveal: 1,
+      offset: new THREE.Vector3(),
+      inflowOffset: new THREE.Vector3(),
+      baseScale: null
     }
   };
 }
@@ -557,8 +621,16 @@ function sampleRoute(entity, time, offset, target) {
 
 export async function loadShallowSpeciesSystem({ scene, camera, loader, textureLoader }) {
   const catalogReport = validateShallowSpeciesCatalog();
+  // 与浅海栖息地一样，鱼群必须作为一个真实渲染单元进入/退出跨带转场。
+  // 子节点仍保留各自的游姿和 F-031 入场显隐，但根节点负责跨生态带的整体可见性。
+  const root = new THREE.Group();
+  root.name = 'light-shallows-species-system';
+  scene.add(root);
   const entities = [];
   const intersectables = [];
+  const arrival = {
+    progress: 1
+  };
 
   await Promise.all(SHALLOW_SPECIES.map(async (species) => {
     const [gltf, textures] = await Promise.all([
@@ -639,10 +711,12 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         normalizedAnimatedModel?.normalizedDimensions ?? null;
       entity.elongationRatio = preparedGeometry?.elongationRatio ?? 0;
       entity.node.scale.setScalar(species.route.scale * (0.94 + index * 0.045));
+      entity.arrival.baseScale = entity.node.scale.clone();
+      entity.arrival.inflowOffset.copy(arrivalInflowOffset(species, index));
       entity.node.traverse((child) => {
         if (child.isMesh || child.isSkinnedMesh) intersectables.push(child);
       });
-      scene.add(entity.node);
+      root.add(entity.node);
       entities.push(entity);
     }
   }));
@@ -657,6 +731,7 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
   let previousTime = 0;
 
   return {
+    root,
     hero,
     intersectables,
     /**
@@ -702,9 +777,28 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         offsetLimits: { ...ECOLOGY_OFFSET_LIMITS }
       };
     },
+    /** F-031：接收统一的到达进度，实际位置/材质变化仍完全留在 Three.js adapter 内。 */
+    setArrivalProgress(progress) {
+      arrival.progress = THREE.MathUtils.clamp(progress, 0, 1);
+      entities.forEach((entity) => applyArrivalPresentation(entity, arrival.progress));
+    },
+    arrivalReport() {
+      const visible = entities.filter((entity) => {
+        if (!isArrivalVisible(entity)) return false;
+        const projected = entity.node.position.clone().project(camera);
+        return Math.abs(projected.x) <= 0.94 && Math.abs(projected.y) <= 0.9 &&
+          projected.z >= -1 && projected.z <= 1;
+      });
+      return {
+        progress: Number(arrival.progress.toFixed(4)),
+        visibleSpeciesCount: new Set(visible.map((entity) => entity.species.id)).size,
+        visibleIndividualCount: visible.length,
+        heroSilhouetteVisible: Boolean(hero && isArrivalVisible(hero))
+      };
+    },
     visibleCountForSpecies(speciesId) {
       return entities.filter((entity) => {
-        if (entity.species.id !== speciesId) return false;
+        if (entity.species.id !== speciesId || !isArrivalVisible(entity)) return false;
         const projected = entity.node.position.clone().project(camera);
         return Math.abs(projected.x) <= 0.92 && Math.abs(projected.y) <= 0.88 && projected.z >= -1 && projected.z <= 1;
       }).length;
@@ -717,6 +811,7 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
       if (!(viewportWidth > 0) || !(viewportHeight > 0)) return [];
       const closestBySpecies = new Map();
       entities.forEach((entity) => {
+        if (!isArrivalVisible(entity)) return;
         const projected = entity.node.position.clone().project(camera);
         if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1.08 || Math.abs(projected.y) > 1.08) return;
         const screenX = (projected.x * 0.5 + 0.5) * viewportWidth;
@@ -735,10 +830,32 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
       });
       return [...closestBySpecies.values()].sort((left, right) => left.proximity - right.proximity);
     },
+    /**
+     * 返回一个真实、当前在画面里的个体投影点，供无障碍 hit target 跟随实体。
+     * 这不是稳定坐标或 ArkTS 选择捷径；点击仍经过同一 object-hit 候选归属链路。
+     */
+    screenPointForSpecies(speciesId, viewportWidth, viewportHeight) {
+      if (!(viewportWidth > 0) || !(viewportHeight > 0)) return null;
+      let closest = null;
+      entities.forEach((entity) => {
+        if (entity.species.id !== speciesId || !isArrivalVisible(entity)) return;
+        const projected = entity.node.position.clone().project(camera);
+        if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.92 || Math.abs(projected.y) > 0.88) return;
+        const centerDistance = projected.x * projected.x + projected.y * projected.y;
+        if (closest === null || centerDistance < closest.centerDistance) {
+          closest = {
+            x: (projected.x * 0.5 + 0.5) * viewportWidth,
+            y: (-projected.y * 0.5 + 0.5) * viewportHeight,
+            centerDistance
+          };
+        }
+      });
+      return closest === null ? null : { x: closest.x, y: closest.y };
+    },
     /** 供短时聚焦读取的实时世界位置；不暴露 Entity 或 Object3D 到 ArkTS。 */
     representativePositionForSpecies(speciesId) {
       const visible = entities.filter((entity) => {
-        if (entity.species.id !== speciesId) return false;
+        if (entity.species.id !== speciesId || !isArrivalVisible(entity)) return false;
         const projected = entity.node.position.clone().project(camera);
         return projected.z >= -1 && projected.z <= 1;
       });
@@ -756,6 +873,9 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
         const routedTime = time + entity.ecology.routePhaseOffset;
         sampleRoute(entity, routedTime, 0, entity.position).add(entity.ecology.offset);
         sampleRoute(entity, routedTime, 0.018, entity.nextPosition).add(entity.ecology.offset);
+        applyArrivalPresentation(entity, arrival.progress);
+        entity.position.add(entity.arrival.offset);
+        entity.nextPosition.add(entity.arrival.offset);
         entity.tangent.subVectors(entity.nextPosition, entity.position).normalize();
         if (entity.species.kind === 'fish') {
           const horizontal = Math.hypot(entity.tangent.x, entity.tangent.z);
@@ -1008,6 +1128,16 @@ export async function loadShallowSpeciesSystem({ scene, camera, loader, textureL
           commandCount: entities.reduce((sum, entity) => sum + entity.ecology.commandCount, 0),
           heroRouteWriteCount: 0,
           offsetLimits: { ...ECOLOGY_OFFSET_LIMITS }
+        },
+        arrival: {
+          progress: Number(arrival.progress.toFixed(4)),
+          visibleSpeciesCount: new Set(entities.filter((entity) => {
+            if (!isArrivalVisible(entity)) return false;
+            const projected = entity.node.position.clone().project(camera);
+            return Math.abs(projected.x) <= 0.94 && Math.abs(projected.y) <= 0.9 &&
+              projected.z >= -1 && projected.z <= 1;
+          }).map((entity) => entity.species.id)).size,
+          heroSilhouetteVisible: Boolean(hero && isArrivalVisible(hero))
         },
         movingSpeciesCount: movingSpecies.size,
         visibleSpeciesCount: visibleSpecies.size,

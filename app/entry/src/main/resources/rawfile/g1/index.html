@@ -11,25 +11,86 @@
     <link rel="stylesheet" crossorigin href="./app.css">
   </head>
   <body>
-    <main id="shallows-root">
+    <main id="shallows-root" data-ecology-zone="light-shallows">
       <div class="reef-plate" aria-hidden="true"></div>
       <canvas id="ocean-canvas" aria-label="光之浅海实时观察场景"></canvas>
       <div class="water-optics" aria-hidden="true"></div>
       <div class="film-grain" aria-hidden="true"></div>
 
       <header class="zone-title">
-        <h1>光之浅海</h1>
-        <p class="depth-copy">86m</p>
+        <h1 id="zone-name">光之浅海</h1>
+        <p id="depth-copy" class="depth-copy">86m</p>
       </header>
 
-      <aside class="depth-rail" aria-label="当前深度 86 米">
+      <button id="depth-rail" class="depth-rail" type="button" aria-label="当前深度 86 米" aria-expanded="false" aria-disabled="true" disabled>
         <span class="rail-cap"></span>
         <span class="rail-line"></span>
         <span class="rail-glow"></span>
         <span class="rail-marker"></span>
         <span class="rail-line rail-line-bottom"></span>
         <span class="rail-cap rail-cap-bottom"></span>
-      </aside>
+      </button>
+
+      <section id="depth-navigation" class="depth-navigation" aria-live="polite" aria-label="连续深度仪" aria-hidden="true">
+        <p class="depth-navigation-kicker">沿深度重访</p>
+        <div class="depth-navigation-track" aria-label="已抵达的主生态带">
+          <button class="depth-navigation-node" type="button" data-depth-band="light-shallows">
+            <span class="depth-navigation-dot" aria-hidden="true"></span>
+            <span class="depth-navigation-copy"><b>光之浅海</b><em>86m</em></span>
+            <span class="depth-navigation-slice-entry">展开全海洋剖面</span>
+          </button>
+          <button class="depth-navigation-node" type="button" data-depth-band="twilight-drift">
+            <span class="depth-navigation-dot" aria-hidden="true"></span>
+            <span class="depth-navigation-copy"><b>暮光漂流</b><em>620m</em></span>
+            <span class="depth-navigation-slice-entry">展开全海洋剖面</span>
+          </button>
+          <button class="depth-navigation-node" type="button" data-depth-band="midnight-flow">
+            <span class="depth-navigation-dot" aria-hidden="true"></span>
+            <span class="depth-navigation-copy"><b>午夜流域</b><em>1680m</em></span>
+            <span class="depth-navigation-slice-entry">展开全海洋剖面</span>
+          </button>
+          <button class="depth-navigation-node" type="button" data-depth-band="abyssal-stillness">
+            <span class="depth-navigation-dot" aria-hidden="true"></span>
+            <span class="depth-navigation-copy"><b>深渊静域</b><em>4820m</em></span>
+            <span class="depth-navigation-slice-entry">展开全海洋剖面</span>
+          </button>
+        </div>
+        <button id="depth-navigation-dismiss" class="depth-navigation-dismiss" type="button">回到眼前</button>
+      </section>
+      <section id="depth-navigation-veil" class="depth-navigation-veil" aria-live="polite" aria-hidden="true">
+        <p id="depth-navigation-veil-copy">沿深度回到熟悉的海域</p>
+      </section>
+
+      <section id="depth-slice" class="depth-slice" aria-live="polite" aria-label="全海洋深度切片" aria-hidden="true">
+        <div class="depth-slice-haze" aria-hidden="true"></div>
+        <article class="depth-slice-panel">
+          <header class="depth-slice-header">
+            <div>
+              <p class="depth-slice-kicker">从此刻展开</p>
+              <h2>全海洋深度切片</h2>
+            </div>
+            <button id="depth-slice-dismiss" type="button">回到眼前海洋</button>
+          </header>
+          <p id="depth-slice-origin" class="depth-slice-origin"></p>
+          <div id="depth-slice-viewport" class="depth-slice-viewport" role="group" aria-label="沿完整深度剖面拖动浏览">
+            <div class="depth-slice-axis" aria-hidden="true">
+              <span class="depth-slice-axis-line"></span>
+              <span class="depth-slice-band depth-slice-band-light">光之浅海</span>
+              <span class="depth-slice-band depth-slice-band-twilight">暮光漂流</span>
+              <span class="depth-slice-band depth-slice-band-midnight">午夜流域</span>
+              <span class="depth-slice-band depth-slice-band-abyssal">深渊静域</span>
+              <span id="depth-slice-focus-marker" class="depth-slice-focus-marker"></span>
+            </div>
+            <div class="depth-slice-lines">
+              <p><span>光照</span><b id="depth-slice-light"></b></p>
+              <p><span>压力</span><b id="depth-slice-pressure"></b></p>
+              <p><span>生命现象</span><b id="depth-slice-life"></b></p>
+            </div>
+          </div>
+          <p id="depth-slice-focus" class="depth-slice-focus"></p>
+          <p class="depth-slice-disclaimer">典型深度关系 · 非实时海况或场景测量</p>
+        </article>
+      </section>
 
       <section id="first-descent-guide" class="first-descent-guide" aria-live="polite" aria-label="首次下潜提示">
         <div class="first-descent-haze" aria-hidden="true"></div>
@@ -40,10 +101,23 @@
         <p>轻轻向下，潜入光里</p>
       </section>
 
-      <p class="gesture-copy"><span></span> 触碰经过的鱼</p>
-      <button id="fish-hotspot" type="button" aria-label="触碰鱼群 · 验证点选">
+      <button id="operation-guide-settings" class="operation-guide-settings" type="button" aria-label="设置 · 操作提示">
+        设置 · 操作提示
+      </button>
+      <section id="operation-guide" class="operation-guide" aria-live="polite" aria-label="当前观察域操作提示" aria-hidden="true">
+        <p id="operation-guide-zone" class="operation-guide-zone"></p>
+        <p id="operation-guide-copy" class="operation-guide-copy"></p>
+        <button id="operation-guide-dismiss" type="button">结束提示</button>
+      </section>
+
+      <p class="gesture-copy"><span></span><span id="gesture-copy-text">触碰经过的鱼</span></p>
+      <button id="fish-hotspot" class="species-hotspot" type="button" aria-label="触碰鱼群 · 验证点选">
         <span class="hotspot-ring"></span>
-        <span class="hotspot-label">触碰鱼群 · 验证点选</span>
+        <span id="fish-hotspot-label" class="hotspot-label">触碰鱼群 · 验证点选</span>
+      </button>
+      <button id="school-hotspot" class="species-hotspot" type="button" aria-label="触碰欧洲鳀鱼群 · 验证点选">
+        <span class="hotspot-ring"></span>
+        <span id="school-hotspot-label" class="hotspot-label">触碰欧洲鳀鱼群 · 验证点选</span>
       </button>
 
       <section id="observation-focus" class="observation-focus" aria-live="polite" aria-hidden="true">

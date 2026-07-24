@@ -1,9 +1,19 @@
-import { UIAbility, Want } from '@kit.AbilityKit';
+import { UIAbility } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { abilityDelegatorRegistry, Component, Driver, MatchPattern, ON } from '@kit.TestKit';
+import { Component, Driver, MatchPattern, ON } from '@kit.TestKit';
 import { describe, expect, it } from '@ohos/hypium';
-
-const delegator: abilityDelegatorRegistry.AbilityDelegator = abilityDelegatorRegistry.getAbilityDelegator();
+import f011GuidedFirstDescentTest from './F011GuidedFirstDescent.test';
+import f013OperationGuideReplayTest from './F013OperationGuideReplay.test';
+import f020DepthNavigationRevisitTest from './F020DepthNavigationRevisit.test';
+import f021DepthSliceTest from './F021DepthSlice.test';
+import f031LightShallowsArrivalTest from './F031LightShallowsArrival.test';
+import f032TwilightDriftTest from './F032TwilightDrift.test';
+import f033MidnightFlowTest from './F033MidnightFlow.test';
+import f034AbyssalStillnessTest from './F034AbyssalStillness.test';
+import f050NativeBridgeTest from './F050NativeBridge.test';
+import f050OfflineContextualQaTest from './F050OfflineContextualQa.test';
+import f050PlatformCapabilityTest from './F050PlatformCapability.test';
+import { ensureEntryAbility } from './support/EntryAbilityReadiness';
 
 /**
  * ArkWeb 的无障碍树可能短暂保留已移除节点的文本；产品状态必须以原生
@@ -19,8 +29,10 @@ async function waitForExactText(
   let latest: string = '';
   while (Date.now() < deadline) {
     const component: Component = await driver.waitForComponent(ON.id(id), 1000);
-    latest = await component.getText();
-    if (latest === expected) return component;
+    if (component !== undefined && component !== null) {
+      latest = await component.getText();
+      if (latest === expected) return component;
+    }
     await driver.delayMs(200);
   }
   throw new Error(`等待 ${id} 进入“${expected}”超时，当前为“${latest}”。`);
@@ -30,16 +42,7 @@ export default function abilityTest() {
   describe('DeepSeaBaselineUiTest', () => {
     it('starts EntryAbility and exposes stable baseline anchors', 0, async (done: Function) => {
       const driver = Driver.create();
-      const want: Want = {
-        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
-        moduleName: 'entry',
-        abilityName: 'EntryAbility'
-      };
-      await delegator.startAbility(want);
-      // The Three.js scene animates continuously, so this page can never become UI-idle.
-      await driver.delayMs(500);
-
-      const ability: UIAbility = await delegator.getCurrentTopAbility();
+      const ability: UIAbility = await ensureEntryAbility(driver, 15000);
       expect(ability.context.abilityInfo.name).assertEqual('EntryAbility');
       const root: Component = await driver.waitForComponent(ON.id('deepsea-app-root'), 5000);
       const title: Component = await driver.waitForComponent(ON.id('app-title'), 5000);
@@ -53,13 +56,7 @@ export default function abilityTest() {
 
     it('passes the offline ArkWeb gate and survives foreground recovery', 0, async (done: Function) => {
       const driver = Driver.create();
-      const want: Want = {
-        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
-        moduleName: 'entry',
-        abilityName: 'EntryAbility'
-      };
-      await delegator.startAbility(want);
-      await driver.delayMs(500);
+      await ensureEntryAbility(driver, 15000);
 
       const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
       const ready: Component = await driver.waitForComponent(ON.text('原生反向调用已通过'), 10000);
@@ -108,8 +105,7 @@ export default function abilityTest() {
 
       await driver.pressHome();
       await driver.delayMs(600);
-      await delegator.startAbility(want);
-      await driver.delayMs(1000);
+      await ensureEntryAbility(driver, 15000);
 
       const resumedStatus: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-status'), 5000);
       const probe: Component = await driver.waitForComponent(ON.id('deepsea-g0-native-probe'), 5000);
@@ -122,13 +118,7 @@ export default function abilityTest() {
 
     it('shows the first-descent prompt and completes it with a real downward drag', 0, async (done: Function) => {
       const driver = Driver.create();
-      const want: Want = {
-        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
-        moduleName: 'entry',
-        abilityName: 'EntryAbility'
-      };
-      await delegator.startAbility(want);
-      await driver.delayMs(700);
+      await ensureEntryAbility(driver, 15000);
 
       const replay: Component = await driver.waitForComponent(ON.id('deepsea-f010-replay'), 10000);
       await replay.click();
@@ -220,6 +210,26 @@ export default function abilityTest() {
         5000
       );
       expect(observationContext !== undefined).assertTrue();
+      // 该点选会自然经过 F-040 的短时确认并浮出观察卡。F-030 在结束前由
+      // 用户真实收起这张卡，避免把跨 feature 的遮罩和短时状态泄漏给 F-040。
+      const cardPresented: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡：加勒比礁鲨',
+        8000
+      );
+      expect(cardPresented !== undefined).assertTrue();
+      await driver.click(
+        Math.floor(displaySize.x * 0.83),
+        Math.floor(displaySize.y * 0.42)
+      );
+      const cardDismissed: Component = await waitForExactText(
+        driver,
+        'deepsea-f041-status',
+        '观察卡已收起，原处观察继续',
+        5000
+      );
+      expect(cardDismissed !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F030_UI_ECOLOGY_PRESENTED');
       done();
     });
@@ -229,21 +239,17 @@ export default function abilityTest() {
       const hotspot: Component = await driver.waitForComponent(ON.text('触碰鱼群 · 验证点选'), 5000);
       const web: Component = await driver.waitForComponent(ON.id('deepsea-g0-web'), 5000);
       await hotspot.click();
-      const scanning: Component = await waitForExactText(
-        driver,
-        'deepsea-f040-status',
-        '正在扫描：light-shallows.hero.caribbean-reef-shark',
-        5000
-      );
-      expect(scanning !== undefined).assertTrue();
-      // TestKit 的 Component.pinchOut 是 SDK 声明的真实多指输入；这里覆盖
-      // F-040 仅在聚焦窗口内开放的轻微靠近，而非通过 JS 注入伪造手势。
+      // “正在扫描”是约四秒的过渡文案。Mate 60 上 ArkWeb 的无障碍树可能在
+      // 该窗口结束后才同步文本；不能让测试错过真实用户可操作窗口。短暂等待
+      // 原生 bridge 建立聚焦后立刻发出 TestKit 声明的真实双指输入，随后断言
+      // 稳定完成态，并由 F-040 运行日志证明它属于本次聚焦而非静态文案。
+      await driver.delayMs(400);
       await web.pinchOut(1.08);
       const completed: Component = await waitForExactText(
         driver,
         'deepsea-f040-zoom-status',
         '观察聚焦缩放已响应',
-        6000
+        8000
       );
       expect(completed !== undefined).assertTrue();
       hilog.info(0x0000, 'DeepSeaTest', '%{public}s', 'DEEPSEA_F040_UI_FOCUS_AND_PINCH_COMPLETED');
@@ -381,13 +387,7 @@ export default function abilityTest() {
     // 随后的 F-012 用例仍覆盖边界，但不能抢先触发一次 dwell/presentation。
     it('keeps local observation inside a bounded one-hand orbit', 0, async (done: Function) => {
       const driver = Driver.create();
-      const want: Want = {
-        bundleName: abilityDelegatorRegistry.getArguments().bundleName,
-        moduleName: 'entry',
-        abilityName: 'EntryAbility'
-      };
-      await delegator.startAbility(want);
-      await driver.delayMs(700);
+      await ensureEntryAbility(driver, 15000);
 
       // The test remains valid on a fresh device profile instead of assuming F-010 state.
       const replay: Component = await driver.waitForComponent(ON.id('deepsea-f010-replay'), 10000);
@@ -419,4 +419,17 @@ export default function abilityTest() {
       done();
     });
   });
+  // F-050 需在既有高频 ArkWeb 用例之后执行。runner 在所有用例完成后才抓取
+  // Hilog；若置于最前，真实平台探针会被大量渲染日志挤出环形缓冲区。
+  f050PlatformCapabilityTest();
+  f050NativeBridgeTest();
+  f050OfflineContextualQaTest();
+  f011GuidedFirstDescentTest();
+  f013OperationGuideReplayTest();
+  f020DepthNavigationRevisitTest();
+  f021DepthSliceTest();
+  f031LightShallowsArrivalTest();
+  f032TwilightDriftTest();
+  f033MidnightFlowTest();
+  f034AbyssalStillnessTest();
 }

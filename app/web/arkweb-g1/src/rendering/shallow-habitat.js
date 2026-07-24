@@ -236,6 +236,41 @@ function firstMesh(root) {
   return mesh;
 }
 
+function collectMaterials(root) {
+  const materials = [];
+  root.traverse((child) => {
+    if (!child.isMesh && !child.isSkinnedMesh) return;
+    const candidates = Array.isArray(child.material) ? child.material : [child.material];
+    candidates.forEach((material) => {
+      if (material && materials.indexOf(material) < 0) materials.push(material);
+    });
+  });
+  return materials;
+}
+
+function setArrivalMaterialOpacity(material, reveal) {
+  if (!material) return;
+  const baseOpacity = material.userData.arrivalBaseOpacity ?? material.opacity ?? 1;
+  const baseTransparent = material.userData.arrivalBaseTransparent ?? material.transparent;
+  const baseDepthWrite = material.userData.arrivalBaseDepthWrite ?? material.depthWrite;
+  material.userData.arrivalBaseOpacity = baseOpacity;
+  material.userData.arrivalBaseTransparent = baseTransparent;
+  material.userData.arrivalBaseDepthWrite = baseDepthWrite;
+  const opacity = THREE.MathUtils.clamp(baseOpacity * reveal, 0, baseOpacity);
+  const transparent = baseTransparent || opacity < baseOpacity - 0.004;
+  const depthWrite = baseDepthWrite && opacity > 0.92;
+  if (material.transparent !== transparent || material.depthWrite !== depthWrite) {
+    material.transparent = transparent;
+    material.depthWrite = depthWrite;
+    material.needsUpdate = true;
+  }
+  material.opacity = opacity;
+}
+
+function revealBetween(progress, start, end) {
+  return THREE.MathUtils.smoothstep(progress, start, end);
+}
+
 function makeSeagrass(scene) {
   const group = new THREE.Group();
   const random = seededRandom(19021);
@@ -322,6 +357,13 @@ function prepareHeroCoral(scene, gltf) {
 }
 
 export async function loadShallowHabitat({ scene, loader, textureLoader, directionImage }) {
+  // F-032 需要在暮光带稳定进入时整体退场浅海栖息地。此前浅海各几何直接
+  // 挂在 scene 上，无法作为一个真实渲染单元切换，也会让跨带转场写入一个
+  // 并不存在的 habitat.root。保持所有浅海节点在同一 Group 内，仍由本适配器
+  // 管理其到达动画和材质，不把 Three.js 细节泄漏到上层。
+  const root = new THREE.Group();
+  root.name = 'light-shallows-habitat';
+  scene.add(root);
   const [heroCoralGltf, gorgonianBase, gorgonianNormal, ...gorgonianModels] = await Promise.all([
     loader.loadAsync('./assets/models/smithsonian-corallium.glb'),
     textureLoader.loadAsync(`${HABITAT_ROOT}/gorgonian-base.webp`),
@@ -338,7 +380,7 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
   const terrain = makeTerrain();
   const caustics = makeCausticFloor();
   const surface = makeWaterSurface();
-  scene.add(backdrop.mesh, terrain.mesh, caustics.mesh, surface.mesh);
+  root.add(backdrop.mesh, terrain.mesh, caustics.mesh, surface.mesh);
 
   const gorgonianMaterial = makeSwayMaterial({ baseColor: gorgonianBase, normal: gorgonianNormal });
   const gorgonianGeometries = gorgonianModels.map((gltf) => normalizeHabitatGeometry(firstMesh(gltf.scene)));
@@ -355,12 +397,70 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
     mesh.rotation.y = -0.5 + random() * 1.1;
     mesh.rotation.z = (random() - 0.5) * 0.12;
     mesh.scale.setScalar((foreground ? 0.78 : 0.48) + random() * (foreground ? 0.78 : 0.52));
-    scene.add(mesh);
+    root.add(mesh);
     gorgonians.push(mesh);
   }
 
-  const seagrass = makeSeagrass(scene);
-  const heroCoral = prepareHeroCoral(scene, heroCoralGltf);
+  const seagrass = makeSeagrass(root);
+  const heroCoral = prepareHeroCoral(root, heroCoralGltf);
+  const arrival = {
+    progress: 1,
+    heroCoralBasePosition: heroCoral.holder.position.clone(),
+    heroCoralBaseScale: heroCoral.holder.scale.clone(),
+    heroCoralMaterials: collectMaterials(heroCoral.holder),
+    gorgonianBasePositions: gorgonians.map((mesh) => mesh.position.clone()),
+    gorgonianBaseScales: gorgonians.map((mesh) => mesh.scale.clone()),
+    gorgonianOffsets: gorgonians.map((mesh, index) => {
+      const side = index % 3 === 0 ? -1 : 1;
+      return new THREE.Vector3(side * (0.64 + index * 0.025), -0.14 - (index % 4) * 0.04, 0.34 + (index % 5) * 0.05);
+    }),
+    seagrassBasePosition: seagrass.group.position.clone(),
+    seagrassBaseScale: seagrass.group.scale.clone()
+  };
+
+  const applyArrivalPresentation = () => {
+    const heroReveal = revealBetween(arrival.progress, 0.18, 0.62);
+    const fanReveal = revealBetween(arrival.progress, 0.30, 0.90);
+    const grassReveal = revealBetween(arrival.progress, 0.44, 1.0);
+    heroCoral.holder.visible = heroReveal > 0.018;
+    heroCoral.holder.position.copy(arrival.heroCoralBasePosition).addScaledVector(
+      new THREE.Vector3(0.82, -0.22, 0.64),
+      1 - heroReveal
+    );
+    heroCoral.holder.scale.copy(arrival.heroCoralBaseScale).multiplyScalar(0.72 + heroReveal * 0.28);
+    arrival.heroCoralMaterials.forEach((material) => setArrivalMaterialOpacity(material, heroReveal));
+
+    gorgonians.forEach((mesh, index) => {
+      mesh.visible = fanReveal > 0.018;
+      mesh.position.copy(arrival.gorgonianBasePositions[index]).addScaledVector(
+        arrival.gorgonianOffsets[index],
+        1 - fanReveal
+      );
+      mesh.scale.copy(arrival.gorgonianBaseScales[index]).multiplyScalar(0.76 + fanReveal * 0.24);
+    });
+    setArrivalMaterialOpacity(gorgonianMaterial, fanReveal);
+
+    seagrass.group.visible = grassReveal > 0.018;
+    seagrass.group.position.copy(arrival.seagrassBasePosition).addScaledVector(
+      new THREE.Vector3(-0.46, -0.18, 0.38),
+      1 - grassReveal
+    );
+    seagrass.group.scale.copy(arrival.seagrassBaseScale).multiplyScalar(0.74 + grassReveal * 0.26);
+    setArrivalMaterialOpacity(seagrass.material, grassReveal);
+  };
+
+  const arrivalReport = () => {
+    const heroVisible = heroCoral.holder.visible && revealBetween(arrival.progress, 0.18, 0.62) >= 0.08;
+    const gorgoniansVisible = gorgonians.filter((mesh) => mesh.visible).length;
+    const grassVisible = seagrass.group.visible ? 1 : 0;
+    return {
+      progress: Number(arrival.progress.toFixed(4)),
+      habitatSubjectCount: (heroVisible ? 1 : 0) + gorgoniansVisible + grassVisible,
+      heroCoralVisible: heroVisible,
+      gorgonianCount: gorgoniansVisible,
+      seagrassVisible: grassVisible > 0
+    };
+  };
   const ecologyAtmosphere = {
     flowStrength: 1,
     targetFlowStrength: 1,
@@ -368,6 +468,7 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
     lastDirectiveId: ''
   };
   return {
+    root,
     heroCoral: heroCoral.holder,
     /** F-030 只轻调远景水流/焦散的既有 uniform，不触碰主灯或竖屏构图。 */
     applyEcologyDirective({ kind, strength, variantSeed, directiveId }) {
@@ -382,6 +483,12 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
       ecologyAtmosphere.lastDirectiveId = directiveId;
       return { applied: true, flowStrength: ecologyAtmosphere.targetFlowStrength };
     },
+    /** F-031：真实珊瑚、海扇和海草的汇入只发生在渲染适配器内部。 */
+    setArrivalProgress(progress) {
+      arrival.progress = THREE.MathUtils.clamp(progress, 0, 1);
+      applyArrivalPresentation();
+    },
+    arrivalReport,
     update(time) {
       ecologyAtmosphere.flowStrength = THREE.MathUtils.lerp(
         ecologyAtmosphere.flowStrength,
@@ -394,6 +501,7 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
       surface.material.uniforms.uTime.value = time;
       gorgonianMaterial.userData.shader && (gorgonianMaterial.userData.shader.uniforms.uDeepSeaTime.value = time);
       seagrass.material.userData.shader && (seagrass.material.userData.shader.uniforms.uDeepSeaTime.value = time);
+      applyArrivalPresentation();
     },
     report() {
       return {
@@ -412,7 +520,8 @@ export async function loadShallowHabitat({ scene, loader, textureLoader, directi
           flowStrength: Number(ecologyAtmosphere.flowStrength.toFixed(3)),
           commandCount: ecologyAtmosphere.commandCount,
           lastDirectiveId: ecologyAtmosphere.lastDirectiveId
-        }
+        },
+        arrival: arrivalReport()
       };
     }
   };

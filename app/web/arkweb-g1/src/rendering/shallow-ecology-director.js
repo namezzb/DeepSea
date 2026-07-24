@@ -20,8 +20,8 @@ function knownTargetIds(sceneContract) {
   ]);
 }
 
-function routeVariantId(directive) {
-  return `light-shallows.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`;
+function routeVariantId(sceneId, directive) {
+  return `${sceneId}.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`;
 }
 
 function validateProgram(program, sceneContract) {
@@ -111,7 +111,7 @@ export function createLayeredEcologyDirector({
     eventReporter({
       version: ECOLOGY_VERSION,
       type,
-      eventId: `light-shallows.ecology.${type}.${Date.now()}.${presentationCount + 1}`,
+      eventId: `${sceneContract.id}.ecology.${type}.${Date.now()}.${presentationCount + 1}`,
       sceneId: sceneContract.id,
       programId: program?.id ?? '',
       ...payload
@@ -121,7 +121,7 @@ export function createLayeredEcologyDirector({
   function apply(directive) {
     validateDirective(directive, program, sceneContract);
     activeVisit = { id: directive.visitId, ordinal: directive.visitOrdinal };
-    const variantId = routeVariantId(directive);
+    const variantId = routeVariantId(sceneContract.id, directive);
     let appliedEntityCount = 0;
     if (directive.kind === 'shift-light') {
       habitat.applyEcologyDirective({
@@ -192,7 +192,7 @@ export function createLayeredEcologyDirector({
       return {
         version: ECOLOGY_VERSION,
         type: 'ecology-view-revised',
-        eventId: `light-shallows.ecology.view.${activeVisit.ordinal}.${userViewRevision}`,
+        eventId: `${sceneContract.id}.ecology.view.${activeVisit.ordinal}.${userViewRevision}`,
         sceneId: sceneContract.id,
         programId: program.id,
         visitId: activeVisit.id,

@@ -47,7 +47,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/stableId" },
         "scientificName": { "type": "string", "minLength": 1 },
-        "taxonRank": { "enum": ["species", "genus", "family"] },
+        "taxonRank": { "enum": ["species", "genus", "family", "suborder"] },
         "authorityTaxon": { "type": "object", "required": ["sourceId", "identifier", "verified"] },
         "chineseName": { "type": "object", "required": ["value", "sourceId", "verified"] },
         "facts": { "type": "array", "minItems": 1 },

@@ -8,6 +8,12 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { loadShallowSpeciesSystem } from './rendering/shallow-species-system.js';
 import { loadShallowHabitat } from './rendering/shallow-habitat.js';
 import { createLayeredEcologyDirector } from './rendering/shallow-ecology-director.js';
+import { createTwilightDriftSystem } from './rendering/twilight-drift-system.js';
+import { createTwilightDriftHabitat } from './rendering/twilight-drift-habitat.js';
+import { loadMidnightFlowSystem } from './rendering/midnight-flow-system.js';
+import { createMidnightFlowHabitat } from './rendering/midnight-flow-habitat.js';
+import { loadAbyssalStillnessSystem } from './rendering/abyssal-stillness-system.js';
+import { createAbyssalStillnessHabitat } from './rendering/abyssal-stillness-habitat.js';
 import './style.css';
 
 const CHECK_KEYS = ['webgl2', 'glb', 'ktx2', 'bridge', 'nativeProbe'];
@@ -25,6 +31,39 @@ const OBSERVATION_FOCUS_DRAG_CANCEL_THRESHOLD_PX = 12;
 const OBSERVATION_CARD_VERSION = 1;
 const OBSERVATION_CARD_SWIPE_DISMISS_THRESHOLD_PX = 42;
 const SCIENCE_SHEET_VERSION = 1;
+const DEPTH_NAVIGATION_VERSION = 1;
+const DEPTH_SLICE_VERSION = 1;
+const DEPTH_SLICE_MIN_DEPTH_METERS = 0;
+const DEPTH_SLICE_MAX_DEPTH_METERS = 6000;
+const DEPTH_NAVIGATION_BANDS = Object.freeze({
+  'light-shallows': { name: '光之浅海', anchorDepthMeters: 86 },
+  'twilight-drift': { name: '暮光漂流', anchorDepthMeters: 620 },
+  'midnight-flow': { name: '午夜流域', anchorDepthMeters: 1680 },
+  'abyssal-stillness': { name: '深渊静域', anchorDepthMeters: 4820 }
+});
+// F-021 只呈现典型深度关系；任何文案都不是当前虚构场景的实时测量。
+const DEPTH_SLICE_DETAILS = Object.freeze({
+  'light-shallows': {
+    light: '日光仍能穿透水体，颜色与珊瑚层次清晰。',
+    pressure: '压力随深度缓慢上升，仍保有明亮水层的开阔感。',
+    life: '珊瑚、群游与边缘汇入的生命共同建立丰盛感。'
+  },
+  'twilight-drift': {
+    light: '余光正在消退，蓝色被更深的暗部接替。',
+    pressure: '典型压力继续增加，环境开始强调浮力与节能适应。',
+    life: '半透明生命与缓慢生命流穿过逐渐安静的水体。'
+  },
+  'midnight-flow': {
+    light: '自然日光已不可见，微光成为辨认空间的线索。',
+    pressure: '高压环境主导形态与代谢节奏，非实时仪表读数。',
+    life: '分层生物发光与偶尔掠过的轮廓形成主动发现。'
+  },
+  'abyssal-stillness': {
+    light: '日光无法抵达，辽阔地形与稀疏亮点承载尺度感。',
+    pressure: '极高的典型压力与低温共同塑造缓慢、节制的环境。',
+    life: '少量独特生命、慢粒子和地形而非密集群体成为主体。'
+  }
+});
 const G2_GRAPHICS_BUDGET = Object.freeze({
   rendererPixelRatioCap: MAX_RENDER_PIXEL_RATIO,
   targetSpecies: 10,
@@ -71,6 +110,28 @@ const state = {
   firstDescent: {
     phase: 'initial'
   },
+  operationGuide: {
+    phase: 'inactive',
+    runId: '',
+    sceneId: '',
+    stepId: ''
+  },
+  // F-020 仅是本次进程内的连续深度语义；不写入航迹、不承担续潜恢复。
+  depthNavigation: {
+    currentBandId: 'light-shallows',
+    visitedBandIds: [],
+    panelOpen: false,
+    transition: null
+  },
+  // F-021 只在浏览器进程内冻结一份原观察快照；不改场景、深度仪会话或航迹。
+  depthSlice: {
+    open: false,
+    originBandId: 'light-shallows',
+    originDepthMeters: 86,
+    focusDepthMeters: 86,
+    originVisualSnapshot: null,
+    drag: null
+  },
   localObservation: {
     phase: 'inactive',
     sceneId: '',
@@ -114,6 +175,40 @@ const state = {
     visitOrdinal: 0,
     rendererAttached: false
   },
+  arrival: {
+    phase: 'unconfigured',
+    programId: '',
+    bloomStartedAtMs: 0,
+    bloomDurationMs: 0,
+    quietVisibleSpeciesCount: 0,
+    rendererAttached: false,
+    settledReported: false,
+    bloomRequested: false
+  },
+  twilight: {
+    phase: 'unconfigured',
+    programId: '',
+    transitionStartedAtMs: 0,
+    transitionDurationMs: 0,
+    rendererAttached: false,
+    settledReported: false
+  },
+  midnight: {
+    phase: 'unconfigured',
+    programId: '',
+    transitionStartedAtMs: 0,
+    transitionDurationMs: 0,
+    rendererAttached: false,
+    settledReported: false
+  },
+  abyssal: {
+    phase: 'unconfigured',
+    programId: '',
+    transitionStartedAtMs: 0,
+    transitionDurationMs: 0,
+    rendererAttached: false,
+    settledReported: false
+  },
   events: []
 };
 
@@ -126,7 +221,14 @@ const habitatContract = document.querySelector('#habitat-contract');
 const motionContract = document.querySelector('#motion-contract');
 const performanceContract = document.querySelector('#performance-contract');
 const hotspot = document.querySelector('#fish-hotspot');
+const schoolHotspot = document.querySelector('#school-hotspot');
+const hotspotLabel = document.querySelector('#fish-hotspot-label');
+const schoolHotspotLabel = document.querySelector('#school-hotspot-label');
 const gestureCopy = document.querySelector('.gesture-copy');
+const gestureCopyText = document.querySelector('#gesture-copy-text');
+const zoneName = document.querySelector('#zone-name');
+const depthCopy = document.querySelector('#depth-copy');
+const depthRail = document.querySelector('#depth-rail');
 const observationFocus = document.querySelector('#observation-focus');
 const observationCard = document.querySelector('#observation-card');
 const observationCardPanel = document.querySelector('#observation-card-panel');
@@ -152,6 +254,25 @@ const canvas = document.querySelector('#ocean-canvas');
 const reefPlate = document.querySelector('.reef-plate');
 const shallowsRoot = document.querySelector('#shallows-root');
 const firstDescentGuide = document.querySelector('#first-descent-guide');
+const operationGuideSettings = document.querySelector('#operation-guide-settings');
+const operationGuide = document.querySelector('#operation-guide');
+const operationGuideZone = document.querySelector('#operation-guide-zone');
+const operationGuideCopy = document.querySelector('#operation-guide-copy');
+const operationGuideDismiss = document.querySelector('#operation-guide-dismiss');
+const depthNavigation = document.querySelector('#depth-navigation');
+const depthNavigationNodes = [...document.querySelectorAll('.depth-navigation-node')];
+const depthNavigationDismiss = document.querySelector('#depth-navigation-dismiss');
+const depthNavigationVeil = document.querySelector('#depth-navigation-veil');
+const depthNavigationVeilCopy = document.querySelector('#depth-navigation-veil-copy');
+const depthSlice = document.querySelector('#depth-slice');
+const depthSliceOrigin = document.querySelector('#depth-slice-origin');
+const depthSliceViewport = document.querySelector('#depth-slice-viewport');
+const depthSliceFocusMarker = document.querySelector('#depth-slice-focus-marker');
+const depthSliceLight = document.querySelector('#depth-slice-light');
+const depthSlicePressure = document.querySelector('#depth-slice-pressure');
+const depthSliceLife = document.querySelector('#depth-slice-life');
+const depthSliceFocus = document.querySelector('#depth-slice-focus');
+const depthSliceDismiss = document.querySelector('#depth-slice-dismiss');
 
 let renderer;
 let composer;
@@ -162,6 +283,15 @@ let speciesSystem;
 let habitat;
 let heroFish;
 let heroCoral;
+let shallowSpeciesSystem;
+let shallowHabitat;
+let twilightSpeciesSystem;
+let twilightHabitat;
+let midnightSpeciesSystem;
+let midnightHabitat;
+let abyssalSpeciesSystem;
+let abyssalHabitat;
+let activeVisualZone = 'light-shallows';
 let particles;
 let sunlight;
 let coralBounce;
@@ -171,6 +301,10 @@ let activeSceneContract = null;
 let ecologyDirector;
 let queuedEcologyProgram = null;
 let queuedEcologyDirectives = [];
+let queuedArrivalProgram = null;
+let queuedTwilightProgram = null;
+let queuedMidnightProgram = null;
+let queuedAbyssalProgram = null;
 const frameTelemetry = {
   lastFrameAt: null,
   windowStartedAt: null,
@@ -369,6 +503,628 @@ function isLocalObservationActive() {
     state.localObservation.pose !== null && state.firstDescent.phase === 'completed';
 }
 
+const OPERATION_GUIDE_COPY = Object.freeze({
+  orbit: '轻轻横向拖动，环视眼前',
+  descend: '轻轻向下拖动，感受深度方向',
+  focus: '触碰眼前生命，开始观察'
+});
+
+function isOperationGuideStepId(value) {
+  return value === 'orbit' || value === 'descend' || value === 'focus';
+}
+
+function operationGuideZoneLabel(sceneId) {
+  if (sceneId === 'twilight-drift') return '暮光漂流';
+  if (sceneId === 'midnight-flow') return '午夜流域';
+  if (sceneId === 'abyssal-stillness') return '深渊静域';
+  return '光之浅海';
+}
+
+function isOperationGuideSceneSettled(sceneId) {
+  if (sceneId !== activeVisualZone || activeSceneContract?.id !== sceneId || !isLocalObservationActive()) return false;
+  if (sceneId === 'light-shallows') return state.arrival.phase === 'settled';
+  if (sceneId === 'twilight-drift') return state.twilight.phase === 'settled';
+  if (sceneId === 'midnight-flow') return state.midnight.phase === 'settled';
+  return sceneId === 'abyssal-stillness' && state.abyssal.phase === 'settled';
+}
+
+function isOperationGuideAvailable() {
+  return state.operationGuide.phase === 'inactive' && isOperationGuideSceneSettled(activeVisualZone) &&
+    !state.depthNavigation.panelOpen && !state.depthNavigation.transition &&
+    !isObservationFocusActive() && !isObservationCardActive() && !isScienceSheetActive();
+}
+
+function isOperationGuideVisible() {
+  return state.operationGuide.phase === 'visible' || state.operationGuide.phase === 'advancing' ||
+    state.operationGuide.phase === 'dismissing';
+}
+
+function setOperationGuideState(phase, runId = '', sceneId = '', stepId = '') {
+  state.operationGuide.phase = phase;
+  state.operationGuide.runId = runId;
+  state.operationGuide.sceneId = sceneId;
+  state.operationGuide.stepId = stepId;
+  shallowsRoot.dataset.operationGuidePhase = phase;
+  const visible = isOperationGuideVisible();
+  operationGuide?.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  if (operationGuideZone) operationGuideZone.textContent = sceneId ? `当前域 · ${operationGuideZoneLabel(sceneId)}` : '';
+  if (operationGuideCopy) operationGuideCopy.textContent = isOperationGuideStepId(stepId) ? OPERATION_GUIDE_COPY[stepId] : '';
+  if (operationGuideSettings) operationGuideSettings.disabled = phase !== 'inactive';
+  addEvent('operation-guide-phase', { phase, runId, sceneId, stepId });
+}
+
+function reportOperationGuideEvent(type, data) {
+  const event = {
+    version: 1,
+    type,
+    requestId: `operation-guide-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+    ...data
+  };
+  addEvent(type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+}
+
+function requestOperationGuideReplay() {
+  if (!isOperationGuideAvailable()) {
+    addEvent('operation-guide-replay-rejected', { activeVisualZone, phase: state.operationGuide.phase });
+    return;
+  }
+  setOperationGuideState('requested');
+  reportOperationGuideEvent('operation-guide-replay-requested', { sceneId: activeVisualZone });
+}
+
+function recordOperationGuideAction(stepId) {
+  const guide = state.operationGuide;
+  if (guide.phase !== 'visible' || guide.sceneId !== activeVisualZone || guide.stepId !== stepId ||
+      !isOperationGuideSceneSettled(guide.sceneId)) {
+    return false;
+  }
+  setOperationGuideState('advancing', guide.runId, guide.sceneId, stepId);
+  reportOperationGuideEvent('operation-guide-action-performed', {
+    sceneId: guide.sceneId,
+    runId: guide.runId,
+    stepId
+  });
+  return true;
+}
+
+function dismissOperationGuide() {
+  const guide = state.operationGuide;
+  if (!isOperationGuideVisible() || guide.sceneId !== activeVisualZone || !guide.runId) return;
+  setOperationGuideState('dismissing', guide.runId, guide.sceneId, guide.stepId);
+  reportOperationGuideEvent('operation-guide-dismiss-requested', { sceneId: guide.sceneId, runId: guide.runId });
+}
+
+function receiveOperationGuideCommand(rawCommand) {
+  let requestId = 'unknown-operation-guide-request';
+  try {
+    let command = JSON.parse(rawCommand);
+    if (typeof command === 'string') command = JSON.parse(command);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== 1 || typeof command.type !== 'string' || typeof command.requestId !== 'string' ||
+        typeof command.runId !== 'string' || typeof command.sceneId !== 'string') {
+      throw new Error('操作提示命令缺少版本化 envelope。');
+    }
+    if (command.type === 'show-operation-guide') {
+      if (!isOperationGuideStepId(command.stepId) || !command.runId || !isOperationGuideSceneSettled(command.sceneId)) {
+        throw new Error('操作提示只能显示在已稳定的当前观察域。');
+      }
+      setOperationGuideState('visible', command.runId, command.sceneId, command.stepId);
+      return JSON.stringify({ version: 1, type: 'operation-guide-visible', requestId });
+    }
+    if (command.type === 'hide-operation-guide') {
+      if (state.operationGuide.runId !== command.runId || state.operationGuide.sceneId !== command.sceneId) {
+        throw new Error('操作提示收起命令未命中当前会话。');
+      }
+      setOperationGuideState('inactive');
+      return JSON.stringify({ version: 1, type: 'operation-guide-hidden', requestId });
+    }
+    throw new Error(`未知操作提示命令：${command.type}`);
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F013_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({ version: 1, type: 'operation-guide-error', requestId });
+  }
+}
+
+function recordOperationGuideGesture(horizontalDistancePx, verticalDistancePx) {
+  if (state.operationGuide.phase !== 'visible') return false;
+  if (state.operationGuide.stepId === 'orbit' && horizontalDistancePx >= LOCAL_OBSERVATION_DRAG_THRESHOLD_PX &&
+      horizontalDistancePx >= verticalDistancePx) {
+    return recordOperationGuideAction('orbit');
+  }
+  if (state.operationGuide.stepId === 'descend' && isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx)) {
+    // 这是一笔真实的向下手势，但在重播期间只完成当前域提示，绝不借机进入下一生态带。
+    return recordOperationGuideAction('descend');
+  }
+  return false;
+}
+
+operationGuideSettings?.addEventListener('click', () => {
+  requestOperationGuideReplay();
+});
+
+operationGuideDismiss?.addEventListener('click', () => {
+  dismissOperationGuide();
+});
+
+function isDepthNavigationBandId(value) {
+  return typeof value === 'string' && Object.hasOwn(DEPTH_NAVIGATION_BANDS, value);
+}
+
+function depthNavigationBandLabel(bandId) {
+  return DEPTH_NAVIGATION_BANDS[bandId]?.name ?? '未知生态带';
+}
+
+function normalizeDepthSliceState(candidate) {
+  if (!candidate || !isDepthNavigationBandId(candidate.originBandId) || typeof candidate.open !== 'boolean' ||
+      !Number.isInteger(candidate.originDepthMeters) || !Number.isInteger(candidate.focusDepthMeters) ||
+      DEPTH_NAVIGATION_BANDS[candidate.originBandId].anchorDepthMeters !== candidate.originDepthMeters ||
+      candidate.focusDepthMeters < DEPTH_SLICE_MIN_DEPTH_METERS ||
+      candidate.focusDepthMeters > DEPTH_SLICE_MAX_DEPTH_METERS) {
+    throw new Error('深度切片状态缺少有效的原深度、浏览焦点或展开状态。');
+  }
+  return {
+    originBandId: candidate.originBandId,
+    originDepthMeters: candidate.originDepthMeters,
+    focusDepthMeters: candidate.focusDepthMeters,
+    open: candidate.open
+  };
+}
+
+function depthSliceBandForDepth(depthMeters) {
+  if (depthMeters <= 200) return 'light-shallows';
+  if (depthMeters <= 1000) return 'twilight-drift';
+  if (depthMeters <= 4000) return 'midnight-flow';
+  return 'abyssal-stillness';
+}
+
+function captureDepthSliceVisualSnapshot(originBandId) {
+  const pose = state.localObservation.pose;
+  if (!isLocalObservationActive() || !pose || activeVisualZone !== originBandId ||
+      activeSceneContract?.id !== originBandId || state.depthNavigation.currentBandId !== originBandId) {
+    throw new Error('深度切片只能冻结当前稳定观察域的真实姿态。');
+  }
+  return {
+    sceneId: activeSceneContract.id,
+    zone: activeVisualZone,
+    currentBandId: state.depthNavigation.currentBandId,
+    viewRevision: state.localObservation.viewRevision,
+    yawDegrees: Number(pose.yawDegrees.toFixed(2)),
+    distance: Number(pose.distance.toFixed(2)),
+    firstDescentPhase: state.firstDescent.phase
+  };
+}
+
+function setDepthSliceState(candidate) {
+  const nextState = normalizeDepthSliceState(candidate);
+  const wasOpen = state.depthSlice.open;
+  if (nextState.open && !wasOpen) {
+    state.depthSlice.originVisualSnapshot = captureDepthSliceVisualSnapshot(nextState.originBandId);
+  }
+  if (nextState.open && wasOpen && state.depthSlice.originVisualSnapshot?.zone !== nextState.originBandId) {
+    throw new Error('深度切片同步不能替换既有原处快照。');
+  }
+  state.depthSlice.open = nextState.open;
+  state.depthSlice.originBandId = nextState.originBandId;
+  state.depthSlice.originDepthMeters = nextState.originDepthMeters;
+  state.depthSlice.focusDepthMeters = nextState.focusDepthMeters;
+  const focusBandId = depthSliceBandForDepth(nextState.focusDepthMeters);
+  const focusBand = DEPTH_NAVIGATION_BANDS[focusBandId];
+  const details = DEPTH_SLICE_DETAILS[focusBandId];
+  const focusRatio = nextState.focusDepthMeters / DEPTH_SLICE_MAX_DEPTH_METERS;
+  const markerTop = 3 + focusRatio * 94;
+  // 返回按钮随切片一起退出可访问树时也必须先释放焦点；否则嵌入式 Web
+  // 会把仍聚焦的按钮隐藏，向辅助技术报告无效焦点。
+  const activeElement = document.activeElement;
+  if (!nextState.open && activeElement instanceof HTMLElement && depthSlice?.contains(activeElement)) {
+    activeElement.blur();
+  }
+  depthSlice?.setAttribute('aria-hidden', nextState.open ? 'false' : 'true');
+  if (depthSlice) depthSlice.dataset.focusBand = focusBandId;
+  depthSliceFocusMarker?.style.setProperty('--depth-slice-focus', `${markerTop.toFixed(2)}%`);
+  if (depthSliceOrigin) {
+    depthSliceOrigin.textContent = `原处 · ${depthNavigationBandLabel(nextState.originBandId)} ${nextState.originDepthMeters}m`;
+  }
+  if (depthSliceFocus) depthSliceFocus.textContent = `浏览焦点 · ${focusBand.name} ${nextState.focusDepthMeters}m`;
+  if (depthSliceLight) depthSliceLight.textContent = details.light;
+  if (depthSlicePressure) depthSlicePressure.textContent = details.pressure;
+  if (depthSliceLife) depthSliceLife.textContent = details.life;
+  if (depthSliceViewport) {
+    depthSliceViewport.setAttribute('aria-label', `沿完整深度剖面拖动浏览，当前焦点 ${focusBand.name} ${nextState.focusDepthMeters} 米`);
+  }
+  if (!nextState.open) {
+    state.depthSlice.drag = null;
+    state.depthSlice.originVisualSnapshot = null;
+  }
+}
+
+function normalizeDepthSliceReturnEvidence(candidate) {
+  if (!candidate || !isDepthNavigationBandId(candidate.originBandId) || !Number.isInteger(candidate.originViewRevision) ||
+      !Number.isInteger(candidate.currentViewRevision) || candidate.originViewRevision < 0 ||
+      candidate.currentViewRevision < 0 || !Number.isFinite(candidate.originYawDegrees) ||
+      !Number.isFinite(candidate.currentYawDegrees) || !Number.isFinite(candidate.originDistance) ||
+      !Number.isFinite(candidate.currentDistance)) {
+    throw new Error('深度切片返回缺少可核验的原观察姿态。');
+  }
+  return {
+    originBandId: candidate.originBandId,
+    originViewRevision: candidate.originViewRevision,
+    currentViewRevision: candidate.currentViewRevision,
+    originYawDegrees: candidate.originYawDegrees,
+    currentYawDegrees: candidate.currentYawDegrees,
+    originDistance: candidate.originDistance,
+    currentDistance: candidate.currentDistance
+  };
+}
+
+function currentDepthSliceReturnEvidence() {
+  const snapshot = state.depthSlice.originVisualSnapshot;
+  const pose = state.localObservation.pose;
+  if (!snapshot || !pose || activeSceneContract?.id !== snapshot.sceneId || activeVisualZone !== snapshot.zone ||
+      state.depthNavigation.currentBandId !== snapshot.currentBandId || state.firstDescent.phase !== snapshot.firstDescentPhase) {
+    throw new Error('深度切片收起时观察域不再是原处。');
+  }
+  return {
+    originBandId: snapshot.zone,
+    originViewRevision: snapshot.viewRevision,
+    currentViewRevision: state.localObservation.viewRevision,
+    originYawDegrees: snapshot.yawDegrees,
+    currentYawDegrees: Number(pose.yawDegrees.toFixed(2)),
+    originDistance: snapshot.distance,
+    currentDistance: Number(pose.distance.toFixed(2))
+  };
+}
+
+function reportDepthSliceEvent(type, data) {
+  const event = {
+    version: DEPTH_SLICE_VERSION,
+    type,
+    requestId: `depth-slice.${Date.now()}.${Math.floor(Math.random() * 10000)}`,
+    ...data
+  };
+  addEvent(type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+}
+
+function requestDepthSliceOpen() {
+  if (!state.depthNavigation.panelOpen || !isDepthNavigationAvailable() ||
+      state.depthNavigation.currentBandId !== activeVisualZone || state.depthSlice.open) {
+    addEvent('depth-slice-open-rejected', { activeVisualZone, panelOpen: state.depthNavigation.panelOpen });
+    return;
+  }
+  reportDepthSliceEvent('depth-slice-open-requested', { currentBandId: activeVisualZone });
+}
+
+function requestDepthSliceBrowse() {
+  if (!state.depthSlice.open || state.depthSlice.originBandId !== activeVisualZone) return;
+  reportDepthSliceEvent('depth-slice-browse-requested', {
+    currentBandId: activeVisualZone,
+    focusDepthMeters: state.depthSlice.focusDepthMeters
+  });
+}
+
+function requestDepthSliceDismiss() {
+  if (!state.depthSlice.open) return;
+  try {
+    reportDepthSliceEvent('depth-slice-dismiss-requested', {
+      currentBandId: activeVisualZone,
+      ...currentDepthSliceReturnEvidence()
+    });
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F021_RETURN_REJECTED] ${JSON.stringify({ message })}`);
+  }
+}
+
+function normalizeDepthNavigationState(candidate) {
+  if (!candidate || !isDepthNavigationBandId(candidate.currentBandId) ||
+      !Array.isArray(candidate.visitedBandIds) || typeof candidate.panelOpen !== 'boolean') {
+    throw new Error('连续深度仪状态缺少当前带、已抵达带或面板状态。');
+  }
+  const visitedBandIds = [];
+  for (const bandId of candidate.visitedBandIds) {
+    if (!isDepthNavigationBandId(bandId) || visitedBandIds.includes(bandId)) {
+      throw new Error('连续深度仪已抵达带无效。');
+    }
+    visitedBandIds.push(bandId);
+  }
+  if (!visitedBandIds.includes(candidate.currentBandId)) {
+    throw new Error('连续深度仪当前带必须已经真实抵达。');
+  }
+  return {
+    currentBandId: candidate.currentBandId,
+    visitedBandIds,
+    panelOpen: candidate.panelOpen
+  };
+}
+
+function normalizeDepthRevisitPlan(candidate) {
+  if (!candidate || !isDepthNavigationBandId(candidate.sourceBandId) ||
+      !isDepthNavigationBandId(candidate.targetBandId) ||
+      candidate.sourceBandId === candidate.targetBandId ||
+      !Number.isInteger(candidate.targetDepthMeters) ||
+      DEPTH_NAVIGATION_BANDS[candidate.targetBandId].anchorDepthMeters !== candidate.targetDepthMeters) {
+    throw new Error('连续深度仪重访计划无效。');
+  }
+  return {
+    sourceBandId: candidate.sourceBandId,
+    targetBandId: candidate.targetBandId,
+    targetDepthMeters: candidate.targetDepthMeters
+  };
+}
+
+function isDepthNavigationAvailable() {
+  return state.firstDescent.phase === 'completed' && isVisualSceneReady() &&
+    state.operationGuide.phase === 'inactive' && !state.depthNavigation.transition &&
+    !isObservationFocusActive() && !isObservationCardActive() && !isScienceSheetActive() &&
+    state.depthNavigation.currentBandId === activeVisualZone &&
+    state.depthNavigation.visitedBandIds.includes(activeVisualZone);
+}
+
+function setDepthNavigationState(candidate) {
+  const nextState = normalizeDepthNavigationState(candidate);
+  state.depthNavigation.currentBandId = nextState.currentBandId;
+  state.depthNavigation.visitedBandIds = [...nextState.visitedBandIds];
+  state.depthNavigation.panelOpen = nextState.panelOpen;
+  const canOpen = isDepthNavigationAvailable();
+  if (depthRail) {
+    depthRail.dataset.depthBand = nextState.currentBandId;
+    depthRail.disabled = !canOpen || nextState.panelOpen;
+    depthRail.setAttribute('aria-disabled', (!canOpen || nextState.panelOpen) ? 'true' : 'false');
+    depthRail.setAttribute('aria-expanded', nextState.panelOpen ? 'true' : 'false');
+  }
+  // 当前带按钮会在打开 F-021 后随深度仪一起退出可访问树。先交还焦点，避免
+  // 将仍保有焦点的后代设为 aria-hidden，导致辅助技术失去可用焦点。
+  const activeElement = document.activeElement;
+  if (!nextState.panelOpen && activeElement instanceof HTMLElement && depthNavigation?.contains(activeElement)) {
+    activeElement.blur();
+  }
+  depthNavigation?.setAttribute('aria-hidden', nextState.panelOpen ? 'false' : 'true');
+  depthNavigationNodes.forEach((node) => {
+    const bandId = node.dataset.depthBand;
+    if (!isDepthNavigationBandId(bandId)) return;
+    const current = bandId === nextState.currentBandId;
+    const visited = nextState.visitedBandIds.includes(bandId);
+    node.disabled = !visited || Boolean(state.depthNavigation.transition);
+    node.setAttribute('aria-current', current ? 'true' : 'false');
+    node.setAttribute(
+      'aria-label',
+      current
+        ? `当前深度 · ${depthNavigationBandLabel(bandId)} ${DEPTH_NAVIGATION_BANDS[bandId].anchorDepthMeters} 米 · 展开全海洋深度切片`
+        : visited
+          ? `沿深度前往 ${depthNavigationBandLabel(bandId)} ${DEPTH_NAVIGATION_BANDS[bandId].anchorDepthMeters} 米`
+          : `${depthNavigationBandLabel(bandId)} 尚未抵达`
+    );
+  });
+  addEvent('depth-navigation-synchronized', {
+    currentBandId: nextState.currentBandId,
+    visitedBandIds: [...nextState.visitedBandIds],
+    panelOpen: nextState.panelOpen,
+    transitioning: Boolean(state.depthNavigation.transition)
+  });
+}
+
+function setDepthNavigationVeil(visible, message = '沿深度回到熟悉的海域') {
+  depthNavigationVeil?.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  if (depthNavigationVeilCopy) depthNavigationVeilCopy.textContent = message;
+}
+
+function reportDepthNavigationEvent(type, data) {
+  const event = {
+    version: DEPTH_NAVIGATION_VERSION,
+    type,
+    requestId: `depth-navigation.${Date.now()}.${Math.floor(Math.random() * 10000)}`,
+    ...data
+  };
+  addEvent(type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+}
+
+function requestDepthNavigationOpen() {
+  if (!isDepthNavigationAvailable() || state.depthNavigation.panelOpen) {
+    addEvent('depth-navigation-open-rejected', { activeVisualZone, currentBandId: state.depthNavigation.currentBandId });
+    return;
+  }
+  reportDepthNavigationEvent('depth-navigation-open-requested', { currentBandId: activeVisualZone });
+}
+
+function requestDepthNavigationDismiss() {
+  if (!state.depthNavigation.panelOpen || state.depthNavigation.currentBandId !== activeVisualZone) return;
+  reportDepthNavigationEvent('depth-navigation-dismiss-requested', { currentBandId: activeVisualZone });
+}
+
+function requestDepthNavigationTarget(targetBandId) {
+  if (!state.depthNavigation.panelOpen || !isDepthNavigationBandId(targetBandId) ||
+      targetBandId === activeVisualZone || !state.depthNavigation.visitedBandIds.includes(targetBandId)) {
+    addEvent('depth-navigation-target-rejected', { activeVisualZone, targetBandId });
+    return;
+  }
+  reportDepthNavigationEvent('depth-navigation-target-requested', {
+    currentBandId: activeVisualZone,
+    targetBandId
+  });
+}
+
+function receiveDepthNavigationCommand(rawCommand) {
+  let requestId = 'unknown-depth-navigation-request';
+  try {
+    let command = JSON.parse(rawCommand);
+    if (typeof command === 'string') command = JSON.parse(command);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== DEPTH_NAVIGATION_VERSION || typeof command.type !== 'string' ||
+        typeof command.requestId !== 'string') {
+      throw new Error('连续深度仪命令缺少版本化 envelope。');
+    }
+    const nextState = normalizeDepthNavigationState(command.state);
+    if (command.type === 'sync-depth-navigation') {
+      if (state.depthNavigation.transition) throw new Error('连续深度仪切换期间不能覆盖会话状态。');
+      setDepthNavigationState(nextState);
+      return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-synchronized', requestId });
+    }
+    const plan = normalizeDepthRevisitPlan(command.plan);
+    if (command.type === 'begin-depth-revisit') {
+      if (plan.sourceBandId !== activeVisualZone || activeSceneContract?.id !== plan.sourceBandId ||
+          !isDepthNavigationAvailable() || !nextState.visitedBandIds.includes(plan.targetBandId)) {
+        throw new Error('连续深度仪只能从当前已稳定观察域开始重访。');
+      }
+      state.depthNavigation.transition = plan;
+      setDepthNavigationState({ ...nextState, panelOpen: false });
+      setDepthNavigationVeil(true, `沿深度抵达${depthNavigationBandLabel(plan.targetBandId)}`);
+      return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-transition-started', requestId });
+    }
+    if (command.type === 'settle-depth-revisit') {
+      const transition = state.depthNavigation.transition;
+      if (!transition || transition.sourceBandId !== plan.sourceBandId || transition.targetBandId !== plan.targetBandId ||
+          nextState.currentBandId !== plan.targetBandId || activeSceneContract?.id !== plan.targetBandId) {
+        throw new Error('连续深度仪抵达命令不属于当前重访。');
+      }
+      applyDepthNavigationRevisitVisual(plan.targetBandId);
+      state.depthNavigation.transition = null;
+      setDepthNavigationVeil(false);
+      setDepthNavigationState(nextState);
+      return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-revisit-settled', requestId });
+    }
+    if (command.type === 'cancel-depth-revisit') {
+      const transition = state.depthNavigation.transition;
+      if (!transition || transition.sourceBandId !== plan.sourceBandId || transition.targetBandId !== plan.targetBandId ||
+          nextState.currentBandId !== plan.sourceBandId) {
+        throw new Error('连续深度仪取消命令不属于当前重访。');
+      }
+      state.depthNavigation.transition = null;
+      setDepthNavigationVeil(false);
+      setDepthNavigationState(nextState);
+      return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-transition-cancelled', requestId });
+    }
+    throw new Error(`未知连续深度仪命令：${command.type}`);
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F020_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({ version: DEPTH_NAVIGATION_VERSION, type: 'depth-navigation-error', requestId });
+  }
+}
+
+function receiveDepthSliceCommand(rawCommand) {
+  let requestId = 'unknown-depth-slice-request';
+  try {
+    let command = JSON.parse(rawCommand);
+    if (typeof command === 'string') command = JSON.parse(command);
+    requestId = command.requestId ?? requestId;
+    if (command.version !== DEPTH_SLICE_VERSION || typeof command.type !== 'string' ||
+        typeof command.requestId !== 'string') {
+      throw new Error('深度切片命令缺少版本化 envelope。');
+    }
+    const nextState = normalizeDepthSliceState(command.state);
+    if (command.type === 'sync-depth-slice') {
+      if (!state.depthSlice.open || !nextState.open || nextState.originBandId !== activeVisualZone) {
+        throw new Error('深度切片只能同步当前已经展开的原观察域。');
+      }
+      setDepthSliceState(nextState);
+      return JSON.stringify({ version: DEPTH_SLICE_VERSION, type: 'depth-slice-synchronized', requestId });
+    }
+    if (command.type === 'open-depth-slice') {
+      if (!nextState.open || nextState.originBandId !== activeVisualZone ||
+          activeSceneContract?.id !== activeVisualZone || !isDepthNavigationAvailable() || state.depthSlice.open) {
+        throw new Error('深度切片只能从当前稳定观察域展开。');
+      }
+      setDepthSliceState(nextState);
+      return JSON.stringify({ version: DEPTH_SLICE_VERSION, type: 'depth-slice-opened', requestId });
+    }
+    if (command.type === 'dismiss-depth-slice') {
+      if (nextState.open || !state.depthSlice.open || nextState.originBandId !== activeVisualZone) {
+        throw new Error('深度切片收起命令未命中当前原观察域。');
+      }
+      const evidence = normalizeDepthSliceReturnEvidence(command.returnEvidence);
+      const actualEvidence = currentDepthSliceReturnEvidence();
+      const sameEvidence = evidence.originBandId === actualEvidence.originBandId &&
+        evidence.originViewRevision === actualEvidence.originViewRevision &&
+        evidence.currentViewRevision === actualEvidence.currentViewRevision &&
+        evidence.originYawDegrees === actualEvidence.originYawDegrees &&
+        evidence.currentYawDegrees === actualEvidence.currentYawDegrees &&
+        evidence.originDistance === actualEvidence.originDistance &&
+        evidence.currentDistance === actualEvidence.currentDistance;
+      if (!sameEvidence || evidence.originViewRevision !== evidence.currentViewRevision ||
+          evidence.originYawDegrees !== evidence.currentYawDegrees || evidence.originDistance !== evidence.currentDistance) {
+        throw new Error('深度切片不能把已改变的观察姿态伪称为原处返回。');
+      }
+      setDepthSliceState(nextState);
+      return JSON.stringify({
+        version: DEPTH_SLICE_VERSION,
+        type: 'depth-slice-dismissed',
+        requestId,
+        returnEvidence: evidence
+      });
+    }
+    throw new Error(`未知深度切片命令：${command.type}`);
+  } catch (error) {
+    const message = serializeError(error);
+    console.error(`[DEEPSEA_F021_COMMAND_FAILED] ${JSON.stringify({ requestId, message })}`);
+    return JSON.stringify({ version: DEPTH_SLICE_VERSION, type: 'depth-slice-error', requestId });
+  }
+}
+
+depthRail?.addEventListener('click', () => {
+  requestDepthNavigationOpen();
+});
+
+depthNavigationDismiss?.addEventListener('click', () => {
+  requestDepthNavigationDismiss();
+});
+
+depthNavigationNodes.forEach((node) => {
+  node.addEventListener('click', () => {
+    const targetBandId = node.dataset.depthBand;
+    if (targetBandId === activeVisualZone) {
+      requestDepthSliceOpen();
+      return;
+    }
+    requestDepthNavigationTarget(targetBandId);
+  });
+});
+
+depthSliceDismiss?.addEventListener('click', () => {
+  requestDepthSliceDismiss();
+});
+
+depthSliceViewport?.addEventListener('pointerdown', (event) => {
+  if (!state.depthSlice.open || event.button !== 0) return;
+  event.preventDefault();
+  state.depthSlice.drag = {
+    pointerId: event.pointerId,
+    startY: event.clientY,
+    startDepthMeters: state.depthSlice.focusDepthMeters
+  };
+  depthSliceViewport.setPointerCapture?.(event.pointerId);
+});
+
+depthSliceViewport?.addEventListener('pointermove', (event) => {
+  const drag = state.depthSlice.drag;
+  if (!drag || drag.pointerId !== event.pointerId || !state.depthSlice.open) return;
+  event.preventDefault();
+  const rawDepth = drag.startDepthMeters + (event.clientY - drag.startY) * 15;
+  const focusDepthMeters = Math.round(
+    Math.max(DEPTH_SLICE_MIN_DEPTH_METERS, Math.min(DEPTH_SLICE_MAX_DEPTH_METERS, rawDepth)) / 10
+  ) * 10;
+  setDepthSliceState({
+    originBandId: state.depthSlice.originBandId,
+    originDepthMeters: state.depthSlice.originDepthMeters,
+    focusDepthMeters,
+    open: true
+  });
+});
+
+function finishDepthSliceDrag(event) {
+  const drag = state.depthSlice.drag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  event.preventDefault();
+  depthSliceViewport?.releasePointerCapture?.(event.pointerId);
+  state.depthSlice.drag = null;
+  requestDepthSliceBrowse();
+}
+
+depthSliceViewport?.addEventListener('pointerup', finishDepthSliceDrag);
+depthSliceViewport?.addEventListener('pointercancel', finishDepthSliceDrag);
+
 function reportLocalObservationBoundary(boundaries) {
   const localObservation = state.localObservation;
   if (!localObservation.pose || !localObservation.sceneId || boundaries.length === 0) return;
@@ -395,7 +1151,774 @@ function reportLocalObservationBoundary(boundaries) {
 function reportEcologyRuntimeEvent(event) {
   addEvent(event.type, event);
   if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
-  console.info(`[DEEPSEA_F030_ECOLOGY] ${JSON.stringify(event)}`);
+  const marker = event.sceneId === 'twilight-drift' ? 'DEEPSEA_F032_ECOLOGY' : 'DEEPSEA_F030_ECOLOGY';
+  console.info(`[${marker}] ${JSON.stringify(event)}`);
+}
+
+/** F-031 只上报真实三维入场的阶段与可见性，不把 UI 文案伪造成生态汇入证据。 */
+function reportLightShallowsArrivalRuntimeEvent(event) {
+  addEvent(event.type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  console.info(`[DEEPSEA_F031_ARRIVAL] ${JSON.stringify(event)}`);
+}
+
+/** F-032 只上报真实 Three.js 生命流状态；不以 UI 文案替代可见性或用户意图。 */
+function reportTwilightDriftRuntimeEvent(event) {
+  addEvent(event.type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  console.info(`[DEEPSEA_F032_TWILIGHT] ${JSON.stringify(event)}`);
+}
+
+/** F-033 只上报真实三维水体、骨骼 PBR 主角与分层发光状态，不以暗色文案充数。 */
+function reportMidnightFlowRuntimeEvent(event) {
+  addEvent(event.type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  console.info(`[DEEPSEA_F033_MIDNIGHT] ${JSON.stringify(event)}`);
+}
+
+/** F-034 只上报实际三维地形、慢粒子与稀疏骨骼主角，不以黑底文案冒充深渊。 */
+function reportAbyssalStillnessRuntimeEvent(event) {
+  addEvent(event.type, event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  console.info(`[DEEPSEA_F034_ABYSSAL] ${JSON.stringify(event)}`);
+}
+
+function setEcologyZoneChrome(zone) {
+  shallowsRoot.dataset.ecologyZone = zone;
+  if (depthRail && isDepthNavigationBandId(zone)) depthRail.dataset.depthBand = zone;
+  if (zone === 'twilight-transition') {
+    if (gestureCopyText) gestureCopyText.textContent = '余光正在退去';
+    return;
+  }
+  if (zone === 'twilight-drift') {
+    document.title = '深境 · 暮光漂流';
+    if (zoneName) zoneName.textContent = '暮光漂流';
+    if (depthCopy) depthCopy.textContent = '620m';
+    if (depthRail) depthRail.setAttribute('aria-label', '当前深度 620 米');
+    if (canvas) canvas.setAttribute('aria-label', '暮光漂流实时观察场景');
+    if (gestureCopyText) gestureCopyText.textContent = '触碰经过的透明生命';
+    hotspot?.setAttribute('aria-label', '触碰玻璃乌贼 · 验证点选');
+    schoolHotspot?.setAttribute('aria-label', '触碰盐水管链 · 验证点选');
+    if (hotspotLabel) hotspotLabel.textContent = '触碰玻璃乌贼 · 验证点选';
+    if (schoolHotspotLabel) schoolHotspotLabel.textContent = '触碰盐水管链 · 验证点选';
+    return;
+  }
+  if (zone === 'midnight-transition') {
+    document.title = '深境 · 午夜流域';
+    if (gestureCopyText) gestureCopyText.textContent = '水体正在沉入近黑';
+    return;
+  }
+  if (zone === 'midnight-flow') {
+    document.title = '深境 · 午夜流域';
+    if (zoneName) zoneName.textContent = '午夜流域';
+    if (depthCopy) depthCopy.textContent = '1680m';
+    if (depthRail) depthRail.setAttribute('aria-label', '当前深度 1680 米');
+    if (canvas) canvas.setAttribute('aria-label', '午夜流域实时观察场景');
+    if (gestureCopyText) gestureCopyText.textContent = '触碰微光中的生命';
+    hotspot?.setAttribute('aria-label', '触碰深水头足类剪影 · 验证点选');
+    schoolHotspot?.setAttribute('aria-label', '触碰发光漂流层 · 验证点选');
+    if (hotspotLabel) hotspotLabel.textContent = '触碰深水头足类剪影 · 验证点选';
+    if (schoolHotspotLabel) schoolHotspotLabel.textContent = '触碰发光漂流层 · 验证点选';
+    return;
+  }
+  if (zone === 'abyssal-transition') {
+    document.title = '深境 · 深渊静域';
+    if (gestureCopyText) gestureCopyText.textContent = '地形正在从黑位中显现';
+    return;
+  }
+  if (zone === 'abyssal-stillness') {
+    document.title = '深境 · 深渊静域';
+    if (zoneName) zoneName.textContent = '深渊静域';
+    if (depthCopy) depthCopy.textContent = '4820m';
+    if (depthRail) depthRail.setAttribute('aria-label', '当前深度 4820 米');
+    if (canvas) canvas.setAttribute('aria-label', '深渊静域实时观察场景');
+    if (gestureCopyText) gestureCopyText.textContent = '触碰遥远的生命与地形';
+    hotspot?.setAttribute('aria-label', '触碰深渊鲨形剪影 · 验证点选');
+    schoolHotspot?.setAttribute('aria-label', '触碰压力脊地形 · 验证点选');
+    if (hotspotLabel) hotspotLabel.textContent = '触碰深渊鲨形剪影 · 验证点选';
+    if (schoolHotspotLabel) schoolHotspotLabel.textContent = '触碰压力脊地形 · 验证点选';
+    return;
+  }
+  document.title = '深境 · 光之浅海';
+  if (zoneName) zoneName.textContent = '光之浅海';
+  if (depthCopy) depthCopy.textContent = '86m';
+  if (depthRail) depthRail.setAttribute('aria-label', '当前深度 86 米');
+  if (canvas) canvas.setAttribute('aria-label', '光之浅海实时观察场景');
+  if (gestureCopyText) gestureCopyText.textContent = '触碰经过的鱼';
+  hotspot?.setAttribute('aria-label', '触碰鱼群 · 验证点选');
+  schoolHotspot?.setAttribute('aria-label', '触碰欧洲鳀鱼群 · 验证点选');
+  if (hotspotLabel) hotspotLabel.textContent = '触碰鱼群 · 验证点选';
+  if (schoolHotspotLabel) schoolHotspotLabel.textContent = '触碰欧洲鳀鱼群 · 验证点选';
+}
+
+/**
+ * F-020 的重访从已经加载的真实 3D 系统中切换，不复用只能单向下潜的
+ * F-032/F-033/F-034 转场。它不改相机、不自动点选，也不写 F-060 航迹。
+ */
+function applyDepthNavigationRevisitVisual(targetBandId) {
+  if (!isDepthNavigationBandId(targetBandId) || activeSceneContract?.id !== targetBandId) {
+    throw new Error('连续深度仪目标场景尚未装配。');
+  }
+  const allRoots = [
+    shallowSpeciesSystem?.root,
+    shallowHabitat?.root,
+    twilightSpeciesSystem?.root,
+    twilightHabitat?.root,
+    midnightSpeciesSystem?.root,
+    midnightHabitat?.root,
+    abyssalSpeciesSystem?.root,
+    abyssalHabitat?.root
+  ];
+  allRoots.forEach((root) => {
+    if (root) root.visible = false;
+  });
+  if (particles) particles.visible = false;
+
+  if (targetBandId === 'light-shallows') {
+    if (!shallowSpeciesSystem || !shallowHabitat) throw new Error('光之浅海真实生态尚未加载。');
+    shallowSpeciesSystem.setArrivalProgress(1);
+    shallowHabitat.setArrivalProgress(1);
+    shallowSpeciesSystem.root.visible = true;
+    shallowHabitat.root.visible = true;
+    if (particles) particles.visible = true;
+    speciesSystem = shallowSpeciesSystem;
+    habitat = shallowHabitat;
+    heroFish = shallowSpeciesSystem.hero?.node ?? null;
+    heroCoral = shallowHabitat.heroCoral ?? null;
+    state.arrival.phase = 'settled';
+    state.arrival.settledReported = true;
+  } else if (targetBandId === 'twilight-drift') {
+    if (!twilightSpeciesSystem || !twilightHabitat) throw new Error('暮光漂流真实生态尚未加载。');
+    twilightSpeciesSystem.setTransitionProgress(1);
+    twilightHabitat.setTransitionProgress(1);
+    speciesSystem = twilightSpeciesSystem;
+    habitat = twilightHabitat;
+    heroFish = twilightSpeciesSystem.hero?.node ?? null;
+    heroCoral = null;
+    state.twilight.phase = 'settled';
+    state.twilight.settledReported = true;
+  } else if (targetBandId === 'midnight-flow') {
+    if (!midnightSpeciesSystem || !midnightHabitat) throw new Error('午夜流域真实生态尚未加载。');
+    midnightSpeciesSystem.setTransitionProgress(1);
+    midnightHabitat.setTransitionProgress(1);
+    speciesSystem = midnightSpeciesSystem;
+    habitat = midnightHabitat;
+    heroFish = midnightSpeciesSystem.hero?.node ?? null;
+    heroCoral = null;
+    state.midnight.phase = 'settled';
+    state.midnight.settledReported = true;
+  } else {
+    if (!abyssalSpeciesSystem || !abyssalHabitat) throw new Error('深渊静域真实生态尚未加载。');
+    abyssalSpeciesSystem.setTransitionProgress(1);
+    abyssalHabitat.setTransitionProgress(1);
+    speciesSystem = abyssalSpeciesSystem;
+    habitat = abyssalHabitat;
+    heroFish = abyssalSpeciesSystem.hero?.node ?? null;
+    heroCoral = null;
+    state.abyssal.phase = 'settled';
+    state.abyssal.settledReported = true;
+  }
+  activeVisualZone = targetBandId;
+  setEcologyZoneChrome(targetBandId);
+  attachLayeredEcologyDirector();
+  addEvent('depth-navigation-visual-settled', {
+    targetBandId,
+    targetDepthMeters: DEPTH_NAVIGATION_BANDS[targetBandId].anchorDepthMeters,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0
+  });
+}
+
+function isVisualSceneReady() {
+  if (!activeSceneContract || activeSceneContract.id !== activeVisualZone || !speciesSystem || !habitat) return false;
+  if (activeVisualZone === 'light-shallows') return true;
+  if (activeVisualZone === 'twilight-drift') return state.twilight.phase === 'settled';
+  if (activeVisualZone === 'midnight-flow') return state.midnight.phase === 'settled';
+  return activeVisualZone === 'abyssal-stillness' && state.abyssal.phase === 'settled';
+}
+
+function validateTwilightDriftProgram(program) {
+  if (!program || program.version !== 1 || !hasStableRendererId(program.id) ||
+      program.sceneId !== 'twilight-drift' || !Number.isInteger(program.transitionDurationMs) ||
+      program.transitionDurationMs < 2600 || program.transitionDurationMs > 8000 ||
+      !Number.isInteger(program.minimumSettledVisibleSpecies) ||
+      !Number.isInteger(program.minimumSettledVisibleIndividuals) ||
+      !Number.isInteger(program.minimumSettledLifeStreamSubjects) ||
+      program.minimumSettledVisibleSpecies < 2 || program.minimumSettledVisibleSpecies > 4 ||
+      program.minimumSettledVisibleIndividuals < 6 || program.minimumSettledVisibleIndividuals > 24 ||
+      program.minimumSettledLifeStreamSubjects < 3 || program.minimumSettledLifeStreamSubjects > 24) {
+    throw new Error('暮光漂流命令缺少受支持的余光、生命流或可见性合同。');
+  }
+}
+
+function twilightDriftMetrics() {
+  const speciesIds = ['glass-squid', 'salp-chain', 'hyperiid-drift'];
+  const visibleCounts = speciesIds.map((speciesId) => twilightSpeciesSystem?.visibleCountForSpecies?.(speciesId) ?? 0);
+  const habitatReport = twilightHabitat?.report?.() ?? { lifeStreamSubjectCount: 0 };
+  return {
+    visibleSpeciesCount: visibleCounts.filter((count) => count > 0).length,
+    visibleIndividualCount: visibleCounts.reduce((total, count) => total + count, 0),
+    lifeStreamSubjectCount: habitatReport.lifeStreamSubjectCount ?? 0
+  };
+}
+
+function twilightDriftResponse(type, requestId, program, phase) {
+  const metrics = twilightDriftMetrics();
+  return JSON.stringify({
+    version: 1,
+    type,
+    requestId,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    lifeStreamSubjectCount: metrics.lifeStreamSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function attachTwilightDrift() {
+  if (!queuedTwilightProgram || !twilightSpeciesSystem || !twilightHabitat ||
+      activeSceneContract?.id !== queuedTwilightProgram.sceneId) {
+    return false;
+  }
+  twilightSpeciesSystem.setTransitionProgress(0);
+  twilightHabitat.setTransitionProgress(0);
+  state.twilight.phase = 'ready';
+  state.twilight.programId = queuedTwilightProgram.id;
+  state.twilight.transitionDurationMs = queuedTwilightProgram.transitionDurationMs;
+  state.twilight.rendererAttached = true;
+  state.twilight.settledReported = false;
+  const metrics = twilightDriftMetrics();
+  reportTwilightDriftRuntimeEvent({
+    version: 1,
+    type: 'twilight-drift-ready',
+    eventId: `twilight-drift.ready.${Date.now()}`,
+    sceneId: queuedTwilightProgram.sceneId,
+    programId: queuedTwilightProgram.id,
+    phase: 'ready',
+    elapsedMs: 0,
+    transitionDurationMs: queuedTwilightProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    lifeStreamSubjectCount: metrics.lifeStreamSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return true;
+}
+
+function configureTwilightDrift(program, requestId) {
+  validateTwilightDriftProgram(program);
+  if (activeSceneContract?.id !== program.sceneId) {
+    throw new Error('暮光漂流必须在已装配的暮光观察域内配置。');
+  }
+  queuedTwilightProgram = program;
+  if (!attachTwilightDrift()) {
+    throw new Error('暮光漂流的真实三维生命流尚未准备完成。');
+  }
+  return twilightDriftResponse('twilight-drift-configured', requestId, program, 'ready');
+}
+
+function beginTwilightDrift(program, requestId) {
+  validateTwilightDriftProgram(program);
+  if (!queuedTwilightProgram || queuedTwilightProgram.id !== program.id ||
+      activeSceneContract?.id !== program.sceneId) {
+    throw new Error('暮光漂流开始命令不属于当前已配置观察域。');
+  }
+  if (!state.twilight.rendererAttached && !attachTwilightDrift()) {
+    throw new Error('暮光漂流不能在真实三维生命流挂载前开始。');
+  }
+  if (state.twilight.phase === 'settled') {
+    throw new Error('暮光漂流已经稳定进入当前观察域。');
+  }
+  state.twilight.phase = 'transitioning';
+  state.twilight.transitionStartedAtMs = performance.now();
+  state.twilight.settledReported = false;
+  setEcologyZoneChrome('twilight-transition');
+  const metrics = twilightDriftMetrics();
+  reportTwilightDriftRuntimeEvent({
+    version: 1,
+    type: 'twilight-drift-transition-started',
+    eventId: `twilight-drift.started.${Date.now()}`,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase: 'transitioning',
+    elapsedMs: 0,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    lifeStreamSubjectCount: metrics.lifeStreamSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return twilightDriftResponse('twilight-drift-transition-started', requestId, program, 'transitioning');
+}
+
+function settleTwilightDrift(now) {
+  if (!queuedTwilightProgram || state.twilight.phase !== 'transitioning' || state.twilight.settledReported) return;
+  const elapsedMs = Math.max(0, Math.round(now - state.twilight.transitionStartedAtMs));
+  if (elapsedMs < queuedTwilightProgram.transitionDurationMs) return;
+  twilightSpeciesSystem.setTransitionProgress(1);
+  twilightHabitat.setTransitionProgress(1);
+  shallowSpeciesSystem.root.visible = false;
+  shallowHabitat.root.visible = false;
+  if (particles) particles.visible = false;
+  speciesSystem = twilightSpeciesSystem;
+  habitat = twilightHabitat;
+  heroFish = twilightSpeciesSystem.hero?.node ?? null;
+  heroCoral = null;
+  activeVisualZone = 'twilight-drift';
+  state.twilight.phase = 'settled';
+  state.twilight.settledReported = true;
+  setEcologyZoneChrome('twilight-drift');
+  attachLayeredEcologyDirector();
+  const metrics = twilightDriftMetrics();
+  reportTwilightDriftRuntimeEvent({
+    version: 1,
+    type: 'twilight-drift-settled',
+    eventId: `twilight-drift.settled.${Date.now()}`,
+    sceneId: queuedTwilightProgram.sceneId,
+    programId: queuedTwilightProgram.id,
+    phase: 'settled',
+    elapsedMs,
+    transitionDurationMs: queuedTwilightProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    lifeStreamSubjectCount: metrics.lifeStreamSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function updateTwilightDrift(now) {
+  if (!queuedTwilightProgram || state.twilight.phase !== 'transitioning') return;
+  const progress = THREE.MathUtils.clamp(
+    (now - state.twilight.transitionStartedAtMs) / queuedTwilightProgram.transitionDurationMs,
+    0,
+    1
+  );
+  twilightSpeciesSystem?.setTransitionProgress(progress);
+  twilightHabitat?.setTransitionProgress(progress);
+  if (shallowSpeciesSystem?.root) shallowSpeciesSystem.root.visible = progress < 0.72;
+  if (shallowHabitat?.root) shallowHabitat.root.visible = progress < 0.72;
+  if (particles) particles.visible = progress < 0.56;
+  settleTwilightDrift(now);
+}
+
+function reportTwilightDriftEntryRequested(horizontalDistancePx, verticalDistancePx) {
+  if (activeVisualZone !== 'light-shallows' || activeSceneContract?.id !== 'light-shallows' ||
+      state.arrival.phase !== 'settled' || state.twilight.phase !== 'unconfigured' ||
+      !isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx)) {
+    return false;
+  }
+  state.twilight.phase = 'requested';
+  const event = {
+    version: 1,
+    type: 'twilight-drift-entry-requested',
+    requestId: `twilight-drift-entry-${Date.now()}`,
+    sceneId: 'light-shallows',
+    horizontalDistancePx: Math.round(horizontalDistancePx),
+    verticalDistancePx: Math.round(verticalDistancePx)
+  };
+  addEvent('twilight-drift-entry-requested', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  return true;
+}
+
+function validateMidnightFlowProgram(program) {
+  if (!program || program.version !== 1 || !hasStableRendererId(program.id) ||
+      program.sceneId !== 'midnight-flow' || !Number.isInteger(program.transitionDurationMs) ||
+      program.transitionDurationMs < 2800 || program.transitionDurationMs > 9000 ||
+      !Number.isInteger(program.minimumSettledVisibleSpecies) ||
+      !Number.isInteger(program.minimumSettledVisibleIndividuals) ||
+      !Number.isInteger(program.minimumSettledBioluminescentSubjects) ||
+      program.minimumSettledVisibleSpecies < 2 || program.minimumSettledVisibleSpecies > 4 ||
+      program.minimumSettledVisibleIndividuals < 5 || program.minimumSettledVisibleIndividuals > 24 ||
+      program.minimumSettledBioluminescentSubjects < 4 || program.minimumSettledBioluminescentSubjects > 32) {
+    throw new Error('午夜流域命令缺少受支持的近黑水体、发光生命或可见性合同。');
+  }
+}
+
+function midnightFlowMetrics() {
+  const speciesIds = ['deepwater-cephalopod', 'luminous-drift'];
+  const visibleCounts = speciesIds.map((speciesId) => midnightSpeciesSystem?.visibleCountForSpecies?.(speciesId) ?? 0);
+  const habitatReport = midnightHabitat?.report?.() ?? { bioluminescentSubjectCount: 0 };
+  return {
+    visibleSpeciesCount: visibleCounts.filter((count) => count > 0).length,
+    visibleIndividualCount: visibleCounts.reduce((total, count) => total + count, 0),
+    bioluminescentSubjectCount: habitatReport.bioluminescentSubjectCount ?? 0
+  };
+}
+
+function midnightFlowResponse(type, requestId, program, phase) {
+  const metrics = midnightFlowMetrics();
+  return JSON.stringify({
+    version: 1,
+    type,
+    requestId,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    bioluminescentSubjectCount: metrics.bioluminescentSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function attachMidnightFlow() {
+  if (!queuedMidnightProgram || !midnightSpeciesSystem || !midnightHabitat ||
+      activeSceneContract?.id !== queuedMidnightProgram.sceneId) {
+    return false;
+  }
+  midnightSpeciesSystem.setTransitionProgress(0);
+  midnightHabitat.setTransitionProgress(0);
+  state.midnight.phase = 'ready';
+  state.midnight.programId = queuedMidnightProgram.id;
+  state.midnight.transitionDurationMs = queuedMidnightProgram.transitionDurationMs;
+  state.midnight.rendererAttached = true;
+  state.midnight.settledReported = false;
+  const metrics = midnightFlowMetrics();
+  reportMidnightFlowRuntimeEvent({
+    version: 1,
+    type: 'midnight-flow-ready',
+    eventId: `midnight-flow.ready.${Date.now()}`,
+    sceneId: queuedMidnightProgram.sceneId,
+    programId: queuedMidnightProgram.id,
+    phase: 'ready',
+    elapsedMs: 0,
+    transitionDurationMs: queuedMidnightProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    bioluminescentSubjectCount: metrics.bioluminescentSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return true;
+}
+
+function configureMidnightFlow(program, requestId) {
+  validateMidnightFlowProgram(program);
+  if (activeSceneContract?.id !== program.sceneId) {
+    throw new Error('午夜流域必须在已装配的午夜观察域内配置。');
+  }
+  queuedMidnightProgram = program;
+  if (!attachMidnightFlow()) {
+    throw new Error('午夜流域的真实三维水体、骨骼主角或发光生命尚未准备完成。');
+  }
+  return midnightFlowResponse('midnight-flow-configured', requestId, program, 'ready');
+}
+
+function beginMidnightFlow(program, requestId) {
+  validateMidnightFlowProgram(program);
+  if (!queuedMidnightProgram || queuedMidnightProgram.id !== program.id ||
+      activeSceneContract?.id !== program.sceneId) {
+    throw new Error('午夜流域开始命令不属于当前已配置观察域。');
+  }
+  if (!state.midnight.rendererAttached && !attachMidnightFlow()) {
+    throw new Error('午夜流域不能在真实三维发光生命挂载前开始。');
+  }
+  if (state.midnight.phase === 'settled') {
+    throw new Error('午夜流域已经稳定进入当前观察域。');
+  }
+  state.midnight.phase = 'descending';
+  state.midnight.transitionStartedAtMs = performance.now();
+  state.midnight.settledReported = false;
+  setEcologyZoneChrome('midnight-transition');
+  const metrics = midnightFlowMetrics();
+  reportMidnightFlowRuntimeEvent({
+    version: 1,
+    type: 'midnight-flow-descending',
+    eventId: `midnight-flow.descending.${Date.now()}`,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase: 'descending',
+    elapsedMs: 0,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    bioluminescentSubjectCount: metrics.bioluminescentSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return midnightFlowResponse('midnight-flow-descending', requestId, program, 'descending');
+}
+
+function settleMidnightFlow(now) {
+  if (!queuedMidnightProgram || state.midnight.phase !== 'descending' || state.midnight.settledReported) return;
+  const elapsedMs = Math.max(0, Math.round(now - state.midnight.transitionStartedAtMs));
+  if (elapsedMs < queuedMidnightProgram.transitionDurationMs) return;
+  midnightSpeciesSystem.setTransitionProgress(1);
+  midnightHabitat.setTransitionProgress(1);
+  twilightSpeciesSystem.root.visible = false;
+  twilightHabitat.root.visible = false;
+  speciesSystem = midnightSpeciesSystem;
+  habitat = midnightHabitat;
+  heroFish = midnightSpeciesSystem.hero?.node ?? null;
+  heroCoral = null;
+  activeVisualZone = 'midnight-flow';
+  state.midnight.phase = 'settled';
+  state.midnight.settledReported = true;
+  setEcologyZoneChrome('midnight-flow');
+  attachLayeredEcologyDirector();
+  const metrics = midnightFlowMetrics();
+  reportMidnightFlowRuntimeEvent({
+    version: 1,
+    type: 'midnight-flow-settled',
+    eventId: `midnight-flow.settled.${Date.now()}`,
+    sceneId: queuedMidnightProgram.sceneId,
+    programId: queuedMidnightProgram.id,
+    phase: 'settled',
+    elapsedMs,
+    transitionDurationMs: queuedMidnightProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    bioluminescentSubjectCount: metrics.bioluminescentSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function updateMidnightFlow(now) {
+  if (!queuedMidnightProgram || state.midnight.phase !== 'descending') return;
+  const progress = THREE.MathUtils.clamp(
+    (now - state.midnight.transitionStartedAtMs) / queuedMidnightProgram.transitionDurationMs,
+    0,
+    1
+  );
+  midnightSpeciesSystem?.setTransitionProgress(progress);
+  midnightHabitat?.setTransitionProgress(progress);
+  if (twilightSpeciesSystem?.root) twilightSpeciesSystem.root.visible = progress < 0.72;
+  if (twilightHabitat?.root) twilightHabitat.root.visible = progress < 0.72;
+  settleMidnightFlow(now);
+}
+
+function reportMidnightFlowEntryRequested(horizontalDistancePx, verticalDistancePx) {
+  if (activeVisualZone !== 'twilight-drift' || activeSceneContract?.id !== 'twilight-drift' ||
+      state.twilight.phase !== 'settled' || state.midnight.phase !== 'unconfigured' ||
+      !isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx)) {
+    return false;
+  }
+  state.midnight.phase = 'requested';
+  const event = {
+    version: 1,
+    type: 'midnight-flow-entry-requested',
+    requestId: `midnight-flow-entry-${Date.now()}`,
+    sceneId: 'twilight-drift',
+    horizontalDistancePx: Math.round(horizontalDistancePx),
+    verticalDistancePx: Math.round(verticalDistancePx)
+  };
+  addEvent('midnight-flow-entry-requested', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  return true;
+}
+
+function validateAbyssalStillnessProgram(program) {
+  if (!program || program.version !== 1 || !hasStableRendererId(program.id) ||
+      program.sceneId !== 'abyssal-stillness' || !Number.isInteger(program.transitionDurationMs) ||
+      program.transitionDurationMs < 3600 || program.transitionDurationMs > 10000 ||
+      !Number.isInteger(program.minimumSettledVisibleSpecies) ||
+      !Number.isInteger(program.minimumSettledVisibleIndividuals) ||
+      !Number.isInteger(program.minimumSettledTerrainSubjects) ||
+      program.minimumSettledVisibleSpecies < 2 || program.minimumSettledVisibleSpecies > 3 ||
+      program.minimumSettledVisibleIndividuals < 2 || program.minimumSettledVisibleIndividuals > 8 ||
+      program.minimumSettledTerrainSubjects < 4 || program.minimumSettledTerrainSubjects > 18) {
+    throw new Error('深渊静域命令缺少受支持的地形、慢粒子、稀疏生命或可见性合同。');
+  }
+}
+
+function abyssalStillnessMetrics() {
+  const speciesIds = ['abyssal-shark-silhouette', 'distant-abyssal-life'];
+  const visibleCounts = speciesIds.map((speciesId) => abyssalSpeciesSystem?.visibleCountForSpecies?.(speciesId) ?? 0);
+  const habitatReport = abyssalHabitat?.report?.() ?? { terrainSubjectCount: 0 };
+  return {
+    visibleSpeciesCount: visibleCounts.filter((count) => count > 0).length,
+    visibleIndividualCount: visibleCounts.reduce((total, count) => total + count, 0),
+    terrainSubjectCount: habitatReport.terrainSubjectCount ?? 0
+  };
+}
+
+function abyssalStillnessResponse(type, requestId, program, phase) {
+  const metrics = abyssalStillnessMetrics();
+  return JSON.stringify({
+    version: 1,
+    type,
+    requestId,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    terrainSubjectCount: metrics.terrainSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function attachAbyssalStillness() {
+  if (!queuedAbyssalProgram || !abyssalSpeciesSystem || !abyssalHabitat ||
+      activeSceneContract?.id !== queuedAbyssalProgram.sceneId) {
+    return false;
+  }
+  abyssalSpeciesSystem.setTransitionProgress(0);
+  abyssalHabitat.setTransitionProgress(0);
+  state.abyssal.phase = 'ready';
+  state.abyssal.programId = queuedAbyssalProgram.id;
+  state.abyssal.transitionDurationMs = queuedAbyssalProgram.transitionDurationMs;
+  state.abyssal.rendererAttached = true;
+  state.abyssal.settledReported = false;
+  const metrics = abyssalStillnessMetrics();
+  reportAbyssalStillnessRuntimeEvent({
+    version: 1,
+    type: 'abyssal-stillness-ready',
+    eventId: `abyssal-stillness.ready.${Date.now()}`,
+    sceneId: queuedAbyssalProgram.sceneId,
+    programId: queuedAbyssalProgram.id,
+    phase: 'ready',
+    elapsedMs: 0,
+    transitionDurationMs: queuedAbyssalProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    terrainSubjectCount: metrics.terrainSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return true;
+}
+
+function configureAbyssalStillness(program, requestId) {
+  validateAbyssalStillnessProgram(program);
+  if (activeSceneContract?.id !== program.sceneId) {
+    throw new Error('深渊静域必须在已装配的深渊观察域内配置。');
+  }
+  queuedAbyssalProgram = program;
+  if (!attachAbyssalStillness()) {
+    throw new Error('深渊静域的真实骨骼主角、程序化地形或慢粒子尚未准备完成。');
+  }
+  return abyssalStillnessResponse('abyssal-stillness-configured', requestId, program, 'ready');
+}
+
+function beginAbyssalStillness(program, requestId) {
+  validateAbyssalStillnessProgram(program);
+  if (!queuedAbyssalProgram || queuedAbyssalProgram.id !== program.id ||
+      activeSceneContract?.id !== program.sceneId) {
+    throw new Error('深渊静域开始命令不属于当前已配置观察域。');
+  }
+  if (!state.abyssal.rendererAttached && !attachAbyssalStillness()) {
+    throw new Error('深渊静域不能在真实地形和生命挂载前开始。');
+  }
+  if (state.abyssal.phase === 'settled') {
+    throw new Error('深渊静域已经稳定进入当前观察域。');
+  }
+  state.abyssal.phase = 'descending';
+  state.abyssal.transitionStartedAtMs = performance.now();
+  state.abyssal.settledReported = false;
+  setEcologyZoneChrome('abyssal-transition');
+  const metrics = abyssalStillnessMetrics();
+  reportAbyssalStillnessRuntimeEvent({
+    version: 1,
+    type: 'abyssal-stillness-descending',
+    eventId: `abyssal-stillness.descending.${Date.now()}`,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase: 'descending',
+    elapsedMs: 0,
+    transitionDurationMs: program.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    terrainSubjectCount: metrics.terrainSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  return abyssalStillnessResponse('abyssal-stillness-descending', requestId, program, 'descending');
+}
+
+function settleAbyssalStillness(now) {
+  if (!queuedAbyssalProgram || state.abyssal.phase !== 'descending' || state.abyssal.settledReported) return;
+  const elapsedMs = Math.max(0, Math.round(now - state.abyssal.transitionStartedAtMs));
+  if (elapsedMs < queuedAbyssalProgram.transitionDurationMs) return;
+  abyssalSpeciesSystem.setTransitionProgress(1);
+  abyssalHabitat.setTransitionProgress(1);
+  midnightSpeciesSystem.root.visible = false;
+  midnightHabitat.root.visible = false;
+  speciesSystem = abyssalSpeciesSystem;
+  habitat = abyssalHabitat;
+  heroFish = abyssalSpeciesSystem.hero?.node ?? null;
+  heroCoral = null;
+  activeVisualZone = 'abyssal-stillness';
+  state.abyssal.phase = 'settled';
+  state.abyssal.settledReported = true;
+  setEcologyZoneChrome('abyssal-stillness');
+  attachLayeredEcologyDirector();
+  const metrics = abyssalStillnessMetrics();
+  reportAbyssalStillnessRuntimeEvent({
+    version: 1,
+    type: 'abyssal-stillness-settled',
+    eventId: `abyssal-stillness.settled.${Date.now()}`,
+    sceneId: queuedAbyssalProgram.sceneId,
+    programId: queuedAbyssalProgram.id,
+    phase: 'settled',
+    elapsedMs,
+    transitionDurationMs: queuedAbyssalProgram.transitionDurationMs,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    terrainSubjectCount: metrics.terrainSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function updateAbyssalStillness(now) {
+  if (!queuedAbyssalProgram || state.abyssal.phase !== 'descending') return;
+  const progress = THREE.MathUtils.clamp(
+    (now - state.abyssal.transitionStartedAtMs) / queuedAbyssalProgram.transitionDurationMs,
+    0,
+    1
+  );
+  abyssalSpeciesSystem?.setTransitionProgress(progress);
+  abyssalHabitat?.setTransitionProgress(progress);
+  if (midnightSpeciesSystem?.root) midnightSpeciesSystem.root.visible = progress < 0.72;
+  if (midnightHabitat?.root) midnightHabitat.root.visible = progress < 0.72;
+  settleAbyssalStillness(now);
+}
+
+function reportAbyssalStillnessEntryRequested(horizontalDistancePx, verticalDistancePx) {
+  if (activeVisualZone !== 'midnight-flow' || activeSceneContract?.id !== 'midnight-flow' ||
+      state.midnight.phase !== 'settled' || state.abyssal.phase !== 'unconfigured' ||
+      !isValidFirstDescentGesture(horizontalDistancePx, verticalDistancePx)) {
+    return false;
+  }
+  state.abyssal.phase = 'requested';
+  const event = {
+    version: 1,
+    type: 'abyssal-stillness-entry-requested',
+    requestId: `abyssal-stillness-entry-${Date.now()}`,
+    sceneId: 'midnight-flow',
+    horizontalDistancePx: Math.round(horizontalDistancePx),
+    verticalDistancePx: Math.round(verticalDistancePx)
+  };
+  addEvent('abyssal-stillness-entry-requested', event);
+  if (window.deepSeaNative?.reportEvent) window.deepSeaNative.reportEvent(JSON.stringify(event));
+  return true;
 }
 
 function applyLocalObservationGesture(horizontalDeltaPx, verticalDeltaPx) {
@@ -522,6 +2045,59 @@ function snapshot() {
         phase: state.firstDescent.phase,
         minimumVerticalDistancePx: FIRST_DESCENT_MINIMUM_VERTICAL_DISTANCE_PX,
         maximumHorizontalRatio: FIRST_DESCENT_MAXIMUM_HORIZONTAL_RATIO
+      },
+      operationGuide: {
+        phase: state.operationGuide.phase,
+        sceneId: state.operationGuide.sceneId,
+        stepId: state.operationGuide.stepId,
+        activeVisualZone
+      },
+      depthNavigation: {
+        currentBandId: state.depthNavigation.currentBandId,
+        visitedBandIds: [...state.depthNavigation.visitedBandIds],
+        panelOpen: state.depthNavigation.panelOpen,
+        transition: state.depthNavigation.transition
+          ? {
+              sourceBandId: state.depthNavigation.transition.sourceBandId,
+              targetBandId: state.depthNavigation.transition.targetBandId,
+              targetDepthMeters: state.depthNavigation.transition.targetDepthMeters
+            }
+          : null,
+        persistence: 'session-only'
+      },
+      depthSlice: {
+        open: state.depthSlice.open,
+        originBandId: state.depthSlice.originBandId,
+        originDepthMeters: state.depthSlice.originDepthMeters,
+        focusDepthMeters: state.depthSlice.focusDepthMeters,
+        browseOnly: true,
+        realtimeMeasurement: false,
+        originVisualSnapshot: state.depthSlice.originVisualSnapshot
+      },
+      lightShallowsArrival: {
+        phase: state.arrival.phase,
+        programId: state.arrival.programId,
+        bloomDurationMs: state.arrival.bloomDurationMs,
+        quietVisibleSpeciesCount: state.arrival.quietVisibleSpeciesCount,
+        rendererAttached: state.arrival.rendererAttached,
+        settledReported: state.arrival.settledReported,
+        bloomRequested: state.arrival.bloomRequested
+      },
+      twilightDrift: {
+        phase: state.twilight.phase,
+        programId: state.twilight.programId,
+        transitionDurationMs: state.twilight.transitionDurationMs,
+        rendererAttached: state.twilight.rendererAttached,
+        settledReported: state.twilight.settledReported,
+        activeVisualZone
+      },
+      midnightFlow: {
+        phase: state.midnight.phase,
+        programId: state.midnight.programId,
+        transitionDurationMs: state.midnight.transitionDurationMs,
+        rendererAttached: state.midnight.rendererAttached,
+        settledReported: state.midnight.settledReported,
+        activeVisualZone
       },
       localObservation: {
         phase: state.localObservation.phase,
@@ -777,6 +2353,201 @@ function loadDirectionPlate() {
   });
 }
 
+function hasStableRendererId(value) {
+  return typeof value === 'string' && /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(value);
+}
+
+function validateLightShallowsArrivalProgram(program) {
+  if (!program || program.version !== 1 || !hasStableRendererId(program.id) ||
+      program.sceneId !== 'light-shallows' || program.showDistantHeroSilhouette !== true ||
+      !Number.isInteger(program.maximumQuietVisibleSpecies) ||
+      program.maximumQuietVisibleSpecies < 1 || program.maximumQuietVisibleSpecies > 2 ||
+      !Number.isInteger(program.bloomDurationMs) || program.bloomDurationMs < 2200 ||
+      program.bloomDurationMs > 8000 || !Number.isInteger(program.minimumSettledVisibleSpecies) ||
+      !Number.isInteger(program.minimumSettledVisibleIndividuals) ||
+      !Number.isInteger(program.minimumSettledHabitatSubjects)) {
+    throw new Error('光之浅海到达命令缺少受支持的叙事与可见性合同。');
+  }
+}
+
+function lightShallowsArrivalMetrics() {
+  const species = speciesSystem?.arrivalReport?.() ?? {
+    visibleSpeciesCount: 0,
+    visibleIndividualCount: 0,
+    heroSilhouetteVisible: false
+  };
+  const habitatArrival = habitat?.arrivalReport?.() ?? { habitatSubjectCount: 0 };
+  return {
+    visibleSpeciesCount: species.visibleSpeciesCount,
+    visibleIndividualCount: species.visibleIndividualCount,
+    habitatSubjectCount: habitatArrival.habitatSubjectCount
+  };
+}
+
+function lightShallowsArrivalResponse(type, requestId, program, phase) {
+  const metrics = lightShallowsArrivalMetrics();
+  return JSON.stringify({
+    version: 1,
+    type,
+    requestId,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase,
+    bloomDurationMs: program.bloomDurationMs,
+    quietVisibleSpeciesCount: state.arrival.quietVisibleSpeciesCount,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    habitatSubjectCount: metrics.habitatSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function attachLightShallowsArrival() {
+  if (!queuedArrivalProgram || !speciesSystem || !habitat || !activeSceneContract ||
+      queuedArrivalProgram.sceneId !== activeSceneContract.id) {
+    return false;
+  }
+  // A restored F-010 completion can request the bloom before asynchronous GLB
+  // assets exist. Keep that user intent across the renderer-attachment seam,
+  // then begin the real PBR entity transition as soon as both systems exist.
+  const shouldBeginBloom = state.arrival.bloomRequested;
+  state.arrival.bloomRequested = false;
+  speciesSystem.setArrivalProgress(0);
+  habitat.setArrivalProgress(0);
+  const metrics = lightShallowsArrivalMetrics();
+  state.arrival.phase = 'quiet';
+  state.arrival.programId = queuedArrivalProgram.id;
+  state.arrival.bloomDurationMs = queuedArrivalProgram.bloomDurationMs;
+  state.arrival.quietVisibleSpeciesCount = metrics.visibleSpeciesCount;
+  state.arrival.rendererAttached = true;
+  state.arrival.settledReported = false;
+  reportLightShallowsArrivalRuntimeEvent({
+    version: 1,
+    type: 'light-shallows-arrival-ready',
+    eventId: `light-shallows.arrival.ready.${Date.now()}`,
+    sceneId: queuedArrivalProgram.sceneId,
+    programId: queuedArrivalProgram.id,
+    phase: 'quiet',
+    elapsedMs: 0,
+    bloomDurationMs: queuedArrivalProgram.bloomDurationMs,
+    quietVisibleSpeciesCount: state.arrival.quietVisibleSpeciesCount,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    habitatSubjectCount: metrics.habitatSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+  if (shouldBeginBloom) startLightShallowsArrivalBloomNow(queuedArrivalProgram);
+  return true;
+}
+
+function configureLightShallowsArrival(program, requestId) {
+  validateLightShallowsArrivalProgram(program);
+  // ArkTS sends feature configuration immediately after the scene application
+  // contract is accepted. ArkWeb can still be loading that contract and its
+  // GLB assets, so configuration is deliberately queueable. A different scene
+  // is still rejected once there is an active renderer contract to compare.
+  if (activeSceneContract && program.sceneId !== activeSceneContract.id) {
+    throw new Error('光之浅海到达程序与当前已装配场景不匹配。');
+  }
+  queuedArrivalProgram = program;
+  state.arrival.bloomRequested = false;
+  attachLightShallowsArrival();
+  state.arrival.programId = program.id;
+  state.arrival.bloomDurationMs = program.bloomDurationMs;
+  if (!state.arrival.rendererAttached) state.arrival.phase = 'waiting-renderer';
+  return lightShallowsArrivalResponse('light-shallows-arrival-configured', requestId, program, 'quiet');
+}
+
+function startLightShallowsArrivalBloomNow(program) {
+  state.arrival.bloomRequested = false;
+  state.arrival.phase = 'bloom';
+  state.arrival.bloomStartedAtMs = performance.now();
+  state.arrival.settledReported = false;
+  const metrics = lightShallowsArrivalMetrics();
+  reportLightShallowsArrivalRuntimeEvent({
+    version: 1,
+    type: 'light-shallows-arrival-bloom-started',
+    eventId: `light-shallows.arrival.bloom-started.${Date.now()}`,
+    sceneId: program.sceneId,
+    programId: program.id,
+    phase: 'bloom',
+    elapsedMs: 0,
+    bloomDurationMs: program.bloomDurationMs,
+    quietVisibleSpeciesCount: state.arrival.quietVisibleSpeciesCount,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    habitatSubjectCount: metrics.habitatSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
+function beginLightShallowsArrivalBloom(program, requestId) {
+  if (!queuedArrivalProgram || queuedArrivalProgram.id !== program?.id ||
+      (activeSceneContract && queuedArrivalProgram.sceneId !== activeSceneContract.id)) {
+    throw new Error('光之浅海生态汇入命令不属于当前已配置的观察域。');
+  }
+  validateLightShallowsArrivalProgram(program);
+  attachLightShallowsArrival();
+  if (!state.arrival.rendererAttached) {
+    state.arrival.bloomRequested = true;
+    state.arrival.phase = 'waiting-renderer';
+    addEvent('light-shallows-arrival-bloom-queued', {
+      sceneId: program.sceneId,
+      programId: program.id,
+      bloomDurationMs: program.bloomDurationMs
+    });
+    return lightShallowsArrivalResponse('light-shallows-arrival-bloom-started', requestId, program, 'bloom');
+  }
+  startLightShallowsArrivalBloomNow(program);
+  return lightShallowsArrivalResponse('light-shallows-arrival-bloom-started', requestId, program, 'bloom');
+}
+
+function updateLightShallowsArrival(now) {
+  if (!queuedArrivalProgram || !state.arrival.rendererAttached || state.arrival.phase !== 'bloom') return;
+  const progress = THREE.MathUtils.clamp(
+    (now - state.arrival.bloomStartedAtMs) / queuedArrivalProgram.bloomDurationMs,
+    0,
+    1
+  );
+  speciesSystem?.setArrivalProgress(progress);
+  habitat?.setArrivalProgress(progress);
+}
+
+function settleLightShallowsArrivalIfNeeded(now) {
+  if (!queuedArrivalProgram || state.arrival.phase !== 'bloom' || state.arrival.settledReported ||
+      now - state.arrival.bloomStartedAtMs < queuedArrivalProgram.bloomDurationMs) {
+    return;
+  }
+  speciesSystem?.setArrivalProgress(1);
+  habitat?.setArrivalProgress(1);
+  const metrics = lightShallowsArrivalMetrics();
+  state.arrival.phase = 'settled';
+  state.arrival.settledReported = true;
+  reportLightShallowsArrivalRuntimeEvent({
+    version: 1,
+    type: 'light-shallows-arrival-settled',
+    eventId: `light-shallows.arrival.settled.${Date.now()}`,
+    sceneId: queuedArrivalProgram.sceneId,
+    programId: queuedArrivalProgram.id,
+    phase: 'settled',
+    elapsedMs: Math.round(now - state.arrival.bloomStartedAtMs),
+    bloomDurationMs: queuedArrivalProgram.bloomDurationMs,
+    quietVisibleSpeciesCount: state.arrival.quietVisibleSpeciesCount,
+    visibleSpeciesCount: metrics.visibleSpeciesCount,
+    visibleIndividualCount: metrics.visibleIndividualCount,
+    habitatSubjectCount: metrics.habitatSubjectCount,
+    cameraWriteCount: 0,
+    automaticSelectionCount: 0,
+    heroRouteWriteCount: 0
+  });
+}
+
 function ecologyRendererResponse(type, requestId, program, directive = null, outcome = {}) {
   return JSON.stringify({
     version: 1,
@@ -796,7 +2567,7 @@ function ecologyRendererResponse(type, requestId, program, directive = null, out
 }
 
 function attachLayeredEcologyDirector() {
-  if (ecologyDirector || !speciesSystem || !habitat || !activeSceneContract || !queuedEcologyProgram) return;
+  if (ecologyDirector || !queuedEcologyProgram || !isVisualSceneReady()) return;
   ecologyDirector = createLayeredEcologyDirector({
     speciesSystem,
     habitat,
@@ -814,7 +2585,7 @@ function attachLayeredEcologyDirector() {
   reportEcologyRuntimeEvent({
     version: 1,
     type: 'layered-ecology-renderer-ready',
-    eventId: `light-shallows.ecology.renderer-ready.${Date.now()}`,
+    eventId: `${activeSceneContract.id}.ecology.renderer-ready.${Date.now()}`,
     sceneId: activeSceneContract.id,
     programId: queuedEcologyProgram.id,
     layerKinds: configured.layerKinds
@@ -839,7 +2610,7 @@ function configureLayeredEcology(program, requestId) {
     reportEcologyRuntimeEvent({
       version: 1,
       type: 'layered-ecology-renderer-ready',
-      eventId: `light-shallows.ecology.renderer-ready.${Date.now()}`,
+      eventId: `${activeSceneContract.id}.ecology.renderer-ready.${Date.now()}`,
       sceneId: activeSceneContract.id,
       programId: program.id,
       layerKinds: configured.layerKinds
@@ -859,7 +2630,7 @@ function applyLayeredEcologyDirective(directive, requestId) {
     queuedEcologyDirectives.push(directive);
     return ecologyRendererResponse('ecology-directive-applied', requestId, queuedEcologyProgram, directive, {
       routeVariantId: directive.kind === 'vary-routes'
-        ? `light-shallows.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`
+        ? `${activeSceneContract.id}.route.visit-${directive.visitOrdinal}.seed-${directive.variantSeed}`
         : ''
     });
   }
@@ -868,17 +2639,27 @@ function applyLayeredEcologyDirective(directive, requestId) {
 }
 
 async function loadSceneAssets() {
-  setCheck('glb', 'running', '正在加载 10 种浅海生物与动态三维栖息地');
+  setCheck('glb', 'running', '正在加载四带离线三维生命与深渊地形');
   const loader = new GLTFLoader();
   const textureLoader = new THREE.TextureLoader();
   const directionImage = await loadDirectionPlate();
-  [speciesSystem, habitat] = await Promise.all([
+  [shallowSpeciesSystem, shallowHabitat, midnightSpeciesSystem, abyssalSpeciesSystem] = await Promise.all([
     loadShallowSpeciesSystem({ scene, camera, loader, textureLoader }),
-    loadShallowHabitat({ scene, loader, textureLoader, directionImage })
+    loadShallowHabitat({ scene, loader, textureLoader, directionImage }),
+    loadMidnightFlowSystem({ scene, camera, loader }),
+    loadAbyssalStillnessSystem({ scene, camera, loader })
   ]);
+  speciesSystem = shallowSpeciesSystem;
+  habitat = shallowHabitat;
+  twilightSpeciesSystem = createTwilightDriftSystem({ scene, camera });
+  twilightHabitat = createTwilightDriftHabitat({ scene });
+  midnightHabitat = createMidnightFlowHabitat({ scene });
+  abyssalHabitat = createAbyssalStillnessHabitat({ scene, camera });
+  setEcologyZoneChrome('light-shallows');
   heroFish = speciesSystem.hero?.node ?? null;
   heroCoral = habitat.heroCoral;
   attachLayeredEcologyDirector();
+  attachLightShallowsArrival();
   const ecosystemReport = speciesSystem.report();
   const habitatReport = habitat.report();
   if (ecosystemReport.speciesCount < 10) throw new Error(`浅海生物只有 ${ecosystemReport.speciesCount} 种`);
@@ -993,6 +2774,15 @@ async function verifyBridge() {
 
 function verifyMotionContract(attempt = 0) {
   if (!state.g1Ready || !speciesSystem) return;
+  // F-031 的初始留白会刻意隐藏大部分真实实体；在用户完成首潜前若按旧 G1
+  // 的“十种均入镜”条件判失败，会把产品叙事节奏误报为渲染退化。等待真实
+  // 生态汇入完成后再沿用原有严格运动/入镜门禁。
+  if (state.arrival.phase === 'quiet' || state.arrival.phase === 'bloom' ||
+      state.arrival.phase === 'waiting-renderer') {
+    motionContract.textContent = '正在等待首次下潜后的真实生态汇入';
+    window.setTimeout(() => verifyMotionContract(0), 500);
+    return;
+  }
   const ecosystemReport = speciesSystem.report();
   const tailCadenceSpread = ecosystemReport.observedTailCadenceMultiplierRange[1] -
     ecosystemReport.observedTailCadenceMultiplierRange[0];
@@ -1118,6 +2908,15 @@ function observationTargetPosition(targetId) {
   if (sceneObject?.speciesId) return speciesSystem?.representativePositionForSpecies(sceneObject.speciesId) ?? null;
   if (targetId === 'light-shallows.caustics') return new THREE.Vector3(-0.52, 1.08, -2.6);
   if (targetId === 'light-shallows.surface-current') return new THREE.Vector3(0.82, 1.42, -3.1);
+  if (targetId === 'twilight-drift.diminishing-light') return new THREE.Vector3(0.36, 1.45, -3.3);
+  if (targetId === 'twilight-drift.marine-snow') return new THREE.Vector3(-0.18, -0.22, -2.8);
+  if (targetId === 'midnight-flow.biological-light') return new THREE.Vector3(0.46, 0.42, -3.7);
+  if (targetId === 'midnight-flow.near-black-water') return new THREE.Vector3(-0.24, 0.74, -4.4);
+  if (targetId === 'abyssal-stillness.pressure-ridge') {
+    return abyssalHabitat?.representativePositionForPhenomenon?.('pressure-ridge') ??
+      new THREE.Vector3(0.42, -0.62, -5.2);
+  }
+  if (targetId === 'abyssal-stillness.marine-snow') return new THREE.Vector3(-0.2, 0.32, -4.8);
   return null;
 }
 
@@ -1510,6 +3309,23 @@ function receiveRendererCommand(rawCommand) {
         (command.type === 'configure-layered-ecology' || command.type === 'apply-ecology-directive')) {
       failureMarker = 'DEEPSEA_F030_ECOLOGY_COMMAND_FAILED';
     }
+    if (typeof command.type === 'string' &&
+        (command.type === 'configure-light-shallows-arrival' ||
+          command.type === 'begin-light-shallows-arrival-bloom')) {
+      failureMarker = 'DEEPSEA_F031_ARRIVAL_COMMAND_FAILED';
+    }
+    if (typeof command.type === 'string' &&
+        (command.type === 'configure-twilight-drift' || command.type === 'begin-twilight-drift')) {
+      failureMarker = 'DEEPSEA_F032_TWILIGHT_COMMAND_FAILED';
+    }
+    if (typeof command.type === 'string' &&
+        (command.type === 'configure-midnight-flow' || command.type === 'begin-midnight-flow')) {
+      failureMarker = 'DEEPSEA_F033_MIDNIGHT_COMMAND_FAILED';
+    }
+    if (typeof command.type === 'string' &&
+        (command.type === 'configure-abyssal-stillness' || command.type === 'begin-abyssal-stillness')) {
+      failureMarker = 'DEEPSEA_F034_ABYSSAL_COMMAND_FAILED';
+    }
     if (command.type === 'begin-observation-focus') {
       failureMarker = 'DEEPSEA_F040_FOCUS_COMMAND_FAILED';
     }
@@ -1530,7 +3346,20 @@ function receiveRendererCommand(rawCommand) {
           !Array.isArray(sceneDocument.cameraPaths)) {
         throw new Error('场景命令缺少有效场景数据。');
       }
+      const sceneChanged = activeSceneContract?.id !== sceneDocument.id;
       activeSceneContract = sceneDocument;
+      if (sceneChanged) {
+        ecologyDirector = undefined;
+        queuedEcologyProgram = null;
+        queuedEcologyDirectives = [];
+        state.ecology = {
+          phase: 'unconfigured',
+          programId: '',
+          visitId: '',
+          visitOrdinal: 0,
+          rendererAttached: false
+        };
+      }
       addEvent('renderer-scene-loaded', { sceneId: sceneDocument.id, requestId: command.requestId });
       return JSON.stringify({
         version: 1,
@@ -1558,6 +3387,30 @@ function receiveRendererCommand(rawCommand) {
     }
     if (command.type === 'apply-ecology-directive') {
       return applyLayeredEcologyDirective(command.directive, command.requestId);
+    }
+    if (command.type === 'configure-light-shallows-arrival') {
+      return configureLightShallowsArrival(command.program, command.requestId);
+    }
+    if (command.type === 'begin-light-shallows-arrival-bloom') {
+      return beginLightShallowsArrivalBloom(command.program, command.requestId);
+    }
+    if (command.type === 'configure-twilight-drift') {
+      return configureTwilightDrift(command.program, command.requestId);
+    }
+    if (command.type === 'begin-twilight-drift') {
+      return beginTwilightDrift(command.program, command.requestId);
+    }
+    if (command.type === 'configure-midnight-flow') {
+      return configureMidnightFlow(command.program, command.requestId);
+    }
+    if (command.type === 'begin-midnight-flow') {
+      return beginMidnightFlow(command.program, command.requestId);
+    }
+    if (command.type === 'configure-abyssal-stillness') {
+      return configureAbyssalStillness(command.program, command.requestId);
+    }
+    if (command.type === 'begin-abyssal-stillness') {
+      return beginAbyssalStillness(command.program, command.requestId);
     }
     if (command.type === 'begin-observation-focus') {
       if (command.sceneId !== command.plan?.sceneId || command.objectId !== command.plan?.targetId ||
@@ -1615,6 +3468,9 @@ function receiveRendererCommand(rawCommand) {
 }
 
 function objectIdForSpecies(speciesId) {
+  if (speciesId === 'abyssal-pressure-ridge' && activeSceneContract?.id === 'abyssal-stillness') {
+    return 'abyssal-stillness.pressure-ridge';
+  }
   return activeSceneContract?.objects.find((sceneObject) => sceneObject.speciesId === speciesId)?.id ?? null;
 }
 
@@ -1628,6 +3484,24 @@ function phenomenonCandidateAt(pointerContext) {
   if (!pointerContext || !(pointerContext.width > 0) || !(pointerContext.height > 0)) return null;
   const xRatio = pointerContext.x / pointerContext.width;
   const yRatio = pointerContext.y / pointerContext.height;
+  if (activeSceneContract?.id === 'twilight-drift') {
+    if (yRatio <= 0.34 && xRatio >= 0.08 && xRatio <= 0.92) {
+      return { targetId: 'twilight-drift.diminishing-light', proximity: Number((yRatio / 0.34).toFixed(4)) };
+    }
+    return { targetId: 'twilight-drift.marine-snow', proximity: Number((Math.abs(yRatio - 0.62) / 0.62).toFixed(4)) };
+  }
+  if (activeSceneContract?.id === 'midnight-flow') {
+    if (yRatio <= 0.43 && xRatio >= 0.08 && xRatio <= 0.92) {
+      return { targetId: 'midnight-flow.biological-light', proximity: Number((yRatio / 0.43).toFixed(4)) };
+    }
+    return { targetId: 'midnight-flow.near-black-water', proximity: Number((Math.abs(yRatio - 0.66) / 0.66).toFixed(4)) };
+  }
+  if (activeSceneContract?.id === 'abyssal-stillness') {
+    if (yRatio >= 0.48 && xRatio >= 0.14 && xRatio <= 0.9) {
+      return { targetId: 'abyssal-stillness.pressure-ridge', proximity: Number((Math.abs(yRatio - 0.68) / 0.68).toFixed(4)) };
+    }
+    return { targetId: 'abyssal-stillness.marine-snow', proximity: Number((Math.abs(yRatio - 0.34) / 0.34).toFixed(4)) };
+  }
   if (yRatio <= 0.24 && xRatio >= 0.12 && xRatio <= 0.88) {
     return { targetId: 'light-shallows.surface-current', proximity: Number((yRatio / 0.24).toFixed(4)) };
   }
@@ -1652,6 +3526,17 @@ function collectObservationCandidates(instanceId, pointerContext) {
       addObservationCandidate(candidateById, objectIdForSpecies(candidate.speciesId), candidate.proximity);
     });
   }
+  if (pointerContext && activeSceneContract?.id === 'abyssal-stillness') {
+    const nearbyPhenomena = abyssalHabitat?.candidatesAtScreenPoint?.(
+      pointerContext.x,
+      pointerContext.y,
+      pointerContext.width,
+      pointerContext.height
+    ) ?? [];
+    nearbyPhenomena.forEach((candidate) => {
+      addObservationCandidate(candidateById, candidate.targetId, candidate.proximity);
+    });
+  }
   if (candidateById.size === 0) {
     const phenomenon = phenomenonCandidateAt(pointerContext);
     if (phenomenon) addObservationCandidate(candidateById, phenomenon.targetId, phenomenon.proximity);
@@ -1664,6 +3549,7 @@ function collectObservationCandidates(instanceId, pointerContext) {
 async function reportSelection(instanceId, pointerContext = null) {
   const candidates = collectObservationCandidates(instanceId, pointerContext);
   if (candidates.length === 0) return;
+  recordOperationGuideAction('focus');
   state.selectionCount += 1;
   const requestId = `selection-${state.selectionCount}`;
   const sceneId = activeSceneContract?.id ?? '';
@@ -1894,11 +3780,25 @@ function bindInteraction() {
     if (shouldYieldPointerToTouchPinch()) return;
     if (localObservationPointer?.id === event.pointerId) {
       updateLocalObservationPointer(event);
+      const horizontalDistancePx = Math.abs(localObservationPointer.totalHorizontalPx);
+      const verticalDistancePx = localObservationPointer.totalVerticalPx;
       const totalDistancePx = Math.hypot(
         localObservationPointer.totalHorizontalPx,
         localObservationPointer.totalVerticalPx
       );
       localObservationPointer = null;
+      if (recordOperationGuideGesture(horizontalDistancePx, verticalDistancePx)) {
+        return;
+      }
+      if (reportTwilightDriftEntryRequested(horizontalDistancePx, verticalDistancePx)) {
+        return;
+      }
+      if (reportMidnightFlowEntryRequested(horizontalDistancePx, verticalDistancePx)) {
+        return;
+      }
+      if (reportAbyssalStillnessEntryRequested(horizontalDistancePx, verticalDistancePx)) {
+        return;
+      }
       if (totalDistancePx >= LOCAL_OBSERVATION_DRAG_THRESHOLD_PX) {
         addEvent('local-observation-gesture-settled', { totalDistancePx: Number(totalDistancePx.toFixed(1)) });
         return;
@@ -1942,7 +3842,26 @@ function bindInteraction() {
   }, { passive: false });
   hotspot.addEventListener('click', () => {
     if (state.firstDescent.phase === 'completed' && !isObservationCardActive() && !isScienceSheetActive()) {
-      reportSelection('caribbean-reef-shark');
+      const speciesId = activeVisualZone === 'abyssal-stillness'
+        ? 'abyssal-shark-silhouette'
+        : activeVisualZone === 'midnight-flow'
+        ? 'deepwater-cephalopod'
+        : activeVisualZone === 'twilight-drift'
+          ? 'glass-squid'
+          : 'caribbean-reef-shark';
+      reportSelection(speciesId);
+    }
+  });
+  schoolHotspot.addEventListener('click', () => {
+    if (state.firstDescent.phase === 'completed' && !isObservationCardActive() && !isScienceSheetActive()) {
+      const speciesId = activeVisualZone === 'abyssal-stillness'
+        ? 'abyssal-pressure-ridge'
+        : activeVisualZone === 'midnight-flow'
+        ? 'luminous-drift'
+        : activeVisualZone === 'twilight-drift'
+          ? 'salp-chain'
+          : 'european-anchovy';
+      reportSelection(speciesId);
     }
   });
 
@@ -2060,15 +3979,57 @@ function applyObservationCamera(time) {
   updateObservationFocusVisual(targetPosition);
 }
 
-function updateHeroHotspot() {
-  if (!heroFish) return;
-  const projected = heroFish.position.clone().project(camera);
-  const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
-  const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
-  hotspot.style.left = `${x}px`;
-  hotspot.style.top = `${y}px`;
-  hotspot.classList.add('available');
-  window.__heroScreen = { x, y };
+function updateSpeciesHotspot(button, speciesId) {
+  if (!button || !speciesSystem) return null;
+  const point = speciesSystem.screenPointForSpecies(speciesId, window.innerWidth, window.innerHeight);
+  const interactive = state.firstDescent.phase === 'completed' && state.arrival.phase === 'settled' && point !== null;
+  button.classList.toggle('available', interactive);
+  button.style.pointerEvents = interactive ? 'auto' : 'none';
+  if (point === null) return null;
+  button.style.left = `${point.x}px`;
+  button.style.top = `${point.y}px`;
+  return point;
+}
+
+function updatePhenomenonHotspot(button, phenomenonId) {
+  if (!button || !abyssalHabitat) return null;
+  const point = abyssalHabitat.screenPointForPhenomenon?.(phenomenonId, window.innerWidth, window.innerHeight) ?? null;
+  const interactive = state.firstDescent.phase === 'completed' && state.arrival.phase === 'settled' && point !== null;
+  button.classList.toggle('available', interactive);
+  button.style.pointerEvents = interactive ? 'auto' : 'none';
+  if (point === null) return null;
+  button.style.left = `${point.x}px`;
+  button.style.top = `${point.y}px`;
+  return point;
+}
+
+function updateObservationHotspots() {
+  if (activeVisualZone === 'abyssal-stillness') {
+    const heroPoint = updateSpeciesHotspot(hotspot, 'abyssal-shark-silhouette');
+    updatePhenomenonHotspot(schoolHotspot, 'pressure-ridge');
+    if (heroPoint) window.__heroScreen = heroPoint;
+    return;
+  }
+  if (activeVisualZone === 'midnight-flow') {
+    const heroPoint = updateSpeciesHotspot(hotspot, 'deepwater-cephalopod');
+    updateSpeciesHotspot(schoolHotspot, 'luminous-drift');
+    if (heroPoint) window.__heroScreen = heroPoint;
+    return;
+  }
+  if (activeVisualZone === 'twilight-drift') {
+    const heroPoint = updateSpeciesHotspot(hotspot, 'glass-squid');
+    updateSpeciesHotspot(schoolHotspot, 'salp-chain');
+    if (heroPoint) window.__heroScreen = heroPoint;
+    return;
+  }
+  const heroPoint = updateSpeciesHotspot(hotspot, 'caribbean-reef-shark');
+  updateSpeciesHotspot(schoolHotspot, 'european-anchovy');
+  if (heroPoint) window.__heroScreen = heroPoint;
+}
+
+function isActiveVisualZoneAtOrBelow(bandId) {
+  const order = ['light-shallows', 'twilight-drift', 'midnight-flow', 'abyssal-stillness'];
+  return order.indexOf(activeVisualZone) >= order.indexOf(bandId);
 }
 
 function startRenderLoop() {
@@ -2079,8 +4040,25 @@ function startRenderLoop() {
   renderer.setAnimationLoop((now) => {
     recordFrameTimestamp(now);
     const time = (now - renderStartedAt) / 1000;
+    updateLightShallowsArrival(now);
+    updateTwilightDrift(now);
+    updateMidnightFlow(now);
+    updateAbyssalStillness(now);
     speciesSystem?.update(time);
     habitat?.update(time);
+    if (state.twilight.phase === 'transitioning') {
+      twilightSpeciesSystem?.update(time);
+      twilightHabitat?.update(time);
+    }
+    if (state.midnight.phase === 'descending') {
+      midnightSpeciesSystem?.update(time);
+      midnightHabitat?.update(time);
+    }
+    if (state.abyssal.phase === 'descending') {
+      abyssalSpeciesSystem?.update(time);
+      abyssalHabitat?.update(time);
+    }
+    settleLightShallowsArrivalIfNeeded(now);
     if (particles) {
       particles.rotation.y = Math.sin(time * 0.08) * 0.06;
       particles.position.y = Math.sin(time * 0.17) * 0.12;
@@ -2088,12 +4066,41 @@ function startRenderLoop() {
     rayMaterials.forEach((material, index) => {
       material.uniforms.uTime.value = time + index * 1.7;
     });
-    sunlight.intensity = 3.65 + Math.sin(time * 0.37) * 0.24 + Math.sin(time * 0.11) * 0.13;
+    const twilightLightMix = isActiveVisualZoneAtOrBelow('twilight-drift')
+      ? 1
+      : state.twilight.phase === 'transitioning' && queuedTwilightProgram
+        ? THREE.MathUtils.clamp(
+          (now - state.twilight.transitionStartedAtMs) / queuedTwilightProgram.transitionDurationMs,
+          0,
+          1
+        )
+        : 0;
+    const midnightLightMix = isActiveVisualZoneAtOrBelow('midnight-flow')
+      ? 1
+      : state.midnight.phase === 'descending' && queuedMidnightProgram
+        ? THREE.MathUtils.clamp(
+          (now - state.midnight.transitionStartedAtMs) / queuedMidnightProgram.transitionDurationMs,
+          0,
+          1
+        )
+        : 0;
+    const abyssalLightMix = isActiveVisualZoneAtOrBelow('abyssal-stillness')
+      ? 1
+      : state.abyssal.phase === 'descending' && queuedAbyssalProgram
+        ? THREE.MathUtils.clamp(
+          (now - state.abyssal.transitionStartedAtMs) / queuedAbyssalProgram.transitionDurationMs,
+          0,
+          1
+        )
+        : 0;
+    sunlight.intensity = (3.65 + Math.sin(time * 0.37) * 0.24 + Math.sin(time * 0.11) * 0.13) *
+      (1 - twilightLightMix * 0.92) * (1 - midnightLightMix * 0.74) * (1 - abyssalLightMix * 0.92);
     sunlight.position.x = -2.8 + Math.sin(time * 0.16) * 0.42;
-    coralBounce.intensity = 4 + Math.sin(time * 0.29) * 0.32;
+    coralBounce.intensity = (4 + Math.sin(time * 0.29) * 0.32) *
+      (1 - twilightLightMix * 0.97) * (1 - midnightLightMix * 0.72) * (1 - abyssalLightMix * 0.92);
     applyObservationCamera(time);
     ecologyDirector?.update(time);
-    updateHeroHotspot();
+    updateObservationHotspots();
     composer.render();
     auditShaderPrograms();
 
@@ -2127,6 +4134,9 @@ setFirstDescentPhase('initial', 'boot');
 window.deepSeaGate = {
   getReport: () => JSON.stringify(snapshot()),
   receiveCommand: (rawCommand) => receiveRendererCommand(rawCommand),
+  receiveOperationGuideCommand: (rawCommand) => receiveOperationGuideCommand(rawCommand),
+  receiveDepthNavigationCommand: (rawCommand) => receiveDepthNavigationCommand(rawCommand),
+  receiveDepthSliceCommand: (rawCommand) => receiveDepthSliceCommand(rawCommand),
   nativeAck: (response) => {
     const request = JSON.parse(response.request);
     const waiter = nativeAckWaiters.get(request.requestId);

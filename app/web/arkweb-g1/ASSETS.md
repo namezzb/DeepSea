@@ -1,5 +1,17 @@
 # F-003 G1 载荷资产登记
 
+## F-034 深渊静域复用的骨骼 PBR 剪影与程序化地形
+
+F-034 复用已登记的 `assets/models/shallow-species/caribbean-reef-shark.glb`，在运行时通过 `SkeletonUtils.clone` 保留 GLB 的骨骼、内嵌 PBR 材质与动画；产品中明确称它为“深渊鲨形剪影”，不把加勒比礁鲨资产伪称为深渊物种或现场观察。`src/rendering/abyssal-stillness-system.js` 的两只远处生命、`src/rendering/abyssal-stillness-habitat.js` 的宽阔海底、六段压力脊和极慢海雪都是 Three.js 实时三维几何／shader，不新增二进制贴图或在线资源。深渊地形的科学参考、策展边界和内部审核状态见 `content/registry/shallows-content-registry.json` 的 `source.noaa.abyssal-plain`；运行时不会访问该来源。
+
+## F-033 午夜流域复用的骨骼 PBR 主角
+
+F-033 复用下表已登记的 `assets/models/shallow-species/common-cuttlefish.glb` 与其离线 WebP 纹理，运行时通过 `SkeletonUtils.clone` 保留每个实例的骨骼、PBR 材质和 GLB 动画。它在产品中只被标为“深水头足类剪影”，不是对某一真实物种的外形或深度认定；对应的事实参考、策展边界和内部审核状态见 `content/registry/shallows-content-registry.json` 的 `species.vampyroteuthis-infernalis` 与 MBARI 来源。F-033 的近黑水体、发光漂流层与远景光环均由 Three.js 几何和 shader 实时构成，没有新增二进制贴图或在线资源。
+
+## F-032 暮光漂流程序化三维素材
+
+F-032 不新增第三方模型、纹理或在线依赖。`src/rendering/twilight-drift-system.js` 以 Three.js 几何和 `MeshPhysicalMaterial` 在运行时构成玻璃乌贼、海樽生命链与透明端足类漂流；`src/rendering/twilight-drift-habitat.js` 构成反向水体穹顶、6 片余光雾幕、260 个海雪粒子和 6 组远景轮廓。它们均为项目自产运行时代码，不作为 `public/assets` 的随包二进制资产重复登记；物种、事实、出处与内部审核状态登记在 `content/registry/shallows-content-registry.json`，仅供本轮内部竞赛原型使用。
+
 | 随包路径 | 用途 | 来源与固定版本 | 许可 | 获取时间 | 审核状态 |
 | --- | --- | --- | --- | --- | --- |
 | `assets/visuals/shallows-photoreal-v1.webp` | 默认高分辨率写实浅海导演底板；原始生成图 `864×1821`，离线转换为 WebP（q=90），SHA-256 `9f59704d4829fa42a7a50e38ac8be1d5cc1e97e927868402234a95225aa3f163` | 以内嵌设计稿右上“光之浅海”分镜为构图与色彩参考，由项目通过 OpenAI 内置 imagegen 生成；Generation ID `exec-ef72e891-8ae6-423f-b084-6653682878c3`，原图 SHA-256 `1622e6dab07d117a2620e473e2885d680ce335a6132cb672580e4ad6db310552` | 项目自产生成；当前仅用于 G1 内部演示和视觉评审 | 2026-07-20 | 已审核-G1 演示可用；用户视觉签字待完成，发布前由 F-006 复核 |

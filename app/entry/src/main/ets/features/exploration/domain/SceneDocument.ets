@@ -34,6 +34,10 @@ export interface EnvironmentPhenomenon {
 
 export interface ObservationHotspot {
   id: string;
+  /**
+   * 保持既有 wire field 名以兼容 ArkWeb envelope；目标可以是生命对象，也可以是
+   * 声明在 phenomena 中的环境现象。观察层以稳定 target ID 区分两者。
+   */
   targetObjectId: string;
   interaction: string;
 }
@@ -113,6 +117,15 @@ export function validateSceneDocument(document: SceneDocument): void {
 
   const speciesIds: Set<string> = new Set<string>(document.species.map((species: SceneSpecies): string => species.id));
   const objectIds: Set<string> = new Set<string>(document.objects.map((sceneObject: SceneObject): string => sceneObject.id));
+  const phenomenonIds: Set<string> = new Set<string>(
+    document.phenomena.map((phenomenon: EnvironmentPhenomenon): string => phenomenon.id)
+  );
+  const observableTargetIds: Set<string> = new Set<string>(
+    document.objects.map((sceneObject: SceneObject): string => sceneObject.id)
+  );
+  phenomenonIds.forEach((phenomenonId: string): void => {
+    observableTargetIds.add(phenomenonId);
+  });
   document.species.forEach((species: SceneSpecies): void => {
     if (species.scientificName.trim().length === 0) errors.push(`物种 ${species.id} 缺少学名。`);
   });
@@ -128,13 +141,18 @@ export function validateSceneDocument(document: SceneDocument): void {
     }
   });
   document.phenomena.forEach((phenomenon: EnvironmentPhenomenon): void => {
+    if (objectIds.has(phenomenon.id)) {
+      errors.push(`环境现象 ${phenomenon.id} 与场景对象共享了稳定 ID。`);
+    }
     if (phenomenon.kind.trim().length === 0 || !Number.isFinite(phenomenon.intensity) ||
         phenomenon.intensity < 0 || phenomenon.intensity > 1) {
       errors.push(`环境现象 ${phenomenon.id} 的参数非法。`);
     }
   });
   document.hotspots.forEach((hotspot: ObservationHotspot): void => {
-    if (!objectIds.has(hotspot.targetObjectId)) errors.push(`热点 ${hotspot.id} 引用了未知对象：${hotspot.targetObjectId}`);
+    if (!observableTargetIds.has(hotspot.targetObjectId)) {
+      errors.push(`热点 ${hotspot.id} 引用了未知可观察目标：${hotspot.targetObjectId}`);
+    }
     if (!contains(HOTSPOT_INTERACTIONS, hotspot.interaction)) errors.push(`热点 ${hotspot.id} 的交互方式非法：${hotspot.interaction}`);
   });
   document.cameraPaths.forEach((path: CameraPath): void => {

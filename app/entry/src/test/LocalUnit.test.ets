@@ -1,9 +1,12 @@
 import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect } from '@ohos/hypium';
 import { LIGHT_SHALLOWS_SCENE } from '../main/ets/features/exploration/application/contracts/LightShallowsScene';
+import { ABYSSAL_STILLNESS_SCENE } from '../main/ets/features/exploration/application/contracts/AbyssalStillnessScene';
 import { ObservationContext, OceanRenderer, RendererEvent } from '../main/ets/features/exploration/application/ports/OceanRenderer';
 import { EnterObservationScene, ResolveObservationContext } from '../main/ets/features/exploration/application/usecases/SceneUseCases';
 import { SceneDocument, validateSceneDocument } from '../main/ets/features/exploration/domain/SceneDocument';
 import { FirstDescentGuidePresentation, FirstDescentGuideProgress } from '../main/ets/features/journey/application/ports/FirstDescentGuide';
+import { GUIDED_FIRST_DESCENT } from '../main/ets/features/journey/application/contracts/GuidedFirstDescent';
+import { OPERATION_GUIDE } from '../main/ets/features/journey/application/contracts/OperationGuide';
 import { LIGHT_SHALLOWS_LOCAL_OBSERVATION } from '../main/ets/features/journey/application/contracts/LightShallowsLocalObservation';
 import {
   LocalObservationActivation,
@@ -20,7 +23,45 @@ import {
   LocalObservationSpace,
   moveWithinLocalObservation
 } from '../main/ets/features/journey/domain/LocalObservation';
+import {
+  recordGuidedDescentArrival,
+  startGuidedFirstDescent,
+  summarizeGuidedFirstDescent,
+  validateGuidedFirstDescentProgram
+} from '../main/ets/features/journey/domain/GuidedFirstDescent';
+import {
+  dismissOperationGuide,
+  nextOperationGuideStep,
+  recordOperationGuideAction,
+  startOperationGuide,
+  validateOperationGuideProgram
+} from '../main/ets/features/journey/domain/OperationGuide';
+import { decodeOperationGuideRendererEvent } from '../main/ets/features/journey/application/ports/OperationGuidePresentation';
+import {
+  createDepthNavigationState,
+  dismissDepthNavigation,
+  MAIN_ECOLOGY_BANDS,
+  openDepthNavigation,
+  recordSettledMainEcologyBand,
+  requestDepthRevisit,
+  settleDepthRevisit
+} from '../main/ets/features/exploration/domain/DepthNavigation';
+import { decodeDepthNavigationRendererEvent } from '../main/ets/features/exploration/application/ports/DepthNavigationRenderer';
+import {
+  browseDepthSlice,
+  createDepthSliceState,
+  depthSliceBandAtDepth,
+  depthSliceDescriptorForDepth,
+  dismissDepthSlice,
+  openDepthSlice
+} from '../main/ets/features/exploration/domain/DepthSlice';
+import { decodeDepthSliceRendererEvent } from '../main/ets/features/exploration/application/ports/DepthSliceRenderer';
 import { LIGHT_SHALLOWS_LAYERED_ECOLOGY } from '../main/ets/features/ecology/application/contracts/LightShallowsLayeredEcology';
+import { ABYSSAL_STILLNESS_LAYERED_ECOLOGY } from '../main/ets/features/ecology/application/contracts/AbyssalStillnessLayeredEcology';
+import { LIGHT_SHALLOWS_ARRIVAL } from '../main/ets/features/ecology/application/contracts/LightShallowsArrival';
+import { TWILIGHT_DRIFT } from '../main/ets/features/ecology/application/contracts/TwilightDrift';
+import { MIDNIGHT_FLOW } from '../main/ets/features/ecology/application/contracts/MidnightFlow';
+import { ABYSSAL_STILLNESS } from '../main/ets/features/ecology/application/contracts/AbyssalStillness';
 import { EcologyVisitLedger } from '../main/ets/features/ecology/application/ports/EcologyVisitLedger';
 import {
   decodeLayeredEcologyRuntimeEvent,
@@ -29,12 +70,66 @@ import {
 } from '../main/ets/features/ecology/application/ports/LayeredEcologyRenderer';
 import { ApplyEcologySignal, ConfigureLayeredEcology } from '../main/ets/features/ecology/application/usecases/LayeredEcologyUseCases';
 import {
+  decodeLightShallowsArrivalRuntimeEvent,
+  LightShallowsArrivalRenderer,
+  LightShallowsArrivalRendererEvent,
+  validateLightShallowsArrivalBloomRuntimeStarted,
+  validateLightShallowsArrivalSettled
+} from '../main/ets/features/ecology/application/ports/LightShallowsArrivalRenderer';
+import {
+  BeginLightShallowsArrivalBloom,
+  ConfigureLightShallowsArrival
+} from '../main/ets/features/ecology/application/usecases/LightShallowsArrivalUseCases';
+import {
+  decodeTwilightDriftRuntimeEvent,
+  TwilightDriftRenderer,
+  TwilightDriftRendererEvent,
+  validateTwilightDriftRuntimeReady,
+  validateTwilightDriftRuntimeStarted,
+  validateTwilightDriftSettled
+} from '../main/ets/features/ecology/application/ports/TwilightDriftRenderer';
+import {
+  BeginTwilightDrift,
+  ConfigureTwilightDrift
+} from '../main/ets/features/ecology/application/usecases/TwilightDriftUseCases';
+import {
+  decodeMidnightFlowRuntimeEvent,
+  MidnightFlowRenderer,
+  MidnightFlowRendererEvent,
+  validateMidnightFlowRuntimeDescending,
+  validateMidnightFlowRuntimeReady,
+  validateMidnightFlowSettled
+} from '../main/ets/features/ecology/application/ports/MidnightFlowRenderer';
+import {
+  BeginMidnightFlow,
+  ConfigureMidnightFlow
+} from '../main/ets/features/ecology/application/usecases/MidnightFlowUseCases';
+import {
+  decodeAbyssalStillnessRuntimeEvent,
+  AbyssalStillnessRenderer,
+  AbyssalStillnessRendererEvent,
+  validateAbyssalStillnessRuntimeDescending,
+  validateAbyssalStillnessRuntimeReady,
+  validateAbyssalStillnessSettled
+} from '../main/ets/features/ecology/application/ports/AbyssalStillnessRenderer';
+import {
+  BeginAbyssalStillness,
+  ConfigureAbyssalStillness
+} from '../main/ets/features/ecology/application/usecases/AbyssalStillnessUseCases';
+import {
   EcologyDirective,
   EcologySignal,
   EcologyVisit,
   LayeredEcologyProgram,
   validateLayeredEcologyProgram
 } from '../main/ets/features/ecology/domain/LayeredEcology';
+import { LightShallowsArrivalProgram } from '../main/ets/features/ecology/domain/LightShallowsArrival';
+import { TwilightDriftProgram } from '../main/ets/features/ecology/domain/TwilightDrift';
+import { MidnightFlowProgram } from '../main/ets/features/ecology/domain/MidnightFlow';
+import {
+  AbyssalStillnessProgram,
+  validateAbyssalStillnessProgram
+} from '../main/ets/features/ecology/domain/AbyssalStillness';
 import { LIGHT_SHALLOWS_OBSERVATION_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservation';
 import { LIGHT_SHALLOWS_OBSERVATION_CARD_CATALOG } from '../main/ets/features/observation/application/contracts/LightShallowsObservationCards';
 import { createObservationCardScienceEntryIntent } from '../main/ets/features/observation/application/contracts/ObservationCardScienceEntry';
@@ -56,9 +151,12 @@ import {
 } from '../main/ets/features/observation/application/ports/ObservationFocusRenderer';
 import { PresentObservationCard } from '../main/ets/features/observation/application/usecases/ObservationCardUseCases';
 import { LIGHT_SHALLOWS_SCIENCE_RECORDS } from '../main/ets/features/knowledge/application/contracts/LightShallowsScienceRecords';
+import { TWILIGHT_DRIFT_SCIENCE_RECORDS } from '../main/ets/features/knowledge/application/contracts/TwilightDriftScienceRecords';
+import { MIDNIGHT_FLOW_SCIENCE_RECORDS } from '../main/ets/features/knowledge/application/contracts/MidnightFlowScienceRecords';
 import {
   ScienceSheet,
   ScienceSheetDismissal,
+  validateScienceRecordCatalog,
   validateScienceSheetDismissal,
   validateScienceSourceLinkRequest
 } from '../main/ets/features/knowledge/domain/ScienceSheet';
@@ -168,6 +266,180 @@ class FakeLayeredEcologyRenderer implements LayeredEcologyRenderer {
       automaticSelectionCount: this.automaticSelectionCount,
       heroRouteWriteCount: this.heroRouteWriteCount,
       visibleFrameCount: 0
+    };
+  }
+}
+
+class FakeLightShallowsArrivalRenderer implements LightShallowsArrivalRenderer {
+  configuredProgramId: string = '';
+  bloomStarted: boolean = false;
+
+  async configure(program: LightShallowsArrivalProgram): Promise<LightShallowsArrivalRendererEvent> {
+    this.configuredProgramId = program.id;
+    return {
+      version: 1,
+      type: 'light-shallows-arrival-configured',
+      requestId: 'fake-arrival-configure',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'quiet',
+      bloomDurationMs: program.bloomDurationMs,
+      quietVisibleSpeciesCount: 1,
+      visibleSpeciesCount: 1,
+      visibleIndividualCount: 1,
+      habitatSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+
+  async beginBloom(program: LightShallowsArrivalProgram): Promise<LightShallowsArrivalRendererEvent> {
+    this.bloomStarted = true;
+    return {
+      version: 1,
+      type: 'light-shallows-arrival-bloom-started',
+      requestId: 'fake-arrival-bloom',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'bloom',
+      bloomDurationMs: program.bloomDurationMs,
+      quietVisibleSpeciesCount: 1,
+      visibleSpeciesCount: 1,
+      visibleIndividualCount: 1,
+      habitatSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+}
+
+class FakeTwilightDriftRenderer implements TwilightDriftRenderer {
+  configuredProgramId: string = '';
+  transitionStarted: boolean = false;
+
+  async configure(program: TwilightDriftProgram): Promise<TwilightDriftRendererEvent> {
+    this.configuredProgramId = program.id;
+    return {
+      version: 1,
+      type: 'twilight-drift-configured',
+      requestId: 'fake-twilight-configure',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'ready',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      lifeStreamSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+
+  async begin(program: TwilightDriftProgram): Promise<TwilightDriftRendererEvent> {
+    this.transitionStarted = true;
+    return {
+      version: 1,
+      type: 'twilight-drift-transition-started',
+      requestId: 'fake-twilight-begin',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'transitioning',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      lifeStreamSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+}
+
+class FakeMidnightFlowRenderer implements MidnightFlowRenderer {
+  configuredProgramId: string = '';
+  descentStarted: boolean = false;
+
+  async configure(program: MidnightFlowProgram): Promise<MidnightFlowRendererEvent> {
+    this.configuredProgramId = program.id;
+    return {
+      version: 1,
+      type: 'midnight-flow-configured',
+      requestId: 'fake-midnight-configure',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'ready',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      bioluminescentSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+
+  async begin(program: MidnightFlowProgram): Promise<MidnightFlowRendererEvent> {
+    this.descentStarted = true;
+    return {
+      version: 1,
+      type: 'midnight-flow-descending',
+      requestId: 'fake-midnight-begin',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'descending',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      bioluminescentSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+}
+
+class FakeAbyssalStillnessRenderer implements AbyssalStillnessRenderer {
+  configuredProgramId: string = '';
+  descentStarted: boolean = false;
+
+  async configure(program: AbyssalStillnessProgram): Promise<AbyssalStillnessRendererEvent> {
+    this.configuredProgramId = program.id;
+    return {
+      version: 1,
+      type: 'abyssal-stillness-configured',
+      requestId: 'fake-abyssal-configure',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'ready',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      terrainSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
+    };
+  }
+
+  async begin(program: AbyssalStillnessProgram): Promise<AbyssalStillnessRendererEvent> {
+    this.descentStarted = true;
+    return {
+      version: 1,
+      type: 'abyssal-stillness-descending',
+      requestId: 'fake-abyssal-begin',
+      sceneId: program.sceneId,
+      programId: program.id,
+      phase: 'descending',
+      transitionDurationMs: program.transitionDurationMs,
+      visibleSpeciesCount: 0,
+      visibleIndividualCount: 0,
+      terrainSubjectCount: 0,
+      cameraWriteCount: 0,
+      automaticSelectionCount: 0,
+      heroRouteWriteCount: 0
     };
   }
 }
@@ -329,6 +601,12 @@ export default function localUnitTest() {
       });
     });
 
+    it('allows a hotspot to identify a declared environmental phenomenon', 0, () => {
+      // F-034 的压力脊是可观察环境现象，不应被强行伪造成一个带物种的生命对象。
+      // 此断言覆盖 ArkWeb 装配前发生的同一场景合同校验接缝。
+      validateSceneDocument(ABYSSAL_STILLNESS_SCENE);
+    });
+
     it('keeps product observation context on stable ids across a renderer port', 0, async (done: Function) => {
       const enterScene: EnterObservationScene = new EnterObservationScene(new FakeOceanRenderer());
       const loaded: RendererEvent = await enterScene.execute(LIGHT_SHALLOWS_SCENE);
@@ -364,6 +642,199 @@ export default function localUnitTest() {
       const replay: ReplayFirstDescentGuide = new ReplayFirstDescentGuide(presentation);
       expect(await replay.execute()).assertEqual('visible');
       expect(presentation.shownCount).assertEqual(2);
+      done();
+    });
+
+    it('keeps the four-band first descent continuous, non-forcing and only recommendationally timed', 0, async (done: Function) => {
+      validateGuidedFirstDescentProgram(GUIDED_FIRST_DESCENT);
+      expect(GUIDED_FIRST_DESCENT.stages.length).assertEqual(4);
+      expect(GUIDED_FIRST_DESCENT.stages[0].depthStartMeters).assertEqual(0);
+      expect(GUIDED_FIRST_DESCENT.stages[3].depthEndMeters).assertEqual(6000);
+
+      let run = startGuidedFirstDescent(GUIDED_FIRST_DESCENT, 1000);
+      run = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, run, 'light-shallows', 121000);
+      run = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, run, 'twilight-drift', 256000);
+      run = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, run, 'midnight-flow', 406000);
+      run = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, run, 'abyssal-stillness', 541000);
+      const targetSummary = summarizeGuidedFirstDescent(GUIDED_FIRST_DESCENT, run);
+      expect(targetSummary.completedStageCount).assertEqual(4);
+      expect(targetSummary.elapsedMs).assertEqual(540000);
+      expect(targetSummary.pace).assertEqual('within-target');
+      expect(targetSummary.cameraDirectiveCount).assertEqual(0);
+      expect(targetSummary.taskDirectiveCount).assertEqual(0);
+      expect(targetSummary.rewardDirectiveCount).assertEqual(0);
+      expect(JSON.stringify(GUIDED_FIRST_DESCENT).includes('camera')).assertFalse();
+      expect(JSON.stringify(GUIDED_FIRST_DESCENT).includes('task')).assertFalse();
+      expect(JSON.stringify(GUIDED_FIRST_DESCENT).includes('reward')).assertFalse();
+
+      let fastRun = startGuidedFirstDescent(GUIDED_FIRST_DESCENT, 0);
+      fastRun = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, fastRun, 'light-shallows', 1000);
+      fastRun = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, fastRun, 'twilight-drift', 2000);
+      fastRun = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, fastRun, 'midnight-flow', 3000);
+      fastRun = recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, fastRun, 'abyssal-stillness', 4000);
+      expect(summarizeGuidedFirstDescent(GUIDED_FIRST_DESCENT, fastRun).pace).assertEqual('shorter-than-target');
+
+      let skippedZoneRejected: boolean = false;
+      try {
+        recordGuidedDescentArrival(GUIDED_FIRST_DESCENT, startGuidedFirstDescent(GUIDED_FIRST_DESCENT, 0),
+          'midnight-flow', 1000);
+      } catch (_error) {
+        skippedZoneRejected = true;
+      }
+      expect(skippedZoneRejected).assertTrue();
+      done();
+    });
+
+    it('replays operation hints only inside the current stable domain without route or depth state', 0, () => {
+      validateOperationGuideProgram(OPERATION_GUIDE);
+      let run = startOperationGuide(OPERATION_GUIDE, 'operation-guide.unit.1', 'twilight-drift');
+      expect(nextOperationGuideStep(OPERATION_GUIDE, run)?.id).assertEqual('orbit');
+
+      let outOfOrderRejected: boolean = false;
+      try {
+        recordOperationGuideAction(OPERATION_GUIDE, run, 'twilight-drift', 'descend');
+      } catch (_error) {
+        outOfOrderRejected = true;
+      }
+      expect(outOfOrderRejected).assertTrue();
+
+      run = recordOperationGuideAction(OPERATION_GUIDE, run, 'twilight-drift', 'orbit');
+      expect(nextOperationGuideStep(OPERATION_GUIDE, run)?.id).assertEqual('descend');
+      run = recordOperationGuideAction(OPERATION_GUIDE, run, 'twilight-drift', 'descend');
+      expect(nextOperationGuideStep(OPERATION_GUIDE, run)?.id).assertEqual('focus');
+
+      let wrongZoneRejected: boolean = false;
+      try {
+        recordOperationGuideAction(OPERATION_GUIDE, run, 'midnight-flow', 'focus');
+      } catch (_error) {
+        wrongZoneRejected = true;
+      }
+      expect(wrongZoneRejected).assertTrue();
+
+      run = recordOperationGuideAction(OPERATION_GUIDE, run, 'twilight-drift', 'focus');
+      expect(run.state).assertEqual('completed');
+      expect(run.sceneId).assertEqual('twilight-drift');
+      expect(run.completedStepIds.length).assertEqual(3);
+      expect(JSON.stringify(run).includes('route')).assertFalse();
+      expect(JSON.stringify(run).includes('depth')).assertFalse();
+
+      const dismissed = dismissOperationGuide(
+        OPERATION_GUIDE,
+        startOperationGuide(OPERATION_GUIDE, 'operation-guide.unit.2', 'abyssal-stillness'),
+        'abyssal-stillness'
+      );
+      expect(dismissed.state).assertEqual('dismissed');
+
+      const replay = decodeOperationGuideRendererEvent(JSON.stringify({
+        version: 1,
+        type: 'operation-guide-replay-requested',
+        requestId: 'operation-guide.request.1',
+        sceneId: 'twilight-drift'
+      }));
+      expect(replay !== null).assertTrue();
+    });
+
+    it('keeps a session-only continuous depth instrument for settled-band revisits, not levels or a voyage ledger', 0, () => {
+      expect(MAIN_ECOLOGY_BANDS.length).assertEqual(4);
+      expect(MAIN_ECOLOGY_BANDS[0].anchorDepthMeters).assertEqual(86);
+      expect(MAIN_ECOLOGY_BANDS[3].anchorDepthMeters).assertEqual(4820);
+
+      let navigation = createDepthNavigationState('light-shallows');
+      navigation = recordSettledMainEcologyBand(navigation, 'light-shallows');
+      navigation = recordSettledMainEcologyBand(navigation, 'twilight-drift');
+      navigation = recordSettledMainEcologyBand(navigation, 'midnight-flow');
+      navigation = recordSettledMainEcologyBand(navigation, 'abyssal-stillness');
+      expect(navigation.currentBandId).assertEqual('abyssal-stillness');
+      expect(navigation.visitedBandIds.length).assertEqual(4);
+      expect(navigation.visitedBandIds[0]).assertEqual('light-shallows');
+      expect(navigation.visitedBandIds[3]).assertEqual('abyssal-stillness');
+
+      navigation = openDepthNavigation(navigation, 'abyssal-stillness');
+      const revisit = requestDepthRevisit(navigation, 'abyssal-stillness', 'twilight-drift');
+      expect(revisit.plan.targetDepthMeters).assertEqual(620);
+      expect(revisit.state.panelOpen).assertFalse();
+      navigation = settleDepthRevisit(revisit.state, revisit.plan);
+      expect(navigation.currentBandId).assertEqual('twilight-drift');
+      expect(navigation.visitedBandIds.length).assertEqual(4);
+      expect(dismissDepthNavigation(navigation).panelOpen).assertFalse();
+      expect(JSON.stringify(navigation).includes('route')).assertFalse();
+      expect(JSON.stringify(navigation).includes('ledger')).assertFalse();
+      expect(JSON.stringify(navigation).includes('persist')).assertFalse();
+
+      let unvisitedRejected: boolean = false;
+      try {
+        const shallowOnly = openDepthNavigation(
+          recordSettledMainEcologyBand(createDepthNavigationState('light-shallows'), 'light-shallows'),
+          'light-shallows'
+        );
+        requestDepthRevisit(shallowOnly, 'light-shallows', 'midnight-flow');
+      } catch (_error) {
+        unvisitedRejected = true;
+      }
+      expect(unvisitedRejected).assertTrue();
+
+      const rendererEvent = decodeDepthNavigationRendererEvent(JSON.stringify({
+        version: 1,
+        type: 'depth-navigation-target-requested',
+        requestId: 'depth-navigation.unit.1',
+        currentBandId: 'abyssal-stillness',
+        targetBandId: 'twilight-drift'
+      }));
+      expect(rendererEvent !== null).assertTrue();
+    });
+
+    it('keeps a macro depth slice anchored to its opening observation domain', 0, async (done: Function) => {
+      let slice = createDepthSliceState('twilight-drift');
+      expect(slice.open).assertFalse();
+      expect(slice.originDepthMeters).assertEqual(620);
+
+      slice = openDepthSlice(slice, 'twilight-drift');
+      expect(slice.open).assertTrue();
+      expect(slice.originBandId).assertEqual('twilight-drift');
+      expect(slice.focusDepthMeters).assertEqual(620);
+
+      slice = browseDepthSlice(slice, 'twilight-drift', 4824);
+      expect(slice.focusDepthMeters).assertEqual(4820);
+      expect(depthSliceBandAtDepth(slice.focusDepthMeters).id).assertEqual('abyssal-stillness');
+      const descriptor = depthSliceDescriptorForDepth(slice.focusDepthMeters);
+      expect(descriptor.bandId).assertEqual('abyssal-stillness');
+      expect(descriptor.lightRelation.includes('日光')).assertTrue();
+
+      slice = dismissDepthSlice(slice);
+      expect(slice.open).assertFalse();
+      expect(slice.focusDepthMeters).assertEqual(620);
+      expect(JSON.stringify(slice).includes('route')).assertFalse();
+      expect(JSON.stringify(slice).includes('persist')).assertFalse();
+
+      const openEvent = decodeDepthSliceRendererEvent(JSON.stringify({
+        version: 1,
+        type: 'depth-slice-open-requested',
+        requestId: 'depth-slice.unit.open',
+        currentBandId: 'twilight-drift'
+      }));
+      expect(openEvent !== null).assertTrue();
+      const browseEvent = decodeDepthSliceRendererEvent(JSON.stringify({
+        version: 1,
+        type: 'depth-slice-browse-requested',
+        requestId: 'depth-slice.unit.browse',
+        currentBandId: 'twilight-drift',
+        focusDepthMeters: 4820
+      }));
+      expect(browseEvent !== null).assertTrue();
+      const returnEvent = decodeDepthSliceRendererEvent(JSON.stringify({
+        version: 1,
+        type: 'depth-slice-dismiss-requested',
+        requestId: 'depth-slice.unit.return',
+        currentBandId: 'twilight-drift',
+        originBandId: 'twilight-drift',
+        originViewRevision: 3,
+        currentViewRevision: 3,
+        originYawDegrees: 12.5,
+        currentYawDegrees: 12.5,
+        originDistance: 7.3,
+        currentDistance: 7.3
+      }));
+      expect(returnEvent !== null).assertTrue();
       done();
     });
 
@@ -687,6 +1158,416 @@ export default function localUnitTest() {
         })
       );
       expect(unavailable === null).assertTrue();
+      done();
+    });
+
+    it('keeps the light-shallows opening sparse until a user-triggered 3D ecological bloom settles', 0, async (done: Function) => {
+      const renderer: FakeLightShallowsArrivalRenderer = new FakeLightShallowsArrivalRenderer();
+      const configure: ConfigureLightShallowsArrival = new ConfigureLightShallowsArrival(renderer);
+      const beginBloom: BeginLightShallowsArrivalBloom = new BeginLightShallowsArrivalBloom(renderer);
+      await configure.execute(LIGHT_SHALLOWS_ARRIVAL);
+      expect(renderer.configuredProgramId).assertEqual('light-shallows.arrival.v1');
+      await beginBloom.execute(LIGHT_SHALLOWS_ARRIVAL);
+      expect(renderer.bloomStarted).assertTrue();
+
+      const bloomStarted = decodeLightShallowsArrivalRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'light-shallows-arrival-bloom-started',
+        eventId: 'light-shallows.arrival.bloom-started.1',
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.arrival.v1',
+        phase: 'bloom',
+        elapsedMs: 0,
+        bloomDurationMs: 3400,
+        quietVisibleSpeciesCount: 1,
+        visibleSpeciesCount: 1,
+        visibleIndividualCount: 1,
+        habitatSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(bloomStarted !== null).assertTrue();
+      if (bloomStarted === null) throw new Error('光之浅海到达开始事件未被接受。');
+      validateLightShallowsArrivalBloomRuntimeStarted(LIGHT_SHALLOWS_ARRIVAL, bloomStarted);
+
+      const settled = decodeLightShallowsArrivalRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'light-shallows-arrival-settled',
+        eventId: 'light-shallows.arrival.settled.1',
+        sceneId: 'light-shallows',
+        programId: 'light-shallows.arrival.v1',
+        phase: 'settled',
+        elapsedMs: 3400,
+        bloomDurationMs: 3400,
+        quietVisibleSpeciesCount: 1,
+        visibleSpeciesCount: 3,
+        visibleIndividualCount: 6,
+        habitatSubjectCount: 4,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(settled !== null).assertTrue();
+      if (settled === null) throw new Error('光之浅海到达完成事件未被接受。');
+      validateLightShallowsArrivalSettled(LIGHT_SHALLOWS_ARRIVAL, settled);
+
+      let forcedCameraRejected: boolean = false;
+      try {
+        decodeLightShallowsArrivalRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'light-shallows-arrival-settled',
+          eventId: 'light-shallows.arrival.settled.2',
+          sceneId: 'light-shallows',
+          programId: 'light-shallows.arrival.v1',
+          phase: 'settled',
+          elapsedMs: 3400,
+          bloomDurationMs: 3400,
+          quietVisibleSpeciesCount: 1,
+          visibleSpeciesCount: 3,
+          visibleIndividualCount: 6,
+          habitatSubjectCount: 4,
+          cameraWriteCount: 1,
+          automaticSelectionCount: 1,
+          heroRouteWriteCount: 0
+        }));
+      } catch (_error) {
+        forcedCameraRejected = true;
+      }
+      expect(forcedCameraRejected).assertTrue();
+      done();
+    });
+
+    it('admits twilight life only after a user-initiated transition and rejects forced control', 0, async (done: Function) => {
+      const renderer: FakeTwilightDriftRenderer = new FakeTwilightDriftRenderer();
+      const configure: ConfigureTwilightDrift = new ConfigureTwilightDrift(renderer);
+      const begin: BeginTwilightDrift = new BeginTwilightDrift(renderer);
+      await configure.execute(TWILIGHT_DRIFT);
+      expect(renderer.configuredProgramId).assertEqual('twilight-drift.transition.v1');
+      await begin.execute(TWILIGHT_DRIFT);
+      expect(renderer.transitionStarted).assertTrue();
+
+      const ready = decodeTwilightDriftRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'twilight-drift-ready',
+        eventId: 'twilight-drift.ready.1',
+        sceneId: 'twilight-drift',
+        programId: 'twilight-drift.transition.v1',
+        phase: 'ready',
+        elapsedMs: 0,
+        transitionDurationMs: 4200,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        lifeStreamSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(ready !== null).assertTrue();
+      if (ready === null) throw new Error('暮光漂流 ready 事件未被接受。');
+      validateTwilightDriftRuntimeReady(TWILIGHT_DRIFT, ready);
+
+      const started = decodeTwilightDriftRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'twilight-drift-transition-started',
+        eventId: 'twilight-drift.started.1',
+        sceneId: 'twilight-drift',
+        programId: 'twilight-drift.transition.v1',
+        phase: 'transitioning',
+        elapsedMs: 0,
+        transitionDurationMs: 4200,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        lifeStreamSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(started !== null).assertTrue();
+      if (started === null) throw new Error('暮光漂流开始事件未被接受。');
+      validateTwilightDriftRuntimeStarted(TWILIGHT_DRIFT, started);
+
+      const settled = decodeTwilightDriftRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'twilight-drift-settled',
+        eventId: 'twilight-drift.settled.1',
+        sceneId: 'twilight-drift',
+        programId: 'twilight-drift.transition.v1',
+        phase: 'settled',
+        elapsedMs: 4200,
+        transitionDurationMs: 4200,
+        visibleSpeciesCount: 2,
+        visibleIndividualCount: 10,
+        lifeStreamSubjectCount: 6,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(settled !== null).assertTrue();
+      if (settled === null) throw new Error('暮光漂流完成事件未被接受。');
+      validateTwilightDriftSettled(TWILIGHT_DRIFT, settled);
+
+      let forcedRouteRejected: boolean = false;
+      try {
+        decodeTwilightDriftRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'twilight-drift-settled',
+          eventId: 'twilight-drift.settled.2',
+          sceneId: 'twilight-drift',
+          programId: 'twilight-drift.transition.v1',
+          phase: 'settled',
+          elapsedMs: 4200,
+          transitionDurationMs: 4200,
+          visibleSpeciesCount: 2,
+          visibleIndividualCount: 10,
+          lifeStreamSubjectCount: 6,
+          cameraWriteCount: 0,
+          automaticSelectionCount: 0,
+          heroRouteWriteCount: 1
+        }));
+      } catch (_error) {
+        forcedRouteRejected = true;
+      }
+      expect(forcedRouteRejected).assertTrue();
+      done();
+    });
+
+    it('settles the midnight flow through real layered bioluminescence without forced control', 0, async (done: Function) => {
+      const renderer: FakeMidnightFlowRenderer = new FakeMidnightFlowRenderer();
+      const configure: ConfigureMidnightFlow = new ConfigureMidnightFlow(renderer);
+      const begin: BeginMidnightFlow = new BeginMidnightFlow(renderer);
+      await configure.execute(MIDNIGHT_FLOW);
+      expect(renderer.configuredProgramId).assertEqual('midnight-flow.transition.v1');
+      await begin.execute(MIDNIGHT_FLOW);
+      expect(renderer.descentStarted).assertTrue();
+
+      const ready = decodeMidnightFlowRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'midnight-flow-ready',
+        eventId: 'midnight-flow.ready.1',
+        sceneId: 'midnight-flow',
+        programId: 'midnight-flow.transition.v1',
+        phase: 'ready',
+        elapsedMs: 0,
+        transitionDurationMs: 4800,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        bioluminescentSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(ready !== null).assertTrue();
+      if (ready === null) throw new Error('午夜流域 ready 事件未被接受。');
+      validateMidnightFlowRuntimeReady(MIDNIGHT_FLOW, ready);
+
+      const descending = decodeMidnightFlowRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'midnight-flow-descending',
+        eventId: 'midnight-flow.descending.1',
+        sceneId: 'midnight-flow',
+        programId: 'midnight-flow.transition.v1',
+        phase: 'descending',
+        elapsedMs: 0,
+        transitionDurationMs: 4800,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        bioluminescentSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(descending !== null).assertTrue();
+      if (descending === null) throw new Error('午夜流域下潜事件未被接受。');
+      validateMidnightFlowRuntimeDescending(MIDNIGHT_FLOW, descending);
+
+      const settled = decodeMidnightFlowRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'midnight-flow-settled',
+        eventId: 'midnight-flow.settled.1',
+        sceneId: 'midnight-flow',
+        programId: 'midnight-flow.transition.v1',
+        phase: 'settled',
+        elapsedMs: 4800,
+        transitionDurationMs: 4800,
+        visibleSpeciesCount: 2,
+        visibleIndividualCount: 8,
+        bioluminescentSubjectCount: 7,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(settled !== null).assertTrue();
+      if (settled === null) throw new Error('午夜流域完成事件未被接受。');
+      validateMidnightFlowSettled(MIDNIGHT_FLOW, settled);
+
+      let forcedCameraRejected: boolean = false;
+      try {
+        decodeMidnightFlowRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'midnight-flow-settled',
+          eventId: 'midnight-flow.settled.2',
+          sceneId: 'midnight-flow',
+          programId: 'midnight-flow.transition.v1',
+          phase: 'settled',
+          elapsedMs: 4800,
+          transitionDurationMs: 4800,
+          visibleSpeciesCount: 2,
+          visibleIndividualCount: 8,
+          bioluminescentSubjectCount: 7,
+          cameraWriteCount: 1,
+          automaticSelectionCount: 0,
+          heroRouteWriteCount: 0
+        }));
+      } catch (_error) {
+        forcedCameraRejected = true;
+      }
+      expect(forcedCameraRejected).assertTrue();
+      done();
+    });
+
+    it('configures and settles abyssal stillness with sparse life, terrain and no forced control', 0, async (done: Function) => {
+      validateAbyssalStillnessProgram(ABYSSAL_STILLNESS);
+      // 环境现象的稳定 ID 只用于主动观察；生态场景导览和全局光影不得把它
+      // 伪装成对象或镜头目标。此处先于真机编排验证合同，防止同类故障晚发现。
+      validateLayeredEcologyProgram(ABYSSAL_STILLNESS_LAYERED_ECOLOGY);
+      expect(ABYSSAL_STILLNESS_LAYERED_ECOLOGY.layers[3].targetObjectId).assertEqual('');
+      expect(ABYSSAL_STILLNESS_LAYERED_ECOLOGY.cues[4].targetObjectId).assertEqual('');
+      const renderer: FakeAbyssalStillnessRenderer = new FakeAbyssalStillnessRenderer();
+      const configure: ConfigureAbyssalStillness = new ConfigureAbyssalStillness(renderer);
+      const begin: BeginAbyssalStillness = new BeginAbyssalStillness(renderer);
+      await configure.execute(ABYSSAL_STILLNESS);
+      expect(renderer.configuredProgramId).assertEqual('abyssal-stillness.transition.v1');
+      await begin.execute(ABYSSAL_STILLNESS);
+      expect(renderer.descentStarted).assertTrue();
+
+      const ready = decodeAbyssalStillnessRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'abyssal-stillness-ready',
+        eventId: 'abyssal-stillness.ready.1',
+        sceneId: 'abyssal-stillness',
+        programId: 'abyssal-stillness.transition.v1',
+        phase: 'ready',
+        elapsedMs: 0,
+        transitionDurationMs: 5600,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        terrainSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(ready !== null).assertTrue();
+      if (ready === null) throw new Error('深渊静域 ready 事件未被接受。');
+      validateAbyssalStillnessRuntimeReady(ABYSSAL_STILLNESS, ready);
+
+      const descending = decodeAbyssalStillnessRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'abyssal-stillness-descending',
+        eventId: 'abyssal-stillness.descending.1',
+        sceneId: 'abyssal-stillness',
+        programId: 'abyssal-stillness.transition.v1',
+        phase: 'descending',
+        elapsedMs: 0,
+        transitionDurationMs: 5600,
+        visibleSpeciesCount: 0,
+        visibleIndividualCount: 0,
+        terrainSubjectCount: 0,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(descending !== null).assertTrue();
+      if (descending === null) throw new Error('深渊静域下潜事件未被接受。');
+      validateAbyssalStillnessRuntimeDescending(ABYSSAL_STILLNESS, descending);
+
+      const settled = decodeAbyssalStillnessRuntimeEvent(JSON.stringify({
+        version: 1,
+        type: 'abyssal-stillness-settled',
+        eventId: 'abyssal-stillness.settled.1',
+        sceneId: 'abyssal-stillness',
+        programId: 'abyssal-stillness.transition.v1',
+        phase: 'settled',
+        elapsedMs: 5600,
+        transitionDurationMs: 5600,
+        visibleSpeciesCount: 2,
+        visibleIndividualCount: 3,
+        terrainSubjectCount: 6,
+        cameraWriteCount: 0,
+        automaticSelectionCount: 0,
+        heroRouteWriteCount: 0
+      }));
+      expect(settled !== null).assertTrue();
+      if (settled === null) throw new Error('深渊静域完成事件未被接受。');
+      validateAbyssalStillnessSettled(ABYSSAL_STILLNESS, settled);
+      done();
+    });
+
+    it('rejects forced camera control and insufficient terrain for abyssal stillness', 0, async (done: Function) => {
+      let forcedCameraRejected: boolean = false;
+      try {
+        decodeAbyssalStillnessRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'abyssal-stillness-settled',
+          eventId: 'abyssal-stillness.settled.camera-write',
+          sceneId: 'abyssal-stillness',
+          programId: 'abyssal-stillness.transition.v1',
+          phase: 'settled',
+          elapsedMs: 5600,
+          transitionDurationMs: 5600,
+          visibleSpeciesCount: 2,
+          visibleIndividualCount: 3,
+          terrainSubjectCount: 6,
+          cameraWriteCount: 1,
+          automaticSelectionCount: 0,
+          heroRouteWriteCount: 0
+        }));
+      } catch (_error) {
+        forcedCameraRejected = true;
+      }
+      expect(forcedCameraRejected).assertTrue();
+
+      let insufficientTerrainRejected: boolean = false;
+      try {
+        const insufficientTerrain = decodeAbyssalStillnessRuntimeEvent(JSON.stringify({
+          version: 1,
+          type: 'abyssal-stillness-settled',
+          eventId: 'abyssal-stillness.settled.insufficient-terrain',
+          sceneId: 'abyssal-stillness',
+          programId: 'abyssal-stillness.transition.v1',
+          phase: 'settled',
+          elapsedMs: 5600,
+          transitionDurationMs: 5600,
+          visibleSpeciesCount: 2,
+          visibleIndividualCount: 3,
+          terrainSubjectCount: 5,
+          cameraWriteCount: 0,
+          automaticSelectionCount: 0,
+          heroRouteWriteCount: 0
+        }));
+        if (insufficientTerrain === null) throw new Error('深渊静域地形不足事件未被解码。');
+        validateAbyssalStillnessSettled(ABYSSAL_STILLNESS, insufficientTerrain);
+      } catch (_error) {
+        insufficientTerrainRejected = true;
+      }
+      expect(insufficientTerrainRejected).assertTrue();
+      done();
+    });
+
+    it('keeps every twilight observation science action backed by a validated record', 0, async (done: Function) => {
+      validateScienceRecordCatalog(TWILIGHT_DRIFT_SCIENCE_RECORDS);
+      expect(TWILIGHT_DRIFT_SCIENCE_RECORDS.records.length).assertEqual(3);
+      expect(TWILIGHT_DRIFT_SCIENCE_RECORDS.records[0].actionId).assertEqual('knowledge.twilight-drift.glass-squid');
+      expect(TWILIGHT_DRIFT_SCIENCE_RECORDS.records[1].actionId).assertEqual('knowledge.twilight-drift.salp-chain');
+      expect(TWILIGHT_DRIFT_SCIENCE_RECORDS.records[2].actionId).assertEqual('knowledge.twilight-drift.hyperiid-drift');
+      done();
+    });
+
+    it('keeps every midnight observation science action backed by a validated record', 0, async (done: Function) => {
+      validateScienceRecordCatalog(MIDNIGHT_FLOW_SCIENCE_RECORDS);
+      expect(MIDNIGHT_FLOW_SCIENCE_RECORDS.records.length).assertEqual(2);
+      expect(MIDNIGHT_FLOW_SCIENCE_RECORDS.records[0].actionId).assertEqual('knowledge.midnight-flow.deepwater-cephalopod');
+      expect(MIDNIGHT_FLOW_SCIENCE_RECORDS.records[1].actionId).assertEqual('knowledge.midnight-flow.luminous-drift');
       done();
     });
 
