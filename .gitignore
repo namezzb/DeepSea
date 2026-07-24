@@ -21,6 +21,11 @@ Thumbs.db
 *.tmp
 /artifacts/
 
+# F-050 internal feasibility model: the binary is acquired from its recorded
+# upstream source, verified by SHA-256, and deliberately never committed.
+/app/web/arkweb-g1/public/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+/app/entry/src/main/resources/rawfile/g1/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+
 # Codex lifecycle-hook runtime snapshots (local recovery state, never commit)
 .codex/runtime/
 

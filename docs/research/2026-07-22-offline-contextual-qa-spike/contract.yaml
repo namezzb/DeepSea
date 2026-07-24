@@ -1,0 +1,30 @@
+topic: "F-050 离线端侧情境问答可行性"
+question: "HarmonyOS API 23 手机上的签名 HAP 能否在不依赖实时网络的情况下，围绕当前观察对象执行中文自由问答与同对象追问？"
+goal: "以真实 Mate 60 Pro 运行证据验证或否定 F-050 AC-01，不以固定答案伪造通过。"
+scope:
+  technologies:
+    - "HarmonyOS Stage / ArkTS / ArkUI"
+    - "N-API"
+    - "llama.cpp"
+    - "Qwen2.5-0.5B-Instruct-GGUF"
+  versions:
+    - "project target API 24 / compatible API 23"
+    - "DevEco ETS SDK 6.1.1.125"
+    - "llama.cpp e8e6c7af2456fd50bb62f7a2bbd642e6fb14ae77"
+    - "Qwen GGUF revision 9217f5db79a29953eb74d5343926648285ec7e67"
+  platform: "HUAWEI Mate 60 Pro (ALN-AL00), HarmonyOS 6.1 / API 23"
+  repository: "/Users/zzb/DeepSea"
+  constraints:
+    - "断开实时网络后完成核心问答"
+    - "只能由观察卡主动进入，不做通用聊天或自动旁白"
+    - "不使用预写答案作为生成结果"
+    - "首轮优先功能闭环；性能和发热只记录，不作为优化目标"
+time_range: "current as of 2026-07-22"
+mode: "deep"
+output:
+  include:
+    - "recommendation"
+    - "implementation path"
+    - "evidence matrix"
+    - "verification plan"
+    - "sources"
